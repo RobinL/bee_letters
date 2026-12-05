@@ -1,57 +1,33 @@
-// Item lists for the sound recording utility.
-// Word items are discovered directly from image files in the main game.
+import audioPaths from 'virtual:game-audio';
 
-const LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('');
-const WORD_IMAGE_URLS = import.meta.glob('../../src/assets/images/items/*/*.png', {
-    eager: true,
+const pictures = import.meta.glob('../../src/assets/images/items/*/*.png', {
     import: 'default'
 });
 
-// Generate flat array of word items with paths
-export function getWordItemList() {
-    return Object.entries(WORD_IMAGE_URLS)
-        .map(([imageModulePath, imagePath]) => {
-            const match = imageModulePath.match(/\/items\/([a-z])\/(.+)\.png$/i);
-            if (!match) return null;
+export const groups = [
+    { id: 'words', label: 'Picture words' },
+    { id: 'letters', label: 'Alphabet' },
+    { id: 'legacy', label: 'Legacy alphabet' },
+    { id: 'other', label: 'Music & other' }
+];
+const groupOrder = new Map(groups.map(({ id }, index) => [id, index]));
 
-            const letter = match[1].toLowerCase();
-            const name = match[2];
-
-            return {
-                letter,
-                name,
-                imagePath,
-                voicePath: `${letter}/${name}.webm`,
-                downloadPath: `${letter}/${name}.webm`,
-            };
-        })
-        .filter(Boolean)
-        .sort((a, b) => a.letter.localeCompare(b.letter) || a.name.localeCompare(b.name));
-}
-
-// Generate letter-only recording items (a.webm, b.webm, etc.)
-export function getLetterSoundList() {
-    return LETTERS.map(letter => ({
-        letter,
-        name: letter,
-        imagePath: buildLetterSvgDataUrl(letter),
-        voicePath: `alphabet/${letter}.webm`,
-        downloadPath: `${letter}.webm`,
-    }));
-}
-
-function buildLetterSvgDataUrl(letter) {
-    const upper = letter.toUpperCase();
-    const svg = `
-<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
-  <defs>
-    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#667eea"/>
-      <stop offset="100%" stop-color="#764ba2"/>
-    </linearGradient>
-  </defs>
-  <rect width="240" height="240" rx="32" ry="32" fill="url(#grad)"/>
-  <text x="50%" y="58%" font-size="140" font-family="Arial, sans-serif" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="middle">${upper}</text>
-</svg>`;
-    return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
-}
+export const items = audioPaths.map(path => {
+    const parts = path.split('/');
+    const fileName = parts.at(-1);
+    const name = fileName.slice(0, fileName.lastIndexOf('.'));
+    if (parts[0] !== 'voice') {
+        return { path, fileName, label: name === 'music' ? 'Background music' : name, group: 'other' };
+    }
+    if (parts[1] === 'alphabet' || parts.length === 2) {
+        const group = parts[1] === 'alphabet' ? 'letters' : 'legacy';
+        return { path, fileName, label: name.toUpperCase(), group, letter: name };
+    }
+    return {
+        path, fileName,
+        label: name.replaceAll('_', ' '),
+        group: 'words',
+        letter: parts[1],
+        loadImage: pictures[`../../src/assets/images/items/${parts[1]}/${name}.png`]
+    };
+}).sort((a, b) => groupOrder.get(a.group) - groupOrder.get(b.group) || a.path.localeCompare(b.path));
