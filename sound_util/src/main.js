@@ -1,639 +1,504 @@
 import JSZip from 'jszip';
-import { getLetterSoundList, getWordItemList } from './items.js';
-const VOICE_ASSET_ROOT = '/assets/voice';
+import { groups, items, reviewItems } from './items.js';
+import { openTakes, readTakes, saveTake } from './storage.js';
+import { readReview, reviewActions, reviewExport, saveReview } from './reviews.js';
+import { createPlayer, createWave } from './player.js';
+import './style.css';
 
-// Helpers to decorate item data for UI and recording management
-function decorateItems(rawItems, datasetKey) {
-    return rawItems.map(item => {
-        const recordingKey = `${datasetKey}:${item.letter}:${item.name}`;
-        const downloadFileName = item.downloadPath.split('/').pop();
-        const isLetterList = datasetKey === 'letters';
+const $ = id => document.getElementById(id);
+const group = $('group');
+const search = $('search');
+const pending = $('pending');
+const soundList = $('sounds');
+const record = $('record');
+const importButton = $('import');
+const fileInput = $('audio-file');
+const exportButton = $('export');
+const playOriginal = $('play-original');
+const playTake = $('play-take');
+const reviewChoices = [...document.querySelectorAll('.review-choices button')];
+const reviewNotes = $('review-notes');
+const reviewable = new Set(reviewItems);
+const drawOriginal = createWave($('original-wave'), $('original-duration'), '#9c7134');
+const drawTake = createWave($('take-wave'), $('take-duration'), '#477b60');
+const player = createPlayer(updatePlaybackButtons, message => setStatus(message, true));
 
-        return {
-            ...item,
-            datasetKey,
-            recordingKey,
-            downloadFileName,
-            displayName: isLetterList ? `Letter "${item.letter.toUpperCase()}"` : item.name,
-            listLabel: isLetterList
-                ? `${item.letter.toUpperCase()} - Letter`
-                : `${item.letter.toUpperCase()} - ${item.name}`
-        };
-    });
+let takes = new Map();
+const reviews = new Map();
+let reviewStorageAvailable = true;
+let current;
+let takeUrl;
+let originalPreview;
+let takePreview;
+let database;
+let ready = false;
+let phase = '';
+let recorder;
+let exporting = false;
+let playing = '';
+let comparing = false;
+
+const assetUrl = item => new URL(`assets/${item.path.split('/').map(encodeURIComponent).join('/')}`, document.baseURI).href;
+
+const originalClip = () => ({ kind: 'original', url: assetUrl(current), preview: originalPreview });
+const takeClip = () => ({ kind: 'take', url: takeUrl, preview: takePreview });
+
+function inCollection(item) {
+    const query = search.value.trim().toLowerCase();
+    return item.group === group.value && `${item.label} ${item.path}`.toLowerCase().includes(query);
 }
 
-function buildDataset(key, label, description, rawItems) {
-    return {
-        key,
-        label,
-        description,
-        items: decorateItems(rawItems, key)
-    };
+function visibleItems() {
+    return items.filter(item => inCollection(item) && (!pending.checked || !takes.has(item.path) || item === current));
 }
 
-const datasets = {
-    words: buildDataset(
-        'words',
-        'Words',
-        'Record the spoken words for each picture used in the game.',
-        getWordItemList()
-    ),
-    letters: buildDataset(
-        'letters',
-        'Letters',
-        'Record the standalone letter sounds (a.webm, b.webm, ...).',
-        getLetterSoundList()
-    )
-};
-
-function buildItemLookup() {
-    const map = new Map();
-    Object.values(datasets).forEach(dataset => {
-        dataset.items.forEach(item => map.set(item.recordingKey, item));
-    });
-    return map;
+function nextPending(queue, isPending) {
+    const index = queue.indexOf(current);
+    return [...queue.slice(index + 1), ...queue.slice(0, index + 1)].find(isPending);
 }
 
-// State
-let activeDatasetKey = 'words';
-let items = datasets[activeDatasetKey].items;
-let currentIndex = 0;
-let recordings = new Map(); // Map<recordingKey, Blob>
-let itemLookup = buildItemLookup(); // Map<recordingKey, item>
-let hideExistingRecordings = true;
-let existingVoicePaths = new Set();
-let mediaRecorder = null;
-let audioChunks = [];
-let isRecording = false;
-let isStartingRecording = false;
-let currentAudio = null;
+function nextUnrecorded() {
+    return nextPending(items.filter(item => item.group === group.value), item => !takes.has(item.path));
+}
 
-// DOM Elements
-const elements = {
-    progressText: document.getElementById('progressText'),
-    progressFill: document.getElementById('progressFill'),
-    btnModeWords: document.getElementById('btnModeWords'),
-    btnModeLetters: document.getElementById('btnModeLetters'),
-    toggleHideExisting: document.getElementById('toggleHideExisting'),
-    filterInfo: document.getElementById('filterInfo'),
-    modeDescription: document.getElementById('modeDescription'),
-    itemImage: document.getElementById('itemImage'),
-    itemName: document.getElementById('itemName'),
-    itemLetter: document.getElementById('itemLetter'),
-    status: document.getElementById('status'),
-    btnRecord: document.getElementById('btnRecord'),
-    btnStop: document.getElementById('btnStop'),
-    btnPlay: document.getElementById('btnPlay'),
-    btnDownload: document.getElementById('btnDownload'),
-    btnPrev: document.getElementById('btnPrev'),
-    btnNext: document.getElementById('btnNext'),
-    btnDownloadAll: document.getElementById('btnDownloadAll'),
-    itemList: document.getElementById('itemList')
-};
+function nextUnreviewed() {
+    return nextPending(reviewItems, item => !reviews.has(item.picturePath));
+}
 
-// Initialize
-async function init() {
-    // Setup event listeners
-    elements.btnModeWords.addEventListener('click', () => switchDataset('words'));
-    elements.btnModeLetters.addEventListener('click', () => switchDataset('letters'));
-    elements.toggleHideExisting.addEventListener('change', handleHideExistingToggle);
-    elements.btnRecord.addEventListener('click', toggleRecording);
-    elements.btnStop.addEventListener('click', stopRecording);
-    elements.btnPlay.addEventListener('click', playRecording);
-    elements.btnDownload.addEventListener('click', downloadCurrent);
-    elements.btnPrev.addEventListener('click', () => navigate(-1));
-    elements.btnNext.addEventListener('click', () => navigate(1));
-    elements.btnDownloadAll.addEventListener('click', downloadAll);
-    document.addEventListener('keydown', handleGlobalKeydown);
-    elements.toggleHideExisting.checked = hideExistingRecordings;
+function setReviewStatus(message, error = false) {
+    const status = $('review-status');
+    status.textContent = message;
+    status.hidden = !message;
+    status.classList.toggle('error', error);
+}
 
-    await loadExistingVoicePathIndex();
-    refreshVisibleItems();
+function showReview(item) {
+    $('picture-review').hidden = !reviewable.has(item);
+    if (!reviewable.has(item)) return;
 
-    // Request microphone permission early
+    const review = reviews.get(item.picturePath);
+    for (const button of reviewChoices) {
+        button.setAttribute('aria-pressed', String(button.dataset.review === review?.action));
+    }
+    $('review-detail').textContent = review
+        ? reviewActions[review.action]
+        : 'Choose what to do with this picture.';
+    $('review-notes-wrap').hidden = $('clear-review').hidden = !review;
+    reviewNotes.value = review?.notes ?? '';
+    reviewNotes.placeholder = review?.action === 'replace' ? 'Suggest a new word' : 'Add a note for this picture';
+    setReviewStatus(reviewStorageAvailable ? '' : 'Picture reviews could not be read from this browser.', !reviewStorageAvailable);
+}
+
+function updateReview(review, refreshChoice) {
+    if (!reviewable.has(current) || !reviewStorageAvailable || phase) return;
     try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        stream.getTracks().forEach(track => track.stop()); // Release immediately
-    } catch (err) {
-        console.error('Microphone access denied:', err);
-        elements.status.textContent = '⚠️ Microphone access required!';
-        elements.status.className = 'status recording';
-        elements.btnRecord.disabled = true;
-    }
-
-    // Display first item
-    updateDisplay();
-}
-
-function updateDisplay() {
-    updateModeButtons();
-    updateFilterInfo();
-
-    if (!items.length) {
-        const hiddenCount = getExistingCountForActiveDataset();
-        const allFilteredOut = hideExistingRecordings && hiddenCount > 0;
-
-        elements.itemImage.removeAttribute('src');
-        elements.itemImage.alt = 'No items';
-        elements.itemName.textContent = allFilteredOut
-            ? 'All items already have recordings'
-            : 'No items found';
-        elements.itemLetter.textContent = allFilteredOut
-            ? 'Disable the filter to view existing recordings.'
-            : '';
-        elements.status.textContent = allFilteredOut
-            ? 'Everything in this list already exists in public/assets/voice.'
-            : 'No items available.';
-        elements.status.className = 'status recorded';
-        elements.btnPrev.disabled = true;
-        elements.btnNext.disabled = true;
-        updateRecordButtonState(false);
-        updateProgress();
-        renderItemList();
+        saveReview(current, review);
+        if (review) reviews.set(current.picturePath, review);
+        else reviews.delete(current.picturePath);
+    } catch {
+        setReviewStatus('Could not save this choice in this browser.', true);
         return;
     }
+    if (refreshChoice) {
+        showReview(current);
+        renderList();
+    }
+    setReviewStatus(review ? 'Saved in this browser.' : 'Choice cleared.');
+}
 
-    const item = items[currentIndex];
+function setStatus(message, isError = false) {
+    $('status').textContent = message;
+    $('status').classList.toggle('error', isError);
+}
 
-    // Update image and name
-    elements.itemImage.src = item.imagePath;
-    elements.itemImage.alt = item.displayName;
-    elements.itemName.textContent = item.displayName;
-    elements.itemLetter.textContent = item.datasetKey === 'letters'
-        ? `Saves as: ${item.downloadFileName}`
-        : `Letter: ${item.letter.toUpperCase()}`;
+function updatePlaybackButtons(kind = playing) {
+    playing = kind;
+    if (!playing) comparing = false;
+    playOriginal.querySelector('.play-label').textContent = kind === 'original' ? '■ Stop original' : '▶ Play original';
+    playTake.querySelector('.play-label').textContent = kind === 'take' ? '■ Stop new take' : '▶ Play new take';
+    $('compare').firstChild.textContent = comparing ? 'Stop comparison ' : 'Play both in order ';
+}
 
-    // Update navigation buttons
-    const navigationLocked = isRecording || isStartingRecording;
-    elements.btnPrev.disabled = navigationLocked || currentIndex === 0;
-    elements.btnNext.disabled = navigationLocked || items.length === 0 || currentIndex === items.length - 1;
+function renderList() {
+    const visible = visibleItems();
+    const collection = items.filter(item => item.group === group.value);
+    const index = visible.indexOf(current);
+    const total = collection.filter(item => takes.has(item.path)).length;
+    const percent = Math.round(total / Math.max(1, collection.length) * 100);
+    $('progress').max = Math.max(1, collection.length);
+    $('progress').value = total;
+    $('progress-text').textContent = `${total} of ${collection.length} recorded`;
+    $('progress-percent').textContent = `${percent}%`;
+    $('review-progress').hidden = group.value !== 'phonics';
+    $('review-progress').textContent = `${reviews.size} of ${reviewItems.length} pictures reviewed`;
+    $('position').textContent = index === -1 ? 'No sound selected' : `Sound ${index + 1} of ${visible.length}`;
+    $('result-count').textContent = `${visible.length} ${visible.length === 1 ? 'sound' : 'sounds'}`;
+    $('export-count').textContent = total || '';
+    exportButton.disabled = !total || exporting;
+    $('export-reviews').disabled = !reviews.size;
 
-    // Update status based on recording state
-    const hasRecording = recordings.has(item.recordingKey);
-    const hasExistingRecording = existingVoicePaths.has(item.voicePath);
-    if (isStartingRecording) {
-        elements.status.innerHTML = '<span class="recording-indicator"></span>Preparing mic...';
-        elements.status.className = 'status recording';
-    } else if (isRecording) {
-        elements.status.innerHTML = '<span class="recording-indicator"></span>Recording...';
-        elements.status.className = 'status recording';
-    } else if (hasRecording) {
-        elements.status.textContent = '✓ Recorded';
-        elements.status.className = 'status recorded';
-    } else if (hasExistingRecording) {
-        elements.status.textContent = '✓ Recording already exists on disk';
-        elements.status.className = 'status recorded';
+    const focusedPath = soundList.contains(document.activeElement) && document.activeElement.dataset.path;
+    soundList.replaceChildren(...visible.map(item => {
+        const row = document.createElement('li');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'sound-row';
+        button.dataset.path = item.path;
+        button.textContent = item.group === 'phonics' && !item.loadImage ? `${item.label} · sound` : item.label;
+        button.disabled = Boolean(phase);
+        if (item === current) button.setAttribute('aria-current', 'true');
+        const details = document.createElement('span');
+        details.className = 'row-details';
+        const review = reviews.get(item.picturePath);
+        if (review) {
+            const tag = document.createElement('span');
+            tag.className = 'review-tag';
+            tag.dataset.review = review.action;
+            tag.textContent = review.action;
+            details.append(tag);
+        }
+        if (takes.has(item.path)) {
+            const badge = document.createElement('span');
+            badge.className = 'saved';
+            badge.textContent = '✓ Saved';
+            details.append(badge);
+        }
+        if (details.childElementCount) button.append(details);
+        button.onclick = () => {
+            select(item, true);
+            if (window.matchMedia('(max-width: 720px)').matches) $('editor').scrollIntoView({ block: 'start' });
+        };
+        row.append(button);
+        if (item.path === focusedPath) queueMicrotask(() => button.focus({ preventScroll: true }));
+        return row;
+    }));
+    if (!visible.length) {
+        const empty = document.createElement('li');
+        empty.className = 'empty';
+        empty.textContent = 'No sounds match these filters.';
+        soundList.append(empty);
+    }
+
+    const locked = Boolean(phase);
+    group.disabled = search.disabled = pending.disabled = locked;
+    $('previous').disabled = locked || index < 1;
+    $('next').disabled = locked || index === -1 || index === visible.length - 1;
+    const nextSound = nextUnrecorded();
+    const nextPicture = nextUnreviewed();
+    $('next-pending').disabled = locked || !nextSound || nextSound === current;
+    $('next-unreviewed').disabled = locked || !nextPicture || nextPicture === current;
+    for (const button of reviewChoices) button.disabled = locked || !reviewStorageAvailable;
+    reviewNotes.disabled = $('clear-review').disabled = locked || !reviewStorageAvailable;
+    record.disabled = !ready || !current || (locked && phase !== 'recording');
+    importButton.disabled = !ready || !current || locked;
+    playOriginal.disabled = !current?.original || locked;
+    playTake.disabled = !takeUrl || locked;
+    $('compare').disabled = !current?.original || !takeUrl || locked;
+    $('download').disabled = !takeUrl || locked;
+    record.classList.toggle('is-recording', phase === 'recording');
+    $('record-label').textContent = phase === 'recording' ? 'Stop recording' : takeUrl ? 'Record again' : 'Record new take';
+}
+
+function refreshTake() {
+    if (takeUrl) URL.revokeObjectURL(takeUrl);
+    const blob = current && takes.get(current.path);
+    takeUrl = blob ? URL.createObjectURL(blob) : '';
+    takePreview = drawTake(takeUrl, blob);
+}
+
+function select(item, scroll = false) {
+    if (phase) return;
+    if (item !== current) {
+        player.clear();
+        current = item;
+        $('cue').hidden = !item;
+        $('original-take').hidden = $('compare').hidden = !item?.original;
+        showReview(item);
+        if (item) {
+            $('cue-title').textContent = item.label;
+            $('cue-group').textContent = item.group === 'phonics'
+                ? (item.loadImage ? `Phonics · ${item.letter}` : 'Phonics · standalone sound')
+                : groups.find(entry => entry.id === item.group).label;
+            $('cue-example').hidden = !item.example;
+            $('cue-example').textContent = item.example ? `As in ${item.example}` : '';
+            $('asset-path').textContent = `assets/${item.path}`;
+            $('cue-letter').textContent = item.group === 'phonics' ? item.letter : item.letter?.toUpperCase() ?? '♫';
+            const picture = $('picture');
+            $('picture-preview').hidden = true;
+            $('cue-letter').hidden = false;
+            item.loadImage?.().then(url => {
+                if (item !== current) return;
+                picture.src = url;
+                picture.alt = item.label;
+                $('picture-preview').hidden = false;
+                $('cue-letter').hidden = true;
+            }).catch(() => {});
+        }
+        originalPreview = drawOriginal(item?.original ? assetUrl(item) : '');
+        refreshTake();
+        if (ready) showTakeStatus();
+    }
+    renderList();
+    if (scroll) {
+        const row = soundList.querySelector('[aria-current]');
+        if (row) {
+            const rowBounds = row.getBoundingClientRect();
+            const listBounds = soundList.getBoundingClientRect();
+            if (rowBounds.top < listBounds.top) soundList.scrollTop += rowBounds.top - listBounds.top;
+            if (rowBounds.bottom > listBounds.bottom) soundList.scrollTop += rowBounds.bottom - listBounds.bottom;
+        }
+    }
+}
+
+function showTakeStatus() {
+    if (!current) {
+        setStatus('Select a sound to record or import audio.');
+    } else if (takes.has(current.path)) {
+        setStatus('Normalised take saved in this browser.');
     } else {
-        elements.status.textContent = 'Not recorded yet';
-        elements.status.className = 'status not-recorded';
+        setStatus('New takes are normalised and saved in this browser.');
     }
-
-    // Update button states
-    updateRecordButtonState(hasRecording);
-
-    // Update progress
-    updateProgress();
-
-    // Update item list
-    renderItemList();
 }
 
-function updateRecordButtonState(hasRecording) {
-    const recordLabel = isRecording ? '⏹️ Stop (Space)' : '🎙️ Record (Space)';
-    elements.btnRecord.textContent = isStartingRecording ? '⏳ Preparing...' : recordLabel;
-    elements.btnRecord.classList.toggle('recording', isRecording || isStartingRecording);
-    elements.btnRecord.disabled = isStartingRecording || items.length === 0;
-
-    // Stop button only useful while recording
-    elements.btnStop.disabled = !isRecording;
-
-    // Allow quick playback/download toggling
-    elements.btnPlay.disabled = !hasRecording;
-    elements.btnDownload.disabled = !hasRecording;
-}
-
-function updateProgress() {
-    const recorded = items.filter(item => recordings.has(item.recordingKey)).length;
-    const total = items.length;
-    const percent = total > 0 ? (recorded / total) * 100 : 0;
-    const hiddenCount = getExistingCountForActiveDataset();
-
-    const hiddenText = hideExistingRecordings && hiddenCount > 0 ? `, ${hiddenCount} hidden` : '';
-    elements.progressText.textContent = `${recorded} / ${total} recorded (${datasets[activeDatasetKey].label}${hiddenText})`;
-    elements.progressFill.style.width = `${percent}%`;
-
-    // Enable bulk download if any recordings exist
-    elements.btnDownloadAll.disabled = recordings.size === 0;
-}
-
-function renderItemList() {
-    if (!items.length) {
-        elements.itemList.innerHTML = '<div class="item-list-empty">No items to show.</div>';
-        return;
-    }
-
-    elements.itemList.innerHTML = items.map((item, index) => {
-        const isRecorded = recordings.has(item.recordingKey);
-        const isCurrent = index === currentIndex;
-        const hasExistingRecording = existingVoicePaths.has(item.voicePath);
-
-        return `
-            <div class="item-list-item ${isCurrent ? 'current' : ''} ${isRecorded ? 'recorded' : ''} ${hasExistingRecording ? 'existing' : ''}"
-                 data-index="${index}">
-                <span>${item.listLabel}</span>
-                <span class="item-markers">
-                    <span class="existing-marker">${hasExistingRecording ? 'On disk' : ''}</span>
-                    <span class="checkmark">${isRecorded ? '✓' : ''}</span>
-                </span>
-            </div>
-        `;
-    }).join('');
-
-    // Add click handlers
-    elements.itemList.querySelectorAll('.item-list-item').forEach(el => {
-        el.addEventListener('click', () => {
-            if (isRecording || isStartingRecording) return;
-            currentIndex = parseInt(el.dataset.index);
-            updateDisplay();
-        });
-    });
-
-    scrollCurrentItemIntoView();
-}
-
-function updateModeButtons() {
-    const dataset = datasets[activeDatasetKey];
-    elements.btnModeWords.classList.toggle('active', activeDatasetKey === 'words');
-    elements.btnModeLetters.classList.toggle('active', activeDatasetKey === 'letters');
-    elements.modeDescription.textContent = dataset.description;
-}
-
-function switchDataset(datasetKey) {
-    if (datasetKey === activeDatasetKey || !datasets[datasetKey]) return;
-    if (isRecording || isStartingRecording) {
-        alert('Stop recording before switching lists.');
-        return;
-    }
-
-    stopPlayback();
-
-    activeDatasetKey = datasetKey;
-    currentIndex = 0;
-    refreshVisibleItems();
-    updateDisplay();
+function filter() {
+    const matches = items.filter(item => inCollection(item) && (!pending.checked || !takes.has(item.path)));
+    select(matches.includes(current) ? current : matches[0]);
+    soundList.scrollTop = 0;
 }
 
 function navigate(direction) {
-    if (isRecording || isStartingRecording) return;
-    const newIndex = currentIndex + direction;
-    if (newIndex >= 0 && newIndex < items.length) {
-        currentIndex = newIndex;
-        stopPlayback();
-        updateDisplay();
-    }
+    if (phase) return;
+    const visible = visibleItems();
+    const item = visible[visible.indexOf(current) + direction];
+    if (item) select(item, true);
 }
 
-function toggleRecording() {
-    if (isStartingRecording) return;
-    if (isRecording) {
-        stopRecording();
-    } else {
-        startRecording();
-    }
+function advance() {
+    if (phase) return;
+    const item = nextUnrecorded();
+    if (!item || item === current) return;
+    goToItem(item);
+    if (ready) record.focus({ preventScroll: true });
 }
 
-async function startRecording() {
-    if (isRecording || isStartingRecording) return;
-    if (!items.length) return;
-    isStartingRecording = true;
-    updateDisplay();
+function goToItem(item) {
+    if (!inCollection(item)) search.value = '';
+    group.value = item.group;
+    if (takes.has(item.path)) pending.checked = false;
+    select(item, true);
+}
 
-    const item = items[currentIndex];
+function compare() {
+    if ($('compare').disabled) return;
+    if (comparing) {
+        player.stop();
+        return;
+    }
+    player.play(originalClip(), takeClip());
+    comparing = true;
+    updatePlaybackButtons();
+}
 
+function setPhase(value, message) {
+    phase = value;
+    renderList();
+    setStatus(message);
+}
+
+async function processTake(blob) {
+    const item = current;
+    setPhase('processing', 'Normalising audio…');
     try {
-        stopPlayback();
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-
-        // Determine best supported format
-        let mimeType = 'audio/webm;codecs=opus';
-        if (!MediaRecorder.isTypeSupported(mimeType)) {
-            mimeType = 'audio/webm';
-            if (!MediaRecorder.isTypeSupported(mimeType)) {
-                mimeType = 'audio/mp4'; // Safari fallback
-            }
+        const format = item.fileName.endsWith('.mp3') ? 'mp3' : 'webm';
+        const url = new URL(`__normalise-audio/${format}`, document.baseURI);
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'X-Bee-Studio': '1' },
+            body: blob
+        });
+        if (!response.ok) throw new Error(response.status === 422
+            ? await response.text()
+            : 'The studio could not process the audio.');
+        const take = await response.blob();
+        if (take.type !== (format === 'mp3' ? 'audio/mpeg' : 'audio/webm')) {
+            throw new Error('Start the studio with its Vite dev or preview command to process recordings.');
         }
+        try {
+            await saveTake(database, item.path, take);
+        } catch {
+            throw new Error('The browser could not save this take. Check that local storage is available.');
+        }
+        takes.set(item.path, take);
+        refreshTake();
+        showTakeStatus();
+    } catch (error) {
+        setStatus(error.message, true);
+    } finally {
+        phase = '';
+        renderList();
+    }
+}
 
-        mediaRecorder = new MediaRecorder(stream, { mimeType });
-        audioChunks = [];
+async function toggleRecording() {
+    if (phase === 'recording') {
+        if (recorder.state === 'recording') recorder.stop();
+        return;
+    }
+    if (record.disabled) return;
 
-        mediaRecorder.ondataavailable = (event) => {
-            if (event.data.size > 0) {
-                audioChunks.push(event.data);
-            }
+    player.clear();
+    setPhase('starting', 'Opening microphone…');
+    let stream;
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+        });
+        const chunks = [];
+        const capture = new MediaRecorder(stream);
+        recorder = capture;
+        capture.ondataavailable = event => {
+            if (event.data.size) chunks.push(event.data);
         };
-
-        mediaRecorder.onstop = () => {
-            const blob = new Blob(audioChunks, { type: mimeType });
-            recordings.set(item.recordingKey, blob);
-
-            // Stop all tracks
+        capture.onerror = () => {
+            if (recorder !== capture) return;
+            recorder = undefined;
             stream.getTracks().forEach(track => track.stop());
-
-            isRecording = false;
-            isStartingRecording = false;
-            updateDisplay();
-            autoPlayAndAdvance(item.recordingKey);
+            setPhase('', 'Recording stopped because the microphone could not be read.');
+            $('status').classList.add('error');
         };
-
-        mediaRecorder.start();
-        isRecording = true;
-        isStartingRecording = false;
-
-        updateDisplay();
-
-    } catch (err) {
-        console.error('Failed to start recording:', err);
-        elements.status.textContent = '⚠️ Recording failed!';
-        elements.status.className = 'status recording';
-    } finally {
-        if (!isRecording) {
-            isStartingRecording = false;
-            updateDisplay();
-        }
+        capture.onstop = () => {
+            stream.getTracks().forEach(track => track.stop());
+            if (recorder !== capture) return;
+            recorder = undefined;
+            void processTake(new Blob(chunks, { type: capture.mimeType }));
+        };
+        capture.start();
+        setPhase('recording', 'Recording… Press Space to stop.');
+    } catch {
+        stream?.getTracks().forEach(track => track.stop());
+        recorder = undefined;
+        phase = '';
+        renderList();
+        setStatus('Could not access the microphone. Check browser permission or import an audio file.', true);
     }
 }
 
-function stopRecording() {
-    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-        mediaRecorder.stop();
-    }
-
-    isRecording = false;
-    isStartingRecording = false;
-    updateDisplay();
-}
-
-function stopPlayback() {
-    if (currentAudio) {
-        currentAudio.pause();
-        currentAudio = null;
-    }
-}
-
-function playRecording() {
-    if (!items.length) return;
-    const item = items[currentIndex];
-    playRecordingForKey(item.recordingKey);
-}
-
-function playRecordingForKey(recordingKey, { onEnded } = {}) {
-    const blob = recordings.get(recordingKey);
-
-    if (!blob) return null;
-
-    stopPlayback();
-
+function download(blob, filename) {
     const url = URL.createObjectURL(blob);
-    currentAudio = new Audio(url);
-    currentAudio.onended = () => {
-        URL.revokeObjectURL(url);
-        currentAudio = null;
-        if (onEnded) onEnded();
-    };
-    currentAudio.play().catch(err => {
-        console.error('Playback failed:', err);
-        URL.revokeObjectURL(url);
-        if (currentAudio) {
-            currentAudio = null;
-        }
-        if (onEnded) onEnded();
-    });
-
-    return currentAudio;
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-function autoPlayAndAdvance(recordingKey) {
-    const recordedIndex = items.findIndex(item => item.recordingKey === recordingKey);
-    if (recordedIndex === -1) return;
-
-    currentIndex = recordedIndex;
-    updateDisplay();
-
-    const isLastItem = recordedIndex >= items.length - 1;
-
-    playRecordingForKey(recordingKey, {
-        onEnded: () => {
-            if (!isLastItem && currentIndex === recordedIndex) {
-                currentIndex = recordedIndex + 1;
-                updateDisplay();
-            }
-        }
-    });
-}
-
-function downloadCurrent() {
-    if (!items.length) return;
-    const item = items[currentIndex];
-    const blob = recordings.get(item.recordingKey);
-
-    if (!blob) return;
-
-    downloadBlob(blob, item.downloadFileName);
-}
-
-function downloadBlob(blob, filename) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-}
-
-async function downloadAll() {
-    if (recordings.size === 0) return;
-
-    elements.btnDownloadAll.disabled = true;
-    elements.btnDownloadAll.textContent = '⏳ Creating ZIP...';
-
+async function exportTakes() {
+    if (exportButton.disabled) return;
+    exporting = true;
+    exportButton.disabled = true;
     try {
+        const collection = group.value;
         const zip = new JSZip();
-
-        recordings.forEach((blob, recordingKey) => {
-            const item = itemLookup.get(recordingKey);
-            if (item) {
-                zip.file(item.downloadPath, blob);
-            }
-        });
-
-        const zipBlob = await zip.generateAsync({
-            type: 'blob',
-            compression: 'DEFLATE',
-            compressionOptions: { level: 6 }
-        });
-
-        downloadBlob(zipBlob, 'sounds.zip');
-
-    } catch (err) {
-        console.error('Failed to create ZIP:', err);
-        alert('Failed to create ZIP file');
-    } finally {
-        elements.btnDownloadAll.disabled = false;
-        elements.btnDownloadAll.textContent = '📦 Download All as ZIP';
-    }
-}
-
-function handleGlobalKeydown(event) {
-    if (event.code !== 'Space' && event.key !== ' ') return;
-
-    const targetTag = (event.target && event.target.tagName || '').toLowerCase();
-    if (targetTag === 'input' || targetTag === 'textarea') return;
-
-    event.preventDefault();
-    toggleRecording();
-}
-
-function scrollCurrentItemIntoView() {
-    const currentEl = elements.itemList.querySelector('.item-list-item.current');
-    if (!currentEl) return;
-    currentEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-}
-
-function handleHideExistingToggle() {
-    if (isRecording || isStartingRecording) {
-        elements.toggleHideExisting.checked = hideExistingRecordings;
-        return;
-    }
-
-    const previousItem = items[currentIndex];
-    hideExistingRecordings = elements.toggleHideExisting.checked;
-    stopPlayback();
-    refreshVisibleItems(previousItem && previousItem.recordingKey);
-    updateDisplay();
-}
-
-function refreshVisibleItems(preferredRecordingKey = null) {
-    const datasetItems = datasets[activeDatasetKey].items;
-
-    items = hideExistingRecordings
-        ? datasetItems.filter(item => !existingVoicePaths.has(item.voicePath))
-        : datasetItems.slice();
-
-    if (!items.length) {
-        currentIndex = 0;
-        return;
-    }
-
-    if (preferredRecordingKey) {
-        const preferredIndex = items.findIndex(item => item.recordingKey === preferredRecordingKey);
-        if (preferredIndex !== -1) {
-            currentIndex = preferredIndex;
-            return;
+        for (const item of items) {
+            if (item.group !== collection) continue;
+            const take = takes.get(item.path);
+            if (take) zip.file(`assets/${item.path}`, take);
         }
+        download(await zip.generateAsync({ type: 'blob' }),
+            collection === 'phonics' ? 'bee-letters-phonics-takes.zip' : 'bee-letters-takes.zip');
+    } catch {
+        setStatus('Could not create the ZIP. Your takes are still saved in this browser.', true);
+    } finally {
+        exporting = false;
+        renderList();
     }
+}
 
-    if (currentIndex >= items.length) {
-        currentIndex = items.length - 1;
+for (const entry of groups) group.add(new Option(entry.label, entry.id));
+group.onchange = search.oninput = pending.onchange = filter;
+$('previous').onclick = () => navigate(-1);
+$('next').onclick = () => navigate(1);
+$('next-pending').onclick = advance;
+playOriginal.onclick = () => player.play(originalClip());
+playTake.onclick = () => player.play(takeClip());
+$('compare').onclick = compare;
+record.onclick = toggleRecording;
+importButton.onclick = () => fileInput.click();
+fileInput.onchange = () => {
+    const file = fileInput.files[0];
+    fileInput.value = '';
+    if (file && !importButton.disabled) {
+        player.clear();
+        void processTake(file);
     }
+};
+$('download').onclick = () => download(takes.get(current.path), current.fileName);
+exportButton.onclick = exportTakes;
+
+for (const button of reviewChoices) {
+    button.onclick = () => updateReview({ action: button.dataset.review, notes: reviewNotes.value }, true);
 }
+reviewNotes.oninput = () => {
+    const review = reviews.get(current?.picturePath);
+    if (review) updateReview({ ...review, notes: reviewNotes.value }, false);
+};
+$('clear-review').onclick = () => updateReview(undefined, true);
+$('next-unreviewed').onclick = () => {
+    const item = nextUnreviewed();
+    if (item && item !== current) goToItem(item);
+};
+$('export-reviews').onclick = () => download(reviewExport(reviewItems, reviews), 'bee-letters-picture-review.json');
+$('picture-background').onchange = event => {
+    $('cue-art').dataset.background = event.target.value;
+    $('preview-art').dataset.background = event.target.value;
+};
+$('picture-preview').onclick = () => {
+    const picture = $('large-picture');
+    picture.src = $('picture').src;
+    picture.alt = current.label;
+    $('preview-title').textContent = current.label;
+    $('picture-dialog').showModal();
+};
 
-function getExistingCountForActiveDataset() {
-    return datasets[activeDatasetKey].items.reduce(
-        (count, item) => count + (existingVoicePaths.has(item.voicePath) ? 1 : 0),
-        0
-    );
-}
+document.addEventListener('keydown', event => {
+    if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || event.target.closest('dialog, input, select, textarea, [contenteditable]')) return;
+    const shortcuts = {
+        ' ': () => {
+            void toggleRecording();
+        },
+        '1': () => playOriginal.click(),
+        '2': () => playTake.click(),
+        c: compare,
+        n: advance,
+        ArrowLeft: () => navigate(-1),
+        ArrowRight: () => navigate(1)
+    };
+    const action = shortcuts[event.key] || shortcuts[event.key.toLowerCase()];
+    if (!action || (event.key === ' ' && event.target.closest('button') && phase !== 'recording')) return;
+    event.preventDefault();
+    action();
+});
 
-function updateFilterInfo() {
-    const existingCount = getExistingCountForActiveDataset();
-    if (hideExistingRecordings) {
-        elements.filterInfo.textContent = existingCount > 0 ? `${existingCount} hidden` : 'Nothing hidden';
-        return;
-    }
-    elements.filterInfo.textContent = existingCount > 0 ? `${existingCount} available to hide` : 'Filter disabled';
-}
-
-async function loadExistingVoicePathIndex() {
-    const allVoicePaths = [...new Set(
-        Object.values(datasets)
-            .flatMap(dataset => dataset.items)
-            .map(item => item.voicePath)
-            .filter(Boolean)
-    )];
-
-    if (allVoicePaths.length === 0) return;
-
-    const checks = await Promise.all(allVoicePaths.map(async voicePath => {
-        const exists = await doesVoiceFileExist(voicePath);
-        return exists ? voicePath : null;
-    }));
-
-    existingVoicePaths = new Set(checks.filter(Boolean));
-}
-
-async function doesVoiceFileExist(voicePath) {
-    const url = `${VOICE_ASSET_ROOT}/${voicePath}`;
-
+async function initialise() {
     try {
-        const response = await fetch(url, {
-            method: 'HEAD',
-            cache: 'no-store',
-            headers: { Accept: 'audio/webm,video/webm,*/*;q=0.1' }
-        });
-
-        if (isAudioLikeResponse(response)) return true;
-        if (isHtmlFallbackResponse(response) || isHttpMiss(response)) return false;
-    } catch (err) {
-        // Continue to GET probe.
+        for (const item of reviewItems) {
+            const review = readReview(item);
+            if (review) reviews.set(item.picturePath, review);
+        }
+    } catch {
+        reviewStorageAvailable = false;
     }
-
+    select(items.find(inCollection));
     try {
-        const response = await fetch(url, {
-            method: 'GET',
-            cache: 'no-store',
-            headers: {
-                Range: 'bytes=0-3',
-                Accept: 'audio/webm,video/webm,*/*;q=0.1'
-            }
-        });
-
-        if (!(response.ok || response.status === 206)) return false;
-        if (isHtmlFallbackResponse(response)) return false;
-        if (isAudioLikeResponse(response)) return true;
-
-        const bytes = new Uint8Array(await response.arrayBuffer());
-        return hasEbmlHeader(bytes);
-    } catch (err) {
-        return false;
+        database = await openTakes();
+        takes = await readTakes(database);
+        ready = true;
+        refreshTake();
+        showTakeStatus();
+    } catch {
+        setStatus('Local recording storage is unavailable. Check your browser settings.', true);
     }
+    renderList();
 }
 
-function isHttpMiss(response) {
-    return response.status === 404 || response.status === 410;
-}
-
-function isHtmlFallbackResponse(response) {
-    const contentType = (response.headers.get('content-type') || '').toLowerCase();
-    return contentType.includes('text/html');
-}
-
-function isAudioLikeResponse(response) {
-    if (!response.ok && response.status !== 206) return false;
-    const contentType = (response.headers.get('content-type') || '').toLowerCase();
-    return contentType.includes('audio/')
-        || contentType.includes('video/')
-        || contentType.includes('application/octet-stream');
-}
-
-function hasEbmlHeader(bytes) {
-    if (bytes.length < 4) return false;
-    return bytes[0] === 0x1a
-        && bytes[1] === 0x45
-        && bytes[2] === 0xdf
-        && bytes[3] === 0xa3;
-}
-
-// Start the app
-init();
+void initialise();

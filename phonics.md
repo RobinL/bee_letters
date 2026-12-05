@@ -28,6 +28,8 @@ The DfE introduces two pronunciations for both `th` and `oo`. This picture set u
 
 Use `public/assets/voice/alphabet/<pattern>.webm` for the 15 standalone sounds and `public/assets/voice/<pattern>/<word>.webm` for the 75 picture words. For example, save the standalone `ch` as `public/assets/voice/alphabet/ch.webm` and *chick* as `public/assets/voice/ch/chick.webm`. The game discovers each clip when Vite starts or builds. Sound patterns can be played with pictures before the recordings are added.
 
+The [local sound studio](./sound_util/README.md) queues all 90 clips and exports the recordings to those paths. Use its picture review controls to flag words for replacement, flag art for a chroma-key redo, or keep the current pictures.
+
 ## Picture prompts
 
 The sprites were generated with the built-in image generator. Each master sheet was cut into transparent PNGs. The table above lists the selected words.

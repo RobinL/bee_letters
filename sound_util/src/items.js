@@ -1,57 +1,77 @@
-// Item lists for the sound recording utility.
-// Word items are discovered directly from image files in the main game.
+import audioPaths from 'virtual:game-audio';
+import { PHONICS_PATTERN_ORDER } from '../../src/config.js';
 
-const LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('');
-const WORD_IMAGE_URLS = import.meta.glob('../../src/assets/images/items/*/*.png', {
-    eager: true,
+const gameAudio = new Set(audioPaths);
+const pictures = import.meta.glob('../../src/assets/images/items/*/*.png', {
     import: 'default'
 });
 
-// Generate flat array of word items with paths
-export function getWordItemList() {
-    return Object.entries(WORD_IMAGE_URLS)
-        .map(([imageModulePath, imagePath]) => {
-            const match = imageModulePath.match(/\/items\/([a-z])\/(.+)\.png$/i);
-            if (!match) return null;
+export const groups = [
+    { id: 'phonics', label: 'Phonics' },
+    { id: 'words', label: 'Picture words' },
+    { id: 'letters', label: 'Alphabet' },
+    { id: 'legacy', label: 'Legacy alphabet' },
+    { id: 'other', label: 'Music & other' }
+];
 
-            const letter = match[1].toLowerCase();
-            const name = match[2];
+const pictureRoot = '../../src/assets/images/items/';
+const groupOrder = new Map(groups.map(({ id }, index) => [id, index]));
+const pronunciationExamples = { th: 'thin', oo: 'moon', ow: 'owl', ear: 'earring' };
 
-            return {
-                letter,
-                name,
-                imagePath,
-                voicePath: `${letter}/${name}.webm`,
-                downloadPath: `${letter}/${name}.webm`,
-            };
-        })
-        .filter(Boolean)
-        .sort((a, b) => a.letter.localeCompare(b.letter) || a.name.localeCompare(b.name));
+function sound(path, details) {
+    return {
+        path,
+        fileName: path.split('/').at(-1),
+        original: gameAudio.has(path),
+        ...details
+    };
 }
 
-// Generate letter-only recording items (a.webm, b.webm, etc.)
-export function getLetterSoundList() {
-    return LETTERS.map(letter => ({
-        letter,
-        name: letter,
-        imagePath: buildLetterSvgDataUrl(letter),
-        voicePath: `alphabet/${letter}.webm`,
-        downloadPath: `${letter}.webm`,
-    }));
+function pictureWord(pattern, name, group, path = `voice/${pattern}/${name}.webm`) {
+    const picturePath = `src/assets/images/items/${pattern}/${name}.png`;
+    return sound(path, {
+        label: name.replaceAll('_', ' '),
+        group,
+        letter: pattern,
+        picturePath,
+        loadImage: pictures[`../../${picturePath}`]
+    });
 }
 
-function buildLetterSvgDataUrl(letter) {
-    const upper = letter.toUpperCase();
-    const svg = `
-<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
-  <defs>
-    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#667eea"/>
-      <stop offset="100%" stop-color="#764ba2"/>
-    </linearGradient>
-  </defs>
-  <rect width="240" height="240" rx="32" ry="32" fill="url(#grad)"/>
-  <text x="50%" y="58%" font-size="140" font-family="Arial, sans-serif" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="middle">${upper}</text>
-</svg>`;
-    return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
-}
+const phonics = PHONICS_PATTERN_ORDER.flatMap(pattern => {
+    const prefix = `${pictureRoot}${pattern}/`;
+    const words = Object.keys(pictures)
+        .filter(path => path.startsWith(prefix))
+        .sort()
+        .map(path => pictureWord(pattern, path.slice(prefix.length, -4), 'phonics'));
+    return [
+        sound(`voice/alphabet/${pattern}.webm`, {
+            label: pattern,
+            group: 'phonics',
+            letter: pattern,
+            example: pronunciationExamples[pattern] ?? words[0]?.label
+        }),
+        ...words
+    ];
+});
+
+const phonicsPaths = new Set(phonics.map(item => item.path));
+
+const existing = audioPaths.filter(path => !phonicsPaths.has(path)).map(path => {
+    const parts = path.split('/');
+    const name = parts.at(-1).replace(/\.[^.]+$/, '');
+    if (parts[0] !== 'voice') {
+        return sound(path, { label: name === 'music' ? 'Background music' : name, group: 'other' });
+    }
+    if (parts[1] === 'alphabet' || parts.length === 2) {
+        return sound(path, {
+            label: name.toUpperCase(),
+            group: parts[1] === 'alphabet' ? 'letters' : 'legacy',
+            letter: name
+        });
+    }
+    return pictureWord(parts[1], name, 'words', path);
+}).sort((a, b) => groupOrder.get(a.group) - groupOrder.get(b.group) || a.path.localeCompare(b.path));
+
+export const items = [...phonics, ...existing];
+export const reviewItems = phonics.filter(item => item.loadImage);
