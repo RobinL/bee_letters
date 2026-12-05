@@ -9,7 +9,8 @@ export const CURRICULUM_LETTER_ORDER = [
 
 // DfE Letters and Sounds, Phase Three, following the single-letter sets.
 export const PHONICS_PATTERN_ORDER = [
-    'ch', 'sh', 'th', 'ng', 'ai', 'ee', 'igh', 'oa', 'oo', 'ar'
+    'ch', 'sh', 'th', 'ng', 'ai', 'ee', 'igh', 'oa', 'oo', 'ar',
+    'or', 'ur', 'ow', 'oi', 'ear'
 ];
 
 // ===========================================

@@ -78,6 +78,13 @@
       "envelope",
       "eraser"
     ],
+    "ear": [
+      "ear",
+      "earmuffs",
+      "earphones",
+      "earring",
+      "earwig"
+    ],
     "ee": [
       "bee",
       "eel",
@@ -208,12 +215,33 @@
       "oats",
       "toast"
     ],
+    "oi": [
+      "coin",
+      "oil",
+      "oink",
+      "ointment",
+      "soil"
+    ],
     "oo": [
       "balloon",
       "boot",
       "moon",
       "ooze",
       "spoon"
+    ],
+    "or": [
+      "orb",
+      "orca",
+      "orchard",
+      "orchid",
+      "organ"
+    ],
+    "ow": [
+      "clown",
+      "cow",
+      "crown",
+      "flower",
+      "owl"
     ],
     "p": [
       "panda",
@@ -296,6 +324,13 @@
       "unidentified_object",
       "upset",
       "urchin"
+    ],
+    "ur": [
+      "nurse",
+      "turnip",
+      "turtle",
+      "urchin",
+      "urn"
     ],
     "v": [
       "vacuum",
