@@ -22,6 +22,8 @@ const player = createPlayer(updatePlaybackButtons, message => setStatus(message,
 let takes = new Map();
 let current;
 let takeUrl;
+let originalPreview;
+let takePreview;
 let database;
 let ready = false;
 let phase = '';
@@ -31,6 +33,9 @@ let playing = '';
 let comparing = false;
 
 const assetUrl = item => new URL(`assets/${item.path.split('/').map(encodeURIComponent).join('/')}`, document.baseURI).href;
+
+const originalClip = () => ({ kind: 'original', url: assetUrl(current), preview: originalPreview });
+const takeClip = () => ({ kind: 'take', url: takeUrl, preview: takePreview });
 
 function inCollection(item) {
     const query = search.value.trim().toLowerCase();
@@ -120,7 +125,7 @@ function refreshTake() {
     if (takeUrl) URL.revokeObjectURL(takeUrl);
     const blob = current && takes.get(current.path);
     takeUrl = blob ? URL.createObjectURL(blob) : '';
-    drawTake(takeUrl, blob);
+    takePreview = drawTake(takeUrl, blob);
 }
 
 function select(item, scroll = false) {
@@ -144,7 +149,7 @@ function select(item, scroll = false) {
                 $('cue-letter').hidden = true;
             }).catch(() => {});
         }
-        drawOriginal(item && assetUrl(item));
+        originalPreview = drawOriginal(item && assetUrl(item));
         refreshTake();
         if (ready) showTakeStatus();
     }
@@ -201,7 +206,7 @@ function compare() {
         player.stop();
         return;
     }
-    player.play({ kind: 'original', url: assetUrl(current) }, { kind: 'take', url: takeUrl });
+    player.play(originalClip(), takeClip());
     comparing = true;
     updatePlaybackButtons();
 }
@@ -323,8 +328,8 @@ group.onchange = search.oninput = pending.onchange = filter;
 $('previous').onclick = () => navigate(-1);
 $('next').onclick = () => navigate(1);
 $('next-pending').onclick = advance;
-playOriginal.onclick = () => player.play({ kind: 'original', url: assetUrl(current) });
-playTake.onclick = () => player.play({ kind: 'take', url: takeUrl });
+playOriginal.onclick = () => player.play(originalClip());
+playTake.onclick = () => player.play(takeClip());
 $('compare').onclick = compare;
 record.onclick = toggleRecording;
 importButton.onclick = () => fileInput.click();
