@@ -1,5 +1,10 @@
 import Phaser from 'phaser';
-import { CURRICULUM_LETTER_ORDER, LETTER_ITEMS } from '../config.js';
+import { CURRICULUM_LETTER_ORDER, PHONICS_PATTERN_ORDER, LETTER_ITEMS } from '../config.js';
+
+const PRACTICE_MODES = {
+    letters: { label: 'Single letters', order: CURRICULUM_LETTER_ORDER, columns: 7 },
+    patterns: { label: 'Sound patterns', order: PHONICS_PATTERN_ORDER, columns: 5 }
+};
 
 export default class Menu extends Phaser.Scene {
     constructor() {
@@ -11,11 +16,12 @@ export default class Menu extends Phaser.Scene {
     create() {
         const { width, height } = this.scale;
 
-        this.availableLetters = CURRICULUM_LETTER_ORDER.filter(letter => LETTER_ITEMS[letter]);
+        const modes = Object.keys(PRACTICE_MODES)
+            .filter(mode => PRACTICE_MODES[mode].order.some(sound => LETTER_ITEMS[sound]));
 
-        if (!this.availableLetters.length) {
+        if (!modes.length) {
             this.cameras.main.setBackgroundColor('#f6f1ea');
-            this.add.text(width / 2, height / 2, 'No letters available', {
+            this.add.text(width / 2, height / 2, 'No sounds available', {
                 fontSize: '28px',
                 fontFamily: 'Andika, Arial, sans-serif',
                 color: '#5f4b32'
@@ -23,11 +29,15 @@ export default class Menu extends Phaser.Scene {
             return;
         }
 
-        // Start with no pre-selected letters
+        const savedMode = this.registry.get('practiceMode');
+        this.practiceMode = modes.includes(savedMode) ? savedMode : modes[0];
+        this.availableLetters = PRACTICE_MODES[this.practiceMode].order.filter(sound => LETTER_ITEMS[sound]);
         this.selectedLetters = [];
+        this.letterButtons.clear();
 
         this.cameras.main.setBackgroundColor('#f6f1ea');
         this.drawHeader(width);
+        this.createModePicker(width, modes);
         this.createLetterGrid(width, height);
         this.createStartButton(width, height);
         this.createWarningText(width, height);
@@ -36,39 +46,56 @@ export default class Menu extends Phaser.Scene {
     }
 
     drawHeader(width) {
-        const title = this.add.text(width / 2, 70, 'Pick your three letters', {
+        const title = this.add.text(width / 2, 65, 'Pick three sounds', {
             fontSize: '42px',
             fontFamily: 'Andika, Arial, sans-serif',
             color: '#3c3a2d'
         });
         title.setOrigin(0.5);
+    }
 
-        const subtitle = this.add.text(width / 2, 120, 'Introduced in school order', {
-            fontSize: '22px',
-            fontFamily: 'Andika, Arial, sans-serif',
-            color: '#6b5a40'
+    createModePicker(width, modes) {
+        modes.forEach((mode, index) => {
+            const x = width / 2 + (index - (modes.length - 1) / 2) * 208;
+            const selected = mode === this.practiceMode;
+            const button = this.add.rectangle(x, 135, 196, 48, selected ? 0xdcebcf : 0xfffdf8)
+                .setStrokeStyle(2, selected ? 0x6a8b5c : 0xd9cdbd);
+            this.add.text(x, 135, PRACTICE_MODES[mode].label, {
+                fontSize: '23px',
+                fontFamily: 'Andika, Arial, sans-serif',
+                color: '#3c3a2d'
+            }).setOrigin(0.5);
+
+            if (!selected) {
+                button.setInteractive({ useHandCursor: true });
+                button.on('pointerdown', () => {
+                    this.registry.set('practiceMode', mode);
+                    this.scene.restart();
+                });
+            }
         });
-        subtitle.setOrigin(0.5);
     }
 
     createLetterGrid(width, height) {
-        const columns = 7;
-        const spacing = 110;
-        const startX = width / 2 - ((columns - 1) * spacing) / 2;
-        const startY = height * 0.28;
+        const { columns } = PRACTICE_MODES[this.practiceMode];
+        const patterns = this.practiceMode === 'patterns';
+        const spacingX = patterns ? 124 : 110;
+        const spacingY = patterns ? 112 : 94;
+        const startX = width / 2 - ((columns - 1) * spacingX) / 2;
+        const startY = height * (patterns ? 0.35 : 0.31);
         const buttonSize = 82;
 
         this.availableLetters.forEach((letter, index) => {
             const col = index % columns;
             const row = Math.floor(index / columns);
-            const x = startX + col * spacing;
-            const y = startY + row * spacing;
+            const x = startX + col * spacingX;
+            const y = startY + row * spacingY;
 
             const container = this.add.container(x, y);
             const circle = this.add.circle(0, 0, buttonSize / 2, 0xffffff, 0.95);
             circle.setStrokeStyle(3, 0x94c973, 1);
             const label = this.add.text(0, 0, letter, {
-                fontSize: '44px',
+                fontSize: patterns ? '38px' : '44px',
                 fontFamily: 'Andika, Arial, sans-serif',
                 color: '#3c3a2d'
             });
@@ -157,7 +184,7 @@ export default class Menu extends Phaser.Scene {
     showSelectionWarning() {
         if (!this.warningText) return;
         this.tweens.killTweensOf(this.warningText);
-        this.warningText.setText('Pick 3 letters. Tap one again to unselect.');
+        this.warningText.setText('Pick 3 sounds. Tap one again to unselect.');
         this.warningText.setAlpha(1);
         this.tweens.add({
             targets: this.warningText,

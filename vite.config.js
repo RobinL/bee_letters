@@ -14,10 +14,11 @@ function buildLetterManifest() {
 
     const letters = {};
     const itemVoices = {};
+    const standaloneVoices = [];
 
     if (fs.existsSync(itemsDir)) {
         fs.readdirSync(itemsDir, { withFileTypes: true })
-            .filter(entry => entry.isDirectory())
+            .filter(entry => entry.isDirectory() && /^[a-z]+$/i.test(entry.name))
             .forEach(letterDir => {
                 const letter = letterDir.name.toLowerCase();
                 const letterPath = path.join(itemsDir, letter);
@@ -30,6 +31,10 @@ function buildLetterManifest() {
                 if (!items.length) return;
 
                 letters[letter] = items;
+
+                if (fs.existsSync(path.join(voicesDir, 'alphabet', `${letter}.webm`))) {
+                    standaloneVoices.push(letter);
+                }
 
                 const voicePath = path.join(voicesDir, letter);
                 if (fs.existsSync(voicePath)) {
@@ -48,7 +53,7 @@ function buildLetterManifest() {
     }
 
     fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-    fs.writeFileSync(outputPath, JSON.stringify({ items: letters, itemVoices }, null, 2));
+    fs.writeFileSync(outputPath, JSON.stringify({ items: letters, itemVoices, standaloneVoices }, null, 2));
 }
 
 function letterManifestPlugin() {

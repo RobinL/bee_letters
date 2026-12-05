@@ -10,7 +10,7 @@ const toAssetUrl = (mod) => {
 };
 
 export const ITEM_IMAGE_MAP = Object.entries(ITEM_IMAGE_IMPORTS).reduce((acc, [path, mod]) => {
-    const match = path.match(/items\/([a-z])\/([^/]+)\.png$/i);
+    const match = path.match(/items\/([a-z]+)\/([^/]+)\.png$/i);
     if (!match) return acc;
 
     const [, letterRaw, name] = match;

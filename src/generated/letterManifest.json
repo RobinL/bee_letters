@@ -12,6 +12,20 @@
       "arrow",
       "astronaut"
     ],
+    "ai": [
+      "aim",
+      "paint",
+      "rain",
+      "snail",
+      "train"
+    ],
+    "ar": [
+      "arch",
+      "arm",
+      "armchair",
+      "armour",
+      "artist"
+    ],
     "b": [
       "bananas",
       "bat",
@@ -36,6 +50,13 @@
       "crayon",
       "cup"
     ],
+    "ch": [
+      "cherries",
+      "chick",
+      "chimp",
+      "chips",
+      "chocolate"
+    ],
     "d": [
       "dog",
       "doll",
@@ -56,6 +77,13 @@
       "elephant",
       "envelope",
       "eraser"
+    ],
+    "ee": [
+      "bee",
+      "eel",
+      "feet",
+      "seed",
+      "tree"
     ],
     "f": [
       "feather",
@@ -95,6 +123,13 @@
       "inkpot",
       "instrument",
       "invitation"
+    ],
+    "igh": [
+      "knight",
+      "light",
+      "lighthouse",
+      "night",
+      "nightdress"
     ],
     "j": [
       "jaguar",
@@ -148,6 +183,13 @@
       "nurse",
       "nuts"
     ],
+    "ng": [
+      "gong",
+      "king",
+      "ring",
+      "swing",
+      "wing"
+    ],
     "o": [
       "octopus",
       "office",
@@ -158,6 +200,20 @@
       "ostrich",
       "otter",
       "ox"
+    ],
+    "oa": [
+      "boat",
+      "goat",
+      "oak",
+      "oats",
+      "toast"
+    ],
+    "oo": [
+      "balloon",
+      "boot",
+      "moon",
+      "ooze",
+      "spoon"
     ],
     "p": [
       "panda",
@@ -209,6 +265,13 @@
       "strawberry",
       "sun"
     ],
+    "sh": [
+      "shark",
+      "shell",
+      "ship",
+      "shirt",
+      "shop"
+    ],
     "t": [
       "table",
       "teapot",
@@ -218,6 +281,13 @@
       "train",
       "tree",
       "turtle"
+    ],
+    "th": [
+      "thimble",
+      "thorn",
+      "three",
+      "throne",
+      "thumb"
     ],
     "u": [
       "umbrella",
@@ -542,5 +612,33 @@
       "zoo",
       "zoom"
     ]
-  }
+  },
+  "standaloneVoices": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+    "h",
+    "i",
+    "j",
+    "k",
+    "l",
+    "m",
+    "n",
+    "o",
+    "p",
+    "q",
+    "r",
+    "s",
+    "t",
+    "u",
+    "v",
+    "w",
+    "x",
+    "y",
+    "z"
+  ]
 }

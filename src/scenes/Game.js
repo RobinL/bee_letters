@@ -49,6 +49,7 @@ export default class Game extends Phaser.Scene {
             this.activeLetters = availableLetters.slice(0, 3);
         }
 
+        this.isPatternPractice = this.activeLetters.some(sound => sound.length > 1);
         this.sidebarWidth = width * SIDEBAR_RATIO;
 
         // Add garden background to the right side (items area)
@@ -103,7 +104,16 @@ export default class Game extends Phaser.Scene {
         });
 
         // Show quick instructions in the top-right corner
-        this.createInstructionText(width);
+        this.createInstructionText();
+        this.pictureWord = this.isPatternPractice
+            ? this.add.text((this.sidebarWidth + width) / 2, 34, '', {
+                fontSize: '28px',
+                fontFamily: 'Andika, Arial, sans-serif',
+                color: '#3c3a2d',
+                backgroundColor: '#fff8e9',
+                padding: { x: 16, y: 4 }
+            }).setOrigin(0.5).setDepth(250).setVisible(false)
+            : null;
 
         // Clean up when leaving the scene
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanupScene());
@@ -466,6 +476,10 @@ export default class Game extends Phaser.Scene {
         sprite.clearTint();
         sprite.setAngle(0);
 
+        if (this.pictureWord?.text === itemData.name.replaceAll('_', ' ')) {
+            this.pictureWord.setVisible(false);
+        }
+
         // Flash the flower green
         flower.sprite.setTint(0x00ff00);
         this.time.delayedCall(300, () => {
@@ -580,7 +594,7 @@ export default class Game extends Phaser.Scene {
 
             // Add letter text in center of flower
             const letterText = this.add.text(centerX, yPos, letters[i], {
-                fontSize: '64px',
+                fontSize: letters[i].length > 1 ? '52px' : '64px',
                 fontFamily: 'Andika, Arial, sans-serif',
                 fill: '#ffffff',
                 stroke: '#000000',
@@ -743,7 +757,12 @@ export default class Game extends Phaser.Scene {
 
         // Make item interactive and draggable
         item.setInteractive({ draggable: true });
-        item.on('pointerdown', () => this.playItemVoice(nextItem.letter, nextItem.name));
+        item.on('pointerdown', () => {
+            if (this.pictureWord) {
+                this.pictureWord.setText(nextItem.name.replaceAll('_', ' ')).setVisible(true);
+            }
+            this.playItemVoice(nextItem.letter, nextItem.name);
+        });
 
         this.items.push({
             sprite: item,
@@ -1096,12 +1115,15 @@ export default class Game extends Phaser.Scene {
         this.sliderFill.width = this.sliderBounds.width * volume;
     }
 
-    createInstructionText(width) {
+    createInstructionText() {
         const padding = 16;
+        const instructions = this.isPatternPractice
+            ? 'Tap a picture to see its word.\nDrag it to the sound in the word.'
+            : 'Drag the glowing items to the letters';
         const instruction = this.add.text(
             padding,
             8,
-            'Instructions:\nDrag the glowing items to the letters',
+            instructions,
             {
                 fontSize: '18px',
                 fontFamily: 'Andika, Arial, sans-serif',
