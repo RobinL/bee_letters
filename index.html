@@ -73,7 +73,7 @@
         }
 
         .mobile-fullscreen button,
-        .mobile-fullscreen p {
+        .fullscreen-help {
             background: #fff8e9;
             border: 1px solid #ad8249;
             border-radius: 8px;
@@ -83,25 +83,45 @@
 
         .mobile-fullscreen button {
             min-height: 44px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
             color: inherit;
             font: inherit;
             font-weight: 700;
             touch-action: manipulation;
         }
 
-        .mobile-fullscreen p {
+        .fullscreen-icon {
+            font: 20px/1 system-ui, sans-serif;
+        }
+
+        .fullscreen-help {
             max-width: 290px;
         }
+
+        .fullscreen-help a:not([hidden]) {
+            display: inline-flex;
+            align-items: center;
+            min-height: 44px;
+            color: inherit;
+        }
     </style>
-  <script type="module" crossorigin src="/bee_letters/assets/main-s6gkgp4X.js"></script>
+  <script type="module" crossorigin src="/bee_letters/assets/main-B8Muxad-.js"></script>
   <link rel="modulepreload" crossorigin href="/bee_letters/assets/itemAssets-CFwAz07r.js">
 <link rel="manifest" href="/bee_letters/manifest.webmanifest"></head>
 
 <body>
     <div id="game-container">
         <div id="mobile-fullscreen" class="mobile-fullscreen" hidden>
-            <p id="fullscreen-message" role="status" hidden></p>
-            <button id="fullscreen-toggle" type="button">Full screen</button>
+            <div id="fullscreen-help" class="fullscreen-help" hidden>
+                <p id="fullscreen-message" role="status"></p>
+                <a id="fullscreen-open" target="_blank" rel="noopener" hidden>Open in a new tab</a>
+            </div>
+            <button id="fullscreen-toggle" type="button" aria-controls="fullscreen-help">
+                <span class="fullscreen-icon" aria-hidden="true">⛶</span>
+                <span id="fullscreen-label">Full screen</span>
+            </button>
         </div>
     </div>
 </body>
