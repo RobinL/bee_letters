@@ -7,10 +7,11 @@ import {
     PETAL_PRESETS,
     SPIRO_VARIATION,
     SPIRO_SPEED,
-    LETTER_ITEMS,
+    AVAILABLE_SOUNDS,
     MUSIC_DEFAULT_VOLUME,
     VOICE_DEFAULT_VOLUME
 } from '../config.js';
+import { getRoundPictures } from '../phonicsRound.js';
 
 const ORBIT_HUE_DRIFT = 0.00018; // Constant, subtle hue drift speed
 const SPARKLE_LIFESPAN = 820;
@@ -31,7 +32,7 @@ export default class Game extends Phaser.Scene {
     create() {
         const { width, height } = this.cameras.main;
         const savedLetters = this.registry.get('activeLetters');
-        const availableLetters = Object.keys(LETTER_ITEMS);
+        const availableLetters = AVAILABLE_SOUNDS;
 
         // Reset transient scene state on every run (scene instances are reused).
         this.activeOrbiters = [];
@@ -444,8 +445,7 @@ export default class Game extends Phaser.Scene {
 
             // Check if close enough to a flower
             if (closestFlower && closestDistance < DROP_DISTANCE) {
-                // Check if letter matches
-                if (itemData.letter === closestFlower.letter) {
+                if (itemData.targets.includes(closestFlower.letter)) {
                     // Correct match!
                     this.onCorrectMatch(gameObject, closestFlower, itemData);
                 } else {
@@ -646,19 +646,7 @@ export default class Game extends Phaser.Scene {
     }
 
     spawnItems(sidebarWidth, width, height) {
-        // Build shuffled pool of items from current letters
-        const pool = [];
-        const lettersToUse = (this.activeLetters && this.activeLetters.length)
-            ? this.activeLetters
-            : Object.keys(LETTER_ITEMS);
-
-        lettersToUse.forEach(letter => {
-            const items = LETTER_ITEMS[letter] || [];
-            items.forEach(itemName => {
-                pool.push({ key: `${letter}_${itemName}`, letter, name: itemName });
-            });
-        });
-        this.remainingItemPool = Phaser.Utils.Array.Shuffle(pool);
+        this.remainingItemPool = Phaser.Utils.Array.Shuffle(getRoundPictures(this.activeLetters));
 
         // Calculate items area dimensions
         const itemsAreaWidth = width - sidebarWidth;
@@ -686,13 +674,13 @@ export default class Game extends Phaser.Scene {
         }
     }
 
-    playItemVoice(letter, name) {
+    playItemVoice(letter, name, wordOnly) {
         if (!this.sound) return;
 
         const letterKey = `voice_letter_${letter}`;
         const wordKey = `voice_${letter}_${name}`;
 
-        const letterLoaded = this.cache.audio.exists(letterKey);
+        const letterLoaded = !wordOnly && this.cache.audio.exists(letterKey);
         const wordLoaded = this.cache.audio.exists(wordKey);
 
         if (!letterLoaded && !wordLoaded) return;
@@ -743,13 +731,13 @@ export default class Game extends Phaser.Scene {
 
         // Make item interactive and draggable
         item.setInteractive({ draggable: true });
-        item.on('pointerdown', () => this.playItemVoice(nextItem.letter, nextItem.name));
+        item.on('pointerdown', () => {
+            this.playItemVoice(nextItem.letter, nextItem.name, nextItem.targets.length > 1);
+        });
 
         this.items.push({
+            ...nextItem,
             sprite: item,
-            key: nextItem.key,
-            letter: nextItem.letter,
-            name: nextItem.name,
             originalX: x,
             originalY: y
         });
@@ -1099,7 +1087,7 @@ export default class Game extends Phaser.Scene {
     createInstructionText() {
         const padding = 16;
         const instructions = this.activeLetters.some(sound => sound.length > 1)
-            ? 'Drag each picture to its sound pattern'
+            ? 'Drag each picture to a matching sound'
             : 'Drag the glowing items to the letters';
         const instruction = this.add.text(
             padding,

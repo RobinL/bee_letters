@@ -1,10 +1,5 @@
 import Phaser from 'phaser';
-import { CURRICULUM_LETTER_ORDER, PHONICS_PATTERN_ORDER, LETTER_ITEMS } from '../config.js';
-
-const PRACTICE_MODES = {
-    letters: { label: 'Single letters', order: CURRICULUM_LETTER_ORDER, columns: 7 },
-    patterns: { label: 'Sound patterns', order: PHONICS_PATTERN_ORDER, columns: 5 }
-};
+import { AVAILABLE_SOUNDS } from '../config.js';
 
 export default class Menu extends Phaser.Scene {
     constructor() {
@@ -16,10 +11,7 @@ export default class Menu extends Phaser.Scene {
     create() {
         const { width, height } = this.scale;
 
-        const modes = Object.keys(PRACTICE_MODES)
-            .filter(mode => PRACTICE_MODES[mode].order.some(sound => LETTER_ITEMS[sound]));
-
-        if (!modes.length) {
+        if (!AVAILABLE_SOUNDS.length) {
             this.cameras.main.setBackgroundColor('#f6f1ea');
             this.add.text(width / 2, height / 2, 'No sounds available', {
                 fontSize: '28px',
@@ -29,15 +21,11 @@ export default class Menu extends Phaser.Scene {
             return;
         }
 
-        const savedMode = this.registry.get('practiceMode');
-        this.practiceMode = modes.includes(savedMode) ? savedMode : modes[0];
-        this.availableLetters = PRACTICE_MODES[this.practiceMode].order.filter(sound => LETTER_ITEMS[sound]);
         this.selectedLetters = [];
         this.letterButtons.clear();
 
         this.cameras.main.setBackgroundColor('#f6f1ea');
         this.drawHeader(width);
-        this.createModePicker(width, modes);
         this.createLetterGrid(width, height);
         this.createStartButton(width, height);
         this.createWarningText(width, height);
@@ -54,48 +42,25 @@ export default class Menu extends Phaser.Scene {
         title.setOrigin(0.5);
     }
 
-    createModePicker(width, modes) {
-        modes.forEach((mode, index) => {
-            const x = width / 2 + (index - (modes.length - 1) / 2) * 208;
-            const selected = mode === this.practiceMode;
-            const button = this.add.rectangle(x, 135, 196, 48, selected ? 0xdcebcf : 0xfffdf8)
-                .setStrokeStyle(2, selected ? 0x6a8b5c : 0xd9cdbd);
-            this.add.text(x, 135, PRACTICE_MODES[mode].label, {
-                fontSize: '23px',
-                fontFamily: 'Andika, Arial, sans-serif',
-                color: '#3c3a2d'
-            }).setOrigin(0.5);
-
-            if (!selected) {
-                button.setInteractive({ useHandCursor: true });
-                button.on('pointerdown', () => {
-                    this.registry.set('practiceMode', mode);
-                    this.scene.restart();
-                });
-            }
-        });
-    }
-
     createLetterGrid(width, height) {
-        const { columns } = PRACTICE_MODES[this.practiceMode];
-        const patterns = this.practiceMode === 'patterns';
-        const spacingX = patterns ? 124 : 110;
-        const spacingY = patterns ? 112 : 94;
-        const startX = width / 2 - ((columns - 1) * spacingX) / 2;
-        const startY = height * (patterns ? 0.35 : 0.31);
-        const buttonSize = 82;
+        const columns = 9;
+        const spacingX = 112;
+        const spacingY = 100;
+        const startY = height * 0.21;
+        const buttonSize = 90;
 
-        this.availableLetters.forEach((letter, index) => {
+        AVAILABLE_SOUNDS.forEach((letter, index) => {
             const col = index % columns;
             const row = Math.floor(index / columns);
-            const x = startX + col * spacingX;
+            const rowSize = Math.min(columns, AVAILABLE_SOUNDS.length - row * columns);
+            const x = width / 2 + (col - (rowSize - 1) / 2) * spacingX;
             const y = startY + row * spacingY;
 
             const container = this.add.container(x, y);
             const circle = this.add.circle(0, 0, buttonSize / 2, 0xffffff, 0.95);
             circle.setStrokeStyle(3, 0x94c973, 1);
             const label = this.add.text(0, 0, letter, {
-                fontSize: patterns ? '38px' : '44px',
+                fontSize: letter.length > 1 ? '38px' : '44px',
                 fontFamily: 'Andika, Arial, sans-serif',
                 color: '#3c3a2d'
             });
@@ -141,7 +106,7 @@ export default class Menu extends Phaser.Scene {
     }
 
     createStartButton(width, height) {
-        const y = height * 0.83;
+        const y = height * 0.85;
         const buttonWidth = 260;
         const buttonHeight = 70;
 
@@ -172,7 +137,7 @@ export default class Menu extends Phaser.Scene {
     }
 
     createWarningText(width, height) {
-        this.warningText = this.add.text(width / 2, height * 0.9, '', {
+        this.warningText = this.add.text(width / 2, height * 0.93, '', {
             fontSize: '20px',
             fontFamily: 'Andika, Arial, sans-serif',
             color: '#b14d24'

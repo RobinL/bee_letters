@@ -1,10 +1,10 @@
 import letterManifest from './generated/letterManifest.json';
 
-// ----- Practice order -----
+// DfE Letters and Sounds, Phases Two and Three. The game uses q for its qu words.
 export const CURRICULUM_LETTER_ORDER = [
-    's', 'a', 't', 'p', 'm', 'i', 'd', 'n', 'g', 'o',
-    'c', 'k', 'e', 'r', 'u', 'l', 'h', 'f', 'b', 'q',
-    'j', 'v', 'w', 'x', 'y', 'z'
+    's', 'a', 't', 'p', 'i', 'n', 'm', 'd', 'g', 'o',
+    'c', 'k', 'e', 'u', 'r', 'h', 'b', 'f', 'l',
+    'j', 'v', 'w', 'x', 'y', 'z', 'q'
 ];
 
 // DfE Letters and Sounds, Phase Three, following the single-letter sets.
@@ -52,3 +52,6 @@ export const VOICE_DEFAULT_VOLUME = 1.0;   // Default volume for voiceovers
 export const LETTER_ITEMS = letterManifest.items;
 export const LETTER_ITEM_VOICES = letterManifest.itemVoices;
 export const STANDALONE_VOICES = letterManifest.standaloneVoices;
+
+export const AVAILABLE_SOUNDS = [...CURRICULUM_LETTER_ORDER, ...PHONICS_PATTERN_ORDER]
+    .filter(sound => LETTER_ITEMS[sound]?.length);

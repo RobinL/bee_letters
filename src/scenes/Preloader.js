@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { CURRICULUM_LETTER_ORDER, PHONICS_PATTERN_ORDER, LETTER_ITEMS, LETTER_ITEM_VOICES, STANDALONE_VOICES } from '../config.js';
+import { AVAILABLE_SOUNDS, LETTER_ITEMS, LETTER_ITEM_VOICES, STANDALONE_VOICES } from '../config.js';
+import { getRoundPictures } from '../phonicsRound.js';
 import { ITEM_IMAGE_MAP } from '../assets/itemAssets.js';
 import flowerHead1 from '../assets/images/flower/flower_head_1.png';
 import flowerHead2 from '../assets/images/flower/flower_head_2.png';
@@ -41,9 +42,7 @@ export default class Preloader extends Phaser.Scene {
         });
         loadingText.setOrigin(0.5, 0.5);
 
-        const availableLetters = [...CURRICULUM_LETTER_ORDER, ...PHONICS_PATTERN_ORDER]
-            .filter(letter => LETTER_ITEMS[letter]);
-        const fallbackPool = availableLetters.length ? availableLetters : Object.keys(LETTER_ITEMS);
+        const fallbackPool = AVAILABLE_SOUNDS.length ? AVAILABLE_SOUNDS : Object.keys(LETTER_ITEMS);
         const savedLetters = this.registry.get('activeLetters');
         const providedLetters = Array.isArray(savedLetters) ? savedLetters : [];
 
@@ -68,21 +67,12 @@ export default class Preloader extends Phaser.Scene {
         this.load.image('flower_head_2', STATIC_IMAGE_URLS.flower_head_2);
         this.load.image('flower_head_3', STATIC_IMAGE_URLS.flower_head_3);
 
-        // Load item sprites dynamically from LETTER_ITEMS config
-        this.activeLetters.forEach(letter => {
-            const items = LETTER_ITEMS[letter] || [];
-            items.forEach(itemName => {
-                const key = `${letter}_${itemName}`;
-                const itemUrl = ITEM_IMAGE_MAP[letter]?.[itemName];
-                if (itemUrl) {
-                    this.load.image(key, itemUrl);
-                }
-            });
-
-            const voicedItems = LETTER_ITEM_VOICES[letter] || [];
-            voicedItems.forEach(itemName => {
-                this.load.audio(`voice_${letter}_${itemName}`, `assets/voice/${letter}/${itemName}.webm`);
-            });
+        getRoundPictures(this.activeLetters).forEach(({ letter, name, key }) => {
+            const itemUrl = ITEM_IMAGE_MAP[letter]?.[name];
+            if (itemUrl) this.load.image(key, itemUrl);
+            if (LETTER_ITEM_VOICES[letter]?.includes(name)) {
+                this.load.audio(`voice_${key}`, `assets/voice/${letter}/${name}.webm`);
+            }
         });
 
         STANDALONE_VOICES.forEach(sound => {
