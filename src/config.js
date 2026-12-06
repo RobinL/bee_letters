@@ -23,23 +23,7 @@ export const DROP_DISTANCE = 120;    // How close item needs to be to flower cen
 
 // ----- Bee Flight Settings -----
 export const BEE_FLIGHT_DURATION = 30000;   // How long the bee flies (ms)
-
-// ----- Spirograph Pattern -----
-// Petal-like patterns work best when (R-r)/r produces nice integer ratios
-// Common petal counts: 3, 4, 5, 6, 7, 8 petals
-export const PETAL_PRESETS = [
-    { petals: 3, R: 80, r: 60, d: 55 },   // 3-petal flower
-    { petals: 4, R: 100, r: 75, d: 65 },  // 4-petal flower
-    { petals: 5, R: 100, r: 80, d: 70 },  // 5-petal flower
-    { petals: 6, R: 90, r: 75, d: 60 },   // 6-petal flower
-    { petals: 7, R: 105, r: 90, d: 75 },  // 7-petal flower
-    { petals: 8, R: 100, r: 87.5, d: 70 }, // 8-petal flower
-];
-
-// Variation range (multiplier applied to preset values)
-export const SPIRO_VARIATION = 0.35;
-
-export const SPIRO_SPEED = 0.06; // Base animation speed (radians per frame)
+export const ORBIT_PERIOD = 2100;           // Time for one circular flight (ms)
 
 // ----- Music Settings -----
 export const MUSIC_DEFAULT_VOLUME = 0.15;  // Default volume (0-1), 30% is a nice low level

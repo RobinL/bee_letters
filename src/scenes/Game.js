@@ -3,9 +3,7 @@ import {
     SIDEBAR_RATIO,
     DROP_DISTANCE,
     BEE_FLIGHT_DURATION,
-    PETAL_PRESETS,
-    SPIRO_VARIATION,
-    SPIRO_SPEED,
+    ORBIT_PERIOD,
     AVAILABLE_SOUNDS,
     MUSIC_DEFAULT_VOLUME,
     VOICE_DEFAULT_VOLUME
@@ -13,10 +11,13 @@ import {
 import { getRoundPictures } from '../phonicsRound.js';
 import { BLOOM_STYLES, createBloom, paintBloomPetals, startBloom } from '../flowerBloom.js';
 
+const ORBIT_PICTURE_DIAGONAL = 48;
+const ORBIT_FLOWER_GAP = 7;
+
 export default class Game extends Phaser.Scene {
     constructor() {
         super('Game');
-        this.activeOrbiters = []; // Track item spirograph animations
+        this.activeOrbiters = []; // Track orbiting pictures
         this.backHoldTimer = null;
         this.backHoldTriggered = false;
     }
@@ -96,7 +97,7 @@ export default class Game extends Phaser.Scene {
     }
 
     update(time, delta) {
-        // Update all active spirograph animations
+        // Update all orbiting pictures
         this.activeOrbiters = this.activeOrbiters.filter(orbitData => this.updateOrbitingItem(orbitData, delta));
     }
 
@@ -105,70 +106,35 @@ export default class Game extends Phaser.Scene {
             return false;
         }
 
-        // Increment angle
-        const deltaFactor = delta ? delta / 16.666 : 1; // Normalize to ~60fps
-        const angularSpeed = orbitData.angularSpeed || SPIRO_SPEED;
-        orbitData.angle += angularSpeed * deltaFactor;
-
-        const { x, y } = this.calculateSpirographPoint(
-            orbitData.flower.x,
-            orbitData.flower.y,
-            orbitData.spiroR,
-            orbitData.spiroR_inner,
-            orbitData.spiroD,
-            orbitData.angle
-        );
-
-        orbitData.sprite.setPosition(x, y);
-        paintBloomPetals(this, orbitData.flower, orbitData.bloom, x, y, delta);
+        orbitData.travelledAngle += (Math.PI * 2 * delta) / ORBIT_PERIOD;
+        this.positionOrbitingItem(orbitData);
+        paintBloomPetals(this, orbitData.flower, orbitData.bloom, orbitData.travelledAngle);
         return true;
     }
 
-    calculateSpirographPoint(centerX, centerY, R, r, d, t) {
-        // Spirograph formula
-        // x = (R - r) * cos(t) + d * cos((R - r) / r * t)
-        // y = (R - r) * sin(t) + d * sin((R - r) / r * t)
-        return {
-            x: centerX + (R - r) * Math.cos(t) + d * Math.cos((R - r) / r * t),
-            y: centerY + (R - r) * Math.sin(t) - d * Math.sin((R - r) / r * t)
-        };
+    positionOrbitingItem({ sprite, flower, radius, startAngle, travelledAngle }) {
+        const angle = startAngle + travelledAngle;
+        sprite.setPosition(
+            flower.x + Math.cos(angle) * radius,
+            flower.y + Math.sin(angle) * radius
+        );
     }
 
-    startItemSpirograph(sprite, flower) {
-        // Pick a random petal preset and apply slight variation
-        const preset = Phaser.Utils.Array.GetRandom(PETAL_PRESETS);
-        const vary = (value) => {
-            const variation = 1 + (Math.random() * 2 - 1) * SPIRO_VARIATION;
-            return value * variation;
-        };
-
-        // Create data object with unique spirograph parameters
+    startItemOrbit(sprite, flower) {
+        const startAngle = Math.atan2(sprite.y - flower.y, sprite.x - flower.x);
         const orbitData = {
             sprite,
             flower,
-            bloom: startBloom(this, flower),
-            angle: Phaser.Math.FloatBetween(0, Math.PI * 2),
-            angularSpeed: SPIRO_SPEED * Phaser.Math.FloatBetween(1.05, 1.35),
-            // Unique spirograph parameters for this item
-            spiroR: vary(preset.R),
-            spiroR_inner: vary(preset.r),
-            spiroD: vary(preset.d)
+            bloom: startBloom(flower, startAngle),
+            startAngle,
+            travelledAngle: 0,
+            radius: flower.radius + ORBIT_PICTURE_DIAGONAL / 2 + ORBIT_FLOWER_GAP
         };
 
-        // Place sprite at its starting point and render above other items
-        const startPoint = this.calculateSpirographPoint(
-            orbitData.flower.x,
-            orbitData.flower.y,
-            orbitData.spiroR,
-            orbitData.spiroR_inner,
-            orbitData.spiroD,
-            orbitData.angle
-        );
+        // Leave room for the whole picture outside the petals, even at the closest edge.
         sprite.setDepth(150);
-        // Shrink the orbiting item to roughly one third of its displayed size
-        sprite.setScale(sprite.scaleX * 0.5, sprite.scaleY * 0.5);
-        sprite.x = startPoint.x;
-        sprite.y = startPoint.y;
+        sprite.setScale(ORBIT_PICTURE_DIAGONAL / Math.hypot(sprite.width, sprite.height));
+        this.positionOrbitingItem(orbitData);
 
         // Hide the glow effect when orbiting
         if (sprite.glowEffect) {
@@ -283,8 +249,8 @@ export default class Game extends Phaser.Scene {
         });
         this.playLetterPulse(flower.letterText);
 
-        // Make the matched item fly a spirograph path around the flower
-        this.startItemSpirograph(sprite, flower);
+        // Circle the flower and replace its petals as the picture passes.
+        this.startItemOrbit(sprite, flower);
 
         // Add a new item if any remain in the pool
         this.spawnItemFromPool();
@@ -362,7 +328,7 @@ export default class Game extends Phaser.Scene {
     createFlowerColumn(sidebarWidth, height) {
         const centerX = sidebarWidth / 2;
         const bloomStyles = Phaser.Utils.Array.Shuffle([...BLOOM_STYLES]);
-        const letters = this.activeLetters.slice(0, bloomStyles.length);
+        const letters = this.activeLetters.slice(0, 3);
 
         // Store flower references for later collision detection
         this.flowers = [];

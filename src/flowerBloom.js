@@ -10,92 +10,126 @@ export const BLOOM_TEXTURES = Object.entries(bloomImages).map(([path, url]) => (
     url
 }));
 
+// Ring sizes reflect the width of each painted petal. Shorter inner rings fill out layered flowers.
 export const BLOOM_STYLES = [
-    { name: 'daisy', innerCount: 7 },
-    { name: 'sunflower', innerCount: 8 },
-    { name: 'poppy', innerCount: 5 }
+    { name: 'daisy', centre: 0.41, rings: [12] },
+    { name: 'sunflower', centre: 0.46, rings: [13, 12] },
+    { name: 'poppy', centre: 0.36, rings: [6] },
+    { name: 'cosmos', centre: 0.34, rings: [7], inset: 0.045 },
+    { name: 'marigold', centre: 0.38, rings: [8, 7], inset: 0.04 },
+    { name: 'cornflower', centre: 0.34, rings: [8, 9], inset: 0.065 },
+    { name: 'anemone', centre: 0.37, rings: [6] },
+    { name: 'dahlia', centre: 0.32, rings: [11, 9] },
+    { name: 'zinnia', centre: 0.39, rings: [9, 8] }
 ];
+
+const FULL_TURN = Math.PI * 2;
+const PETAL_TRANSITION_MS = 320;
 
 export function createBloom(scene, x, y, diameter, style) {
     const sprite = scene.add.image(x, y, `bloom-${style.name}-centre`).setDepth(-0.15);
-    sprite.setScale(diameter * 0.52 / Math.max(sprite.width, sprite.height));
-
-    return { sprite, x, y, diameter, style, bloom: null };
+    const flower = { sprite, x, y, diameter, radius: diameter / 2, style, petals: [], bloom: null };
+    setCentre(flower, style);
+    for (const slot of arrangePetals(style)) {
+        addPetal(scene, flower, slot, false);
+    }
+    return flower;
 }
 
-export function startBloom(scene, flower) {
-    if (flower.bloom) {
-        for (const petal of flower.bloom.petals) {
-            scene.tweens.killTweensOf(petal);
-            petal.destroy();
+function setCentre(flower, style) {
+    flower.sprite.setTexture(`bloom-${style.name}-centre`);
+    flower.sprite.setScale(flower.diameter * style.centre / Math.max(flower.sprite.width, flower.sprite.height));
+}
+
+export function startBloom(flower, startAngle) {
+    const styles = BLOOM_STYLES.filter(style => style !== flower.style && style !== flower.bloom?.style);
+    const style = Phaser.Utils.Array.GetRandom(styles);
+    const upcoming = arrangePetals(style).map(slot => ({
+        ...slot,
+        afterAngle: Phaser.Math.Wrap(slot.angle - startAngle, 0, FULL_TURN),
+        outgoing: []
+    })).sort((first, second) => first.afterAngle - second.afterAngle);
+
+    // Pair each visible old petal with the closest incoming one, including when answers arrive mid-swap.
+    for (const petal of flower.petals) {
+        let closest = upcoming[0];
+        let distance = Infinity;
+        for (const slot of upcoming) {
+            const gap = Math.abs(Phaser.Math.Angle.Wrap(petal.angle - slot.angle));
+            if (gap < distance) {
+                distance = gap;
+                closest = slot;
+            }
         }
-
-        const styles = BLOOM_STYLES.filter(style => style !== flower.style);
-        flower.style = Phaser.Utils.Array.GetRandom(styles);
-        flower.sprite.setTexture(`bloom-${flower.style.name}-centre`);
-        flower.sprite.setScale(flower.diameter * 0.52 / Math.max(flower.sprite.width, flower.sprite.height));
+        closest.outgoing.push(petal);
     }
 
-    const startAngle = Phaser.Math.FloatBetween(0, Math.PI * 2);
-    const count = flower.style.innerCount + Phaser.Math.Between(0, 1);
-    const pending = createRing(count, startAngle, false);
-    if (Phaser.Math.Between(0, 1)) {
-        pending.push(...createRing(count, startAngle + Math.PI / count, true));
-    }
-
-    const bloom = { petals: [], pending, elapsed: 0, nextPetalAt: 0, interval: 1650 / pending.length };
+    const bloom = { style, upcoming };
     flower.bloom = bloom;
     return bloom;
 }
 
-function createRing(count, startAngle, outer) {
-    return Array.from({ length: count }, (_, index) => ({
-        angle: startAngle + 2 * Math.PI * index / count + Phaser.Math.FloatBetween(-0.06, 0.06),
-        outer
-    }));
+function arrangePetals(style) {
+    const rotation = Phaser.Math.FloatBetween(0, FULL_TURN);
+    const dominant = Phaser.Math.Between(1, 3);
+    return style.rings.flatMap((count, ring) => Array.from({ length: count }, (_, index) => ({
+        angle: rotation + FULL_TURN * (index + ring * 0.5) / count + Phaser.Math.FloatBetween(-0.04, 0.04),
+        ring,
+        texture: `bloom-${style.name}-petal-${Math.random() < 0.65 ? dominant : Phaser.Math.Between(1, 3)}`
+    })));
 }
 
-export function paintBloomPetals(scene, flower, bloom, x, y, delta) {
-    if (flower.bloom !== bloom || !bloom.pending.length) return;
+export function paintBloomPetals(scene, flower, bloom, travelledAngle) {
+    if (flower.bloom !== bloom) return;
 
-    bloom.elapsed += delta;
-    const flightAngle = Math.atan2(y - flower.y, x - flower.x);
-    while (bloom.pending.length && bloom.elapsed >= bloom.nextPetalAt) {
-        // Fill the open slot closest to the picture's current direction.
-        let nearest = 0;
-        let closestDistance = Infinity;
-        for (const [index, slot] of bloom.pending.entries()) {
-            const distance = Math.abs(Phaser.Math.Angle.Wrap(slot.angle - flightAngle));
-            if (distance < closestDistance) {
-                closestDistance = distance;
-                nearest = index;
-            }
+    while (bloom.upcoming.length && bloom.upcoming[0].afterAngle <= travelledAngle) {
+        const slot = bloom.upcoming.shift();
+        if (flower.style !== bloom.style) {
+            flower.style = bloom.style;
+            setCentre(flower, flower.style);
         }
-
-        const [slot] = bloom.pending.splice(nearest, 1);
-        bloom.petals.push(revealPetal(scene, flower, slot));
-        bloom.nextPetalAt += bloom.interval;
+        for (const petal of slot.outgoing) {
+            flower.petals.splice(flower.petals.indexOf(petal), 1);
+            scene.tweens.killTweensOf(petal.sprite);
+            scene.tweens.add({
+                targets: petal.sprite,
+                scale: petal.sprite.scaleX * 0.55,
+                alpha: 0,
+                duration: PETAL_TRANSITION_MS,
+                ease: 'Sine.easeIn',
+                onComplete: () => petal.sprite.destroy()
+            });
+        }
+        addPetal(scene, flower, slot, true);
     }
 }
 
-function revealPetal(scene, flower, { angle, outer }) {
-    const variant = Phaser.Math.Between(1, 3);
-    const radius = flower.diameter * (outer ? 0.18 : 0.135) + Phaser.Math.FloatBetween(-2, 2);
-    const x = flower.x + Math.cos(angle) * radius;
-    const y = flower.y + Math.sin(angle) * radius;
-    const petal = scene.add.image(x, y, `bloom-${flower.style.name}-petal-${variant}`)
-        .setOrigin(0.5, 0.96)
+function addPetal(scene, flower, { angle, ring, texture }, animate) {
+    const inset = flower.style.inset ?? 0;
+    const root = flower.diameter * ((ring ? 0.1 : 0.115) - inset);
+    const x = flower.x + Math.cos(angle) * root;
+    const y = flower.y + Math.sin(angle) * root;
+    const sprite = scene.add.image(x, y, texture)
+        .setOrigin(0.5, 1)
         .setRotation(angle + Math.PI / 2)
-        .setDepth(outer ? -0.6 : -0.35);
-    const length = flower.diameter * (outer ? 0.38 : 0.35) * Phaser.Math.FloatBetween(0.94, 1.06);
-    const scale = length / petal.height;
-    petal.setScale(scale * 0.55).setAlpha(0);
+        .setDepth(ring ? -0.35 : -0.6);
+    const length = flower.diameter * ((ring ? 0.27 : 0.39) + inset) * Phaser.Math.FloatBetween(0.95, 1.05);
+    // Fit the rotated petal, including its width, inside the space reserved for the bloom.
+    const aspect = sprite.width / sprite.height;
+    const diagonal = Math.hypot(1, aspect / 2);
+    const scale = Math.min(length, (flower.radius - root) / diagonal) / sprite.height;
+    flower.petals.push({ sprite, angle });
+
+    if (!animate) {
+        sprite.setScale(scale);
+        return;
+    }
+    sprite.setScale(scale * 0.55).setAlpha(0);
     scene.tweens.add({
-        targets: petal,
+        targets: sprite,
         scale,
         alpha: 1,
-        duration: 300,
+        duration: PETAL_TRANSITION_MS,
         ease: 'Sine.easeOut'
     });
-    return petal;
 }
