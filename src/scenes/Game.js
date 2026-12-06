@@ -9,10 +9,10 @@ import {
     VOICE_DEFAULT_VOLUME
 } from '../config.js';
 import { getRoundPictures } from '../phonicsRound.js';
-import { BLOOM_STYLES, createBloom, paintBloomPetals, startBloom } from '../flowerBloom.js';
+import { chooseOpeningBlooms, createBloom, paintBloomPetals, startBloom } from '../flowerBloom.js';
 
-const ORBIT_PICTURE_DIAGONAL = 48;
-const ORBIT_FLOWER_GAP = 7;
+const ORBIT_PICTURE_DIAGONAL = 40;
+const ORBIT_FLOWER_GAP = 6;
 
 export default class Game extends Phaser.Scene {
     constructor() {
@@ -125,7 +125,7 @@ export default class Game extends Phaser.Scene {
         const orbitData = {
             sprite,
             flower,
-            bloom: startBloom(flower, startAngle),
+            bloom: startBloom(flower, startAngle, this.flowers),
             startAngle,
             travelledAngle: 0,
             radius: flower.radius + ORBIT_PICTURE_DIAGONAL / 2 + ORBIT_FLOWER_GAP
@@ -327,21 +327,21 @@ export default class Game extends Phaser.Scene {
 
     createFlowerColumn(sidebarWidth, height) {
         const centerX = sidebarWidth / 2;
-        const bloomStyles = Phaser.Utils.Array.Shuffle([...BLOOM_STYLES]);
+        const bloomStyles = chooseOpeningBlooms();
         const letters = this.activeLetters.slice(0, 3);
 
         // Store flower references for later collision detection
         this.flowers = [];
 
         const flowerCount = letters.length;
-        const verticalStart = flowerCount === 1 ? 0.5 : 0.2;
-        const verticalStep = flowerCount <= 1 ? 0 : 0.6 / (flowerCount - 1);
+        const verticalStart = flowerCount === 1 ? 0.5 : 0.19;
+        const verticalStep = flowerCount <= 1 ? 0 : (1 - verticalStart * 2) / (flowerCount - 1);
 
         for (let i = 0; i < flowerCount; i++) {
 
             const yPos = height * (verticalStart + i * verticalStep);
 
-            const bloom = createBloom(this, centerX, yPos, sidebarWidth * 0.375, bloomStyles[i]);
+            const bloom = createBloom(this, centerX, yPos, sidebarWidth * 0.425, bloomStyles[i]);
 
             // Add letter text in center of flower
             const letterText = this.add.text(centerX, yPos, letters[i], {

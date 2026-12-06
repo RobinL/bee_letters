@@ -11,7 +11,7 @@ export const BLOOM_TEXTURES = Object.entries(bloomImages).map(([path, url]) => (
 }));
 
 // Ring sizes reflect the width of each painted petal. Shorter inner rings fill out layered flowers.
-export const BLOOM_STYLES = [
+const singleFamilyBlooms = [
     { name: 'daisy', centre: 0.41, rings: [12] },
     { name: 'sunflower', centre: 0.46, rings: [13, 12] },
     { name: 'poppy', centre: 0.36, rings: [6] },
@@ -20,14 +20,65 @@ export const BLOOM_STYLES = [
     { name: 'cornflower', centre: 0.34, rings: [8, 9], inset: 0.065 },
     { name: 'anemone', centre: 0.37, rings: [6] },
     { name: 'dahlia', centre: 0.32, rings: [11, 9] },
-    { name: 'zinnia', centre: 0.39, rings: [9, 8] }
+    { name: 'zinnia', centre: 0.39, rings: [9, 8] },
+    { name: 'clematis', centre: 0.37, rings: [8], inset: 0.02 },
+    { name: 'geranium', centre: 0.36, rings: [6], inset: 0.065 },
+    { name: 'hellebore', centre: 0.35, rings: [6], inset: 0.055 },
+    { name: 'ranunculus', centre: 0.44, rings: [8, 7], inset: 0.045 },
+    { name: 'coreopsis', centre: 0.37, rings: [12], inset: 0.015 },
+    { name: 'flax', centre: 0.33, rings: [6], inset: 0.055 }
 ];
+
+// Recipes list the repeating petal sequence for each ring, from the outside in.
+const patternedBlooms = [
+    {
+        name: 'blue-and-gold', centreFamily: 'sunflower', centre: 0.39, rings: [12], inset: 0.035,
+        palette: [['flax-petal-3', 'coreopsis-petal-1']]
+    },
+    {
+        name: 'berry-and-cream', centreFamily: 'anemone', centre: 0.36, rings: [8], inset: 0.055,
+        palette: [['anemone-petal-2', 'geranium-petal-2']]
+    },
+    {
+        name: 'peach-and-plum', centreFamily: 'ranunculus', centre: 0.37, rings: [10, 8], inset: 0.035,
+        palette: [['dahlia-petal-2', 'dahlia-petal-1'], ['ranunculus-petal-1']]
+    },
+    {
+        name: 'pink-and-sage', centreFamily: 'hellebore', centre: 0.36, rings: [8], inset: 0.055,
+        palette: [['cosmos-petal-3', 'hellebore-petal-2']]
+    },
+    {
+        name: 'blue-and-lilac', centreFamily: 'flax', centre: 0.34, rings: [10], inset: 0.055,
+        palette: [['clematis-petal-3', 'cornflower-petal-1']]
+    },
+    {
+        name: 'coral-and-gold', centreFamily: 'coreopsis', centre: 0.39, rings: [9], inset: 0.045,
+        palette: [['poppy-petal-1', 'coreopsis-petal-2', 'zinnia-petal-3']]
+    },
+    {
+        name: 'scarlet-and-amber', centreFamily: 'marigold', centre: 0.4, rings: [10, 7], inset: 0.05,
+        palette: [['marigold-petal-1', 'marigold-petal-3'], ['geranium-petal-1']]
+    },
+    {
+        name: 'white-and-violet', centreFamily: 'clematis', centre: 0.36, rings: [10], inset: 0.045,
+        palette: [['anemone-petal-1', 'clematis-petal-1']]
+    }
+];
+
+export const BLOOM_STYLES = [...singleFamilyBlooms, ...patternedBlooms];
 
 const FULL_TURN = Math.PI * 2;
 const PETAL_TRANSITION_MS = 320;
 
+export function chooseOpeningBlooms() {
+    const singleFamily = Phaser.Utils.Array.GetRandom(singleFamilyBlooms);
+    const patterned = Phaser.Utils.Array.GetRandom(patternedBlooms);
+    const otherStyles = BLOOM_STYLES.filter(style => style !== singleFamily && style !== patterned);
+    return Phaser.Utils.Array.Shuffle([singleFamily, patterned, Phaser.Utils.Array.GetRandom(otherStyles)]);
+}
+
 export function createBloom(scene, x, y, diameter, style) {
-    const sprite = scene.add.image(x, y, `bloom-${style.name}-centre`).setDepth(-0.15);
+    const sprite = scene.add.image(x, y, centreTexture(style)).setDepth(-0.15);
     const flower = { sprite, x, y, diameter, radius: diameter / 2, style, petals: [], bloom: null };
     setCentre(flower, style);
     for (const slot of arrangePetals(style)) {
@@ -37,12 +88,17 @@ export function createBloom(scene, x, y, diameter, style) {
 }
 
 function setCentre(flower, style) {
-    flower.sprite.setTexture(`bloom-${style.name}-centre`);
+    flower.sprite.setTexture(centreTexture(style));
     flower.sprite.setScale(flower.diameter * style.centre / Math.max(flower.sprite.width, flower.sprite.height));
 }
 
-export function startBloom(flower, startAngle) {
-    const styles = BLOOM_STYLES.filter(style => style !== flower.style && style !== flower.bloom?.style);
+function centreTexture(style) {
+    return `bloom-${style.centreFamily ?? style.name}-centre`;
+}
+
+export function startBloom(flower, startAngle, flowers) {
+    const occupiedStyles = flowers.flatMap(other => [other.style, other.bloom?.style]);
+    const styles = BLOOM_STYLES.filter(style => !occupiedStyles.includes(style));
     const style = Phaser.Utils.Array.GetRandom(styles);
     const upcoming = arrangePetals(style).map(slot => ({
         ...slot,
@@ -72,11 +128,19 @@ export function startBloom(flower, startAngle) {
 function arrangePetals(style) {
     const rotation = Phaser.Math.FloatBetween(0, FULL_TURN);
     const dominant = Phaser.Math.Between(1, 3);
-    return style.rings.flatMap((count, ring) => Array.from({ length: count }, (_, index) => ({
-        angle: rotation + FULL_TURN * (index + ring * 0.5) / count + Phaser.Math.FloatBetween(-0.04, 0.04),
-        ring,
-        texture: `bloom-${style.name}-petal-${Math.random() < 0.65 ? dominant : Phaser.Math.Between(1, 3)}`
-    })));
+    return style.rings.flatMap((count, ring) => {
+        const palette = style.palette?.[ring];
+        return Array.from({ length: count }, (_, index) => {
+            const variant = palette
+                ? palette[index % palette.length]
+                : `${style.name}-petal-${Math.random() < 0.65 ? dominant : Phaser.Math.Between(1, 3)}`;
+            return {
+                angle: rotation + FULL_TURN * (index + ring * 0.5) / count + Phaser.Math.FloatBetween(-0.04, 0.04),
+                ring,
+                texture: `bloom-${variant}`
+            };
+        });
+    });
 }
 
 export function paintBloomPetals(scene, flower, bloom, travelledAngle) {
