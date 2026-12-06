@@ -12,6 +12,7 @@ import {
     VOICE_DEFAULT_VOLUME
 } from '../config.js';
 import { getRoundPictures } from '../phonicsRound.js';
+import { addBloomPetal, BLOOM_STYLES, createBloom } from '../flowerBloom.js';
 
 const ORBIT_HUE_DRIFT = 0.00018; // Constant, subtle hue drift speed
 const SPARKLE_LIFESPAN = 820;
@@ -472,6 +473,7 @@ export default class Game extends Phaser.Scene {
             flower.sprite.clearTint();
         });
         this.playLetterPulse(flower.letterText);
+        addBloomPetal(this, flower);
 
         // Make the matched item fly a spirograph path around the flower
         this.startItemSpirograph(sprite, flower);
@@ -551,15 +553,13 @@ export default class Game extends Phaser.Scene {
 
     createFlowerColumn(sidebarWidth, height) {
         const centerX = sidebarWidth / 2;
-        const flowerKeys = ['flower_head_1', 'flower_head_2', 'flower_head_3'];
-        const letters = (this.activeLetters && this.activeLetters.length)
-            ? this.activeLetters.slice(0, flowerKeys.length)
-            : [];
+        const bloomStyles = Phaser.Utils.Array.Shuffle([...BLOOM_STYLES]);
+        const letters = this.activeLetters.slice(0, bloomStyles.length);
 
         // Store flower references for later collision detection
         this.flowers = [];
 
-        const flowerCount = Math.min(letters.length, flowerKeys.length);
+        const flowerCount = letters.length;
         const verticalStart = flowerCount === 1 ? 0.5 : 0.2;
         const verticalStep = flowerCount <= 1 ? 0 : 0.6 / (flowerCount - 1);
 
@@ -567,16 +567,7 @@ export default class Game extends Phaser.Scene {
 
             const yPos = height * (verticalStart + i * verticalStep);
 
-            // Use flower heads in fixed order (1, 2, 3 from top to bottom)
-            const flowerKey = flowerKeys[i];
-
-            // Create flower sprite
-            const flower = this.add.sprite(centerX, yPos, flowerKey);
-
-            // Scale flower to fit nicely in the sidebar (25% smaller than before)
-            const targetSize = sidebarWidth * 0.375;
-            const scale = targetSize / Math.max(flower.width, flower.height);
-            flower.setScale(scale);
+            const bloom = createBloom(this, centerX, yPos, sidebarWidth * 0.375, bloomStyles[i]);
 
             // Add letter text in center of flower
             const letterText = this.add.text(centerX, yPos, letters[i], {
@@ -595,11 +586,8 @@ export default class Game extends Phaser.Scene {
 
             // Store flower data
             this.flowers.push({
-                sprite: flower,
+                ...bloom,
                 letter: letters[i],
-                x: centerX,
-                y: yPos,
-                radius: (targetSize * scale) / 2,
                 letterText
             });
         }

@@ -111,6 +111,10 @@ export default defineConfig({
                 // The garden is already encoded at its intended size and quality.
                 if (url.pathname.endsWith('/background/garden.webp')) return new URLSearchParams();
 
+                if (url.pathname.includes('/flower/bloom/')) {
+                    return new URLSearchParams({ format: 'webp', quality: '74', as: 'url' });
+                }
+
                 return new URLSearchParams({
                     format: 'webp',
                     quality: '60',
