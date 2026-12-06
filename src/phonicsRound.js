@@ -6,12 +6,12 @@ const ADDITIONAL_WORDS = {
     ai: ['nail', 'quail', 'rainbow', 'sailboat'],
     ar: ['aardvark', 'car', 'garden', 'guitar', 'jar', 'milk_carton', 'shark', 'star'],
     ch: ['arch', 'armchair', 'beachball', 'orchard', 'ostrich', 'urchin'],
-    ee: ['needle', 'queen', 'sheep', 'three'],
+    ee: ['needle', 'queen', 'three'],
     ng: ['earring', 'orangutan'],
     oa: ['coat', 'sailboat'],
     oo: ['igloo', 'kangaroo', 'mushroom', 'zoo', 'zoom'],
     or: ['accordion', 'acorn', 'fork', 'horse', 'scorpion', 'thorn'],
-    sh: ['fish', 'goldfish', 'jellyfish', 'mushroom', 'radishes', 'sheep'],
+    sh: ['fish', 'goldfish', 'jellyfish', 'mushroom', 'radishes'],
     th: ['earth', 'sloth']
 };
 
