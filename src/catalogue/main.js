@@ -1,12 +1,13 @@
-import { LETTER_ITEMS, LETTER_ITEM_VOICES } from '../config.js';
+import { LETTER_ITEMS, LETTER_ITEM_VOICES, PHONICS_PATTERN_ORDER } from '../config.js';
 import { getItemImageUrl } from '../assets/itemAssets.js';
 
 const baseUrl = import.meta.env.BASE_URL || '/';
 const root = document.getElementById('catalogue-root');
 
-const lettersInOrder = Object.keys(LETTER_ITEMS)
-    .filter((letter) => LETTER_ITEMS[letter]?.length)
-    .sort((a, b) => a.localeCompare(b));
+const lettersInOrder = [
+    ...Object.keys(LETTER_ITEMS).filter(letter => !PHONICS_PATTERN_ORDER.includes(letter)).sort(),
+    ...PHONICS_PATTERN_ORDER
+].filter(letter => LETTER_ITEMS[letter]?.length);
 
 let activeAudio = null;
 let activeCard = null;

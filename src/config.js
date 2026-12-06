@@ -1,12 +1,16 @@
 import letterManifest from './generated/letterManifest.json';
 
-const manifest = letterManifest || { items: {}, itemVoices: {} };
-
-// ----- Curriculum order (single letters only) -----
+// ----- Practice order -----
 export const CURRICULUM_LETTER_ORDER = [
     's', 'a', 't', 'p', 'm', 'i', 'd', 'n', 'g', 'o',
     'c', 'k', 'e', 'r', 'u', 'l', 'h', 'f', 'b', 'q',
     'j', 'v', 'w', 'x', 'y', 'z'
+];
+
+// DfE Letters and Sounds, Phase Three, following the single-letter sets.
+export const PHONICS_PATTERN_ORDER = [
+    'ch', 'sh', 'th', 'ng', 'ai', 'ee', 'igh', 'oa', 'oo', 'ar',
+    'or', 'ur', 'ow', 'oi', 'ear'
 ];
 
 // ===========================================
@@ -45,5 +49,6 @@ export const VOICE_DEFAULT_VOLUME = 1.0;   // Default volume for voiceovers
 
 // ----- Letter Items -----
 // Generated at dev/build time from src/assets/images/items and public/assets/voice
-export const LETTER_ITEMS = manifest.items || {};
-export const LETTER_ITEM_VOICES = manifest.itemVoices || {};
+export const LETTER_ITEMS = letterManifest.items;
+export const LETTER_ITEM_VOICES = letterManifest.itemVoices;
+export const STANDALONE_VOICES = letterManifest.standaloneVoices;
