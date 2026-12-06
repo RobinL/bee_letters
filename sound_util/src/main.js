@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
-import { groups, items } from './items.js';
+import { groups, items, reviewItems } from './items.js';
 import { openTakes, readTakes, saveTake } from './storage.js';
+import { readReview, reviewActions, reviewExport, saveReview } from './reviews.js';
 import { createPlayer, createWave } from './player.js';
 import './style.css';
 
@@ -15,11 +16,16 @@ const fileInput = $('audio-file');
 const exportButton = $('export');
 const playOriginal = $('play-original');
 const playTake = $('play-take');
+const reviewChoices = [...document.querySelectorAll('.review-choices button')];
+const reviewNotes = $('review-notes');
+const reviewable = new Set(reviewItems);
 const drawOriginal = createWave($('original-wave'), $('original-duration'), '#9c7134');
 const drawTake = createWave($('take-wave'), $('take-duration'), '#477b60');
 const player = createPlayer(updatePlaybackButtons, message => setStatus(message, true));
 
 let takes = new Map();
+const reviews = new Map();
+let reviewStorageAvailable = true;
 let current;
 let takeUrl;
 let originalPreview;
@@ -43,12 +49,65 @@ function inCollection(item) {
 }
 
 function visibleItems() {
-    return items.filter(item => inCollection(item) && (!pending.checked || !takes.has(item.path) || item === current));
+    return items.filter(item => inCollection(item) && (!pending.checked || !hasRecording(item) || item === current));
+}
+
+function hasRecording(item) {
+    return takes.has(item.path) || (item.group === 'phonics' && item.original);
+}
+
+function nextPending(queue, isPending) {
+    const index = queue.indexOf(current);
+    return [...queue.slice(index + 1), ...queue.slice(0, index + 1)].find(isPending);
 }
 
 function nextUnrecorded() {
-    const index = items.indexOf(current);
-    return [...items.slice(index + 1), ...items.slice(0, index + 1)].find(item => !takes.has(item.path));
+    return nextPending(items.filter(item => item.group === group.value), item => !hasRecording(item));
+}
+
+function nextUnreviewed() {
+    return nextPending(reviewItems, item => !reviews.has(item.picturePath));
+}
+
+function setReviewStatus(message, error = false) {
+    const status = $('review-status');
+    status.textContent = message;
+    status.hidden = !message;
+    status.classList.toggle('error', error);
+}
+
+function showReview(item) {
+    $('picture-review').hidden = !reviewable.has(item);
+    if (!reviewable.has(item)) return;
+
+    const review = reviews.get(item.picturePath);
+    for (const button of reviewChoices) {
+        button.setAttribute('aria-pressed', String(button.dataset.review === review?.action));
+    }
+    $('review-detail').textContent = review
+        ? reviewActions[review.action]
+        : 'Choose what to do with this picture.';
+    $('review-notes-wrap').hidden = $('clear-review').hidden = !review;
+    reviewNotes.value = review?.notes ?? '';
+    reviewNotes.placeholder = review?.action === 'replace' ? 'Suggest a new word' : 'Add a note for this picture';
+    setReviewStatus(reviewStorageAvailable ? '' : 'Picture reviews could not be read from this browser.', !reviewStorageAvailable);
+}
+
+function updateReview(review, refreshChoice) {
+    if (!reviewable.has(current) || !reviewStorageAvailable || phase) return;
+    try {
+        saveReview(current, review);
+        if (review) reviews.set(current.picturePath, review);
+        else reviews.delete(current.picturePath);
+    } catch {
+        setReviewStatus('Could not save this choice in this browser.', true);
+        return;
+    }
+    if (refreshChoice) {
+        showReview(current);
+        renderList();
+    }
+    setReviewStatus(review ? 'Saved in this browser.' : 'Choice cleared.');
 }
 
 function setStatus(message, isError = false) {
@@ -66,17 +125,22 @@ function updatePlaybackButtons(kind = playing) {
 
 function renderList() {
     const visible = visibleItems();
+    const collection = items.filter(item => item.group === group.value);
     const index = visible.indexOf(current);
-    const total = items.filter(item => takes.has(item.path)).length;
-    const percent = Math.round(total / Math.max(1, items.length) * 100);
-    $('progress').max = Math.max(1, items.length);
+    const total = collection.filter(hasRecording).length;
+    const takeCount = collection.filter(item => takes.has(item.path)).length;
+    const percent = Math.round(total / Math.max(1, collection.length) * 100);
+    $('progress').max = Math.max(1, collection.length);
     $('progress').value = total;
-    $('progress-text').textContent = `${total} of ${items.length} recorded`;
+    $('progress-text').textContent = `${total} of ${collection.length} recorded`;
     $('progress-percent').textContent = `${percent}%`;
+    $('review-progress').hidden = group.value !== 'phonics';
+    $('review-progress').textContent = `${reviews.size} of ${reviewItems.length} pictures reviewed`;
     $('position').textContent = index === -1 ? 'No sound selected' : `Sound ${index + 1} of ${visible.length}`;
     $('result-count').textContent = `${visible.length} ${visible.length === 1 ? 'sound' : 'sounds'}`;
-    $('export-count').textContent = total || '';
-    exportButton.disabled = !total || exporting;
+    $('export-count').textContent = takeCount || '';
+    exportButton.disabled = !takeCount || exporting;
+    $('export-reviews').disabled = !reviews.size;
 
     const focusedPath = soundList.contains(document.activeElement) && document.activeElement.dataset.path;
     soundList.replaceChildren(...visible.map(item => {
@@ -85,16 +149,30 @@ function renderList() {
         button.type = 'button';
         button.className = 'sound-row';
         button.dataset.path = item.path;
-        button.textContent = item.label;
+        button.textContent = item.group === 'phonics' && !item.loadImage ? `${item.label} · sound` : item.label;
         button.disabled = Boolean(phase);
         if (item === current) button.setAttribute('aria-current', 'true');
-        if (takes.has(item.path)) {
+        const details = document.createElement('span');
+        details.className = 'row-details';
+        const review = reviews.get(item.picturePath);
+        if (review) {
+            const tag = document.createElement('span');
+            tag.className = 'review-tag';
+            tag.dataset.review = review.action;
+            tag.textContent = review.action;
+            details.append(tag);
+        }
+        if (hasRecording(item)) {
             const badge = document.createElement('span');
             badge.className = 'saved';
-            badge.textContent = '✓ Saved';
-            button.append(badge);
+            badge.textContent = takes.has(item.path) ? '✓ Saved' : 'In game';
+            details.append(badge);
         }
-        button.onclick = () => select(item, true);
+        if (details.childElementCount) button.append(details);
+        button.onclick = () => {
+            select(item, true);
+            if (window.matchMedia('(max-width: 720px)').matches) $('editor').scrollIntoView({ block: 'start' });
+        };
         row.append(button);
         if (item.path === focusedPath) queueMicrotask(() => button.focus({ preventScroll: true }));
         return row;
@@ -110,12 +188,17 @@ function renderList() {
     group.disabled = search.disabled = pending.disabled = locked;
     $('previous').disabled = locked || index < 1;
     $('next').disabled = locked || index === -1 || index === visible.length - 1;
-    const nextPending = nextUnrecorded();
-    $('next-pending').disabled = locked || !nextPending || nextPending === current;
+    const nextSound = nextUnrecorded();
+    const nextPicture = nextUnreviewed();
+    $('next-pending').disabled = locked || !nextSound || nextSound === current;
+    $('next-unreviewed').disabled = locked || !nextPicture || nextPicture === current;
+    for (const button of reviewChoices) button.disabled = locked || !reviewStorageAvailable;
+    reviewNotes.disabled = $('clear-review').disabled = locked || !reviewStorageAvailable;
     record.disabled = !ready || !current || (locked && phase !== 'recording');
     importButton.disabled = !ready || !current || locked;
-    playOriginal.disabled = !current || locked;
-    playTake.disabled = $('compare').disabled = !takeUrl || locked;
+    playOriginal.disabled = !current?.original || locked;
+    playTake.disabled = !takeUrl || locked;
+    $('compare').disabled = !current?.original || !takeUrl || locked;
     $('download').disabled = !takeUrl || locked;
     record.classList.toggle('is-recording', phase === 'recording');
     $('record-label').textContent = phase === 'recording' ? 'Stop recording' : takeUrl ? 'Record again' : 'Record new take';
@@ -134,22 +217,29 @@ function select(item, scroll = false) {
         player.clear();
         current = item;
         $('cue').hidden = !item;
+        $('original-take').hidden = $('compare').hidden = !item?.original;
+        showReview(item);
         if (item) {
             $('cue-title').textContent = item.label;
-            $('cue-group').textContent = groups.find(entry => entry.id === item.group).label;
+            $('cue-group').textContent = item.group === 'phonics'
+                ? (item.loadImage ? `Phonics · ${item.letter}` : 'Phonics · standalone sound')
+                : groups.find(entry => entry.id === item.group).label;
+            $('cue-example').hidden = !item.example;
+            $('cue-example').textContent = item.example ? `As in ${item.example}` : '';
             $('asset-path').textContent = `assets/${item.path}`;
-            $('cue-letter').textContent = item.letter?.toUpperCase() ?? '♫';
+            $('cue-letter').textContent = item.group === 'phonics' ? item.letter : item.letter?.toUpperCase() ?? '♫';
             const picture = $('picture');
-            picture.hidden = true;
+            $('picture-preview').hidden = true;
             $('cue-letter').hidden = false;
             item.loadImage?.().then(url => {
                 if (item !== current) return;
                 picture.src = url;
-                picture.hidden = false;
+                picture.alt = item.label;
+                $('picture-preview').hidden = false;
                 $('cue-letter').hidden = true;
             }).catch(() => {});
         }
-        originalPreview = drawOriginal(item && assetUrl(item));
+        originalPreview = drawOriginal(item?.original ? assetUrl(item) : '');
         refreshTake();
         if (ready) showTakeStatus();
     }
@@ -176,7 +266,7 @@ function showTakeStatus() {
 }
 
 function filter() {
-    const matches = items.filter(item => inCollection(item) && (!pending.checked || !takes.has(item.path)));
+    const matches = items.filter(item => inCollection(item) && (!pending.checked || !hasRecording(item)));
     select(matches.includes(current) ? current : matches[0]);
     soundList.scrollTop = 0;
 }
@@ -192,12 +282,15 @@ function advance() {
     if (phase) return;
     const item = nextUnrecorded();
     if (!item || item === current) return;
-    if (!inCollection(item)) {
-        group.value = item.group;
-        search.value = '';
-    }
-    select(item, true);
+    goToItem(item);
     if (ready) record.focus({ preventScroll: true });
+}
+
+function goToItem(item) {
+    if (!inCollection(item)) search.value = '';
+    group.value = item.group;
+    if (hasRecording(item)) pending.checked = false;
+    select(item, true);
 }
 
 function compare() {
@@ -309,12 +402,15 @@ async function exportTakes() {
     exporting = true;
     exportButton.disabled = true;
     try {
+        const collection = group.value;
         const zip = new JSZip();
         for (const item of items) {
+            if (item.group !== collection) continue;
             const take = takes.get(item.path);
             if (take) zip.file(`assets/${item.path}`, take);
         }
-        download(await zip.generateAsync({ type: 'blob' }), 'bee-letters-takes.zip');
+        download(await zip.generateAsync({ type: 'blob' }),
+            collection === 'phonics' ? 'bee-letters-phonics-takes.zip' : 'bee-letters-takes.zip');
     } catch {
         setStatus('Could not create the ZIP. Your takes are still saved in this browser.', true);
     } finally {
@@ -344,8 +440,33 @@ fileInput.onchange = () => {
 $('download').onclick = () => download(takes.get(current.path), current.fileName);
 exportButton.onclick = exportTakes;
 
+for (const button of reviewChoices) {
+    button.onclick = () => updateReview({ action: button.dataset.review, notes: reviewNotes.value }, true);
+}
+reviewNotes.oninput = () => {
+    const review = reviews.get(current?.picturePath);
+    if (review) updateReview({ ...review, notes: reviewNotes.value }, false);
+};
+$('clear-review').onclick = () => updateReview(undefined, true);
+$('next-unreviewed').onclick = () => {
+    const item = nextUnreviewed();
+    if (item && item !== current) goToItem(item);
+};
+$('export-reviews').onclick = () => download(reviewExport(reviewItems, reviews), 'bee-letters-picture-review.json');
+$('picture-background').onchange = event => {
+    $('cue-art').dataset.background = event.target.value;
+    $('preview-art').dataset.background = event.target.value;
+};
+$('picture-preview').onclick = () => {
+    const picture = $('large-picture');
+    picture.src = $('picture').src;
+    picture.alt = current.label;
+    $('preview-title').textContent = current.label;
+    $('picture-dialog').showModal();
+};
+
 document.addEventListener('keydown', event => {
-    if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || event.target.closest('input, select, textarea, [contenteditable]')) return;
+    if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || event.target.closest('dialog, input, select, textarea, [contenteditable]')) return;
     const shortcuts = {
         ' ': () => {
             void toggleRecording();
@@ -364,6 +485,14 @@ document.addEventListener('keydown', event => {
 });
 
 async function initialise() {
+    try {
+        for (const item of reviewItems) {
+            const review = readReview(item);
+            if (review) reviews.set(item.picturePath, review);
+        }
+    } catch {
+        reviewStorageAvailable = false;
+    }
     select(items.find(inCollection));
     try {
         database = await openTakes();

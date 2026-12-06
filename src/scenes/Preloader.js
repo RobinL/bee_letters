@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CURRICULUM_LETTER_ORDER, LETTER_ITEMS, LETTER_ITEM_VOICES } from '../config.js';
+import { CURRICULUM_LETTER_ORDER, PHONICS_PATTERN_ORDER, LETTER_ITEMS, LETTER_ITEM_VOICES, STANDALONE_VOICES } from '../config.js';
 import { ITEM_IMAGE_MAP } from '../assets/itemAssets.js';
 import flowerHead1 from '../assets/images/flower/flower_head_1.png';
 import flowerHead2 from '../assets/images/flower/flower_head_2.png';
@@ -41,7 +41,8 @@ export default class Preloader extends Phaser.Scene {
         });
         loadingText.setOrigin(0.5, 0.5);
 
-        const availableLetters = CURRICULUM_LETTER_ORDER.filter(letter => LETTER_ITEMS[letter]);
+        const availableLetters = [...CURRICULUM_LETTER_ORDER, ...PHONICS_PATTERN_ORDER]
+            .filter(letter => LETTER_ITEMS[letter]);
         const fallbackPool = availableLetters.length ? availableLetters : Object.keys(LETTER_ITEMS);
         const savedLetters = this.registry.get('activeLetters');
         const providedLetters = Array.isArray(savedLetters) ? savedLetters : [];
@@ -84,9 +85,10 @@ export default class Preloader extends Phaser.Scene {
             });
         });
 
-        // Load standalone alphabet letter voices (a, b, c, ...)
-        this.activeLetters.forEach(letter => {
-            this.load.audio(`voice_letter_${letter}`, `assets/voice/alphabet/${letter}.webm`);
+        STANDALONE_VOICES.forEach(sound => {
+            if (this.activeLetters.includes(sound)) {
+                this.load.audio(`voice_letter_${sound}`, `assets/voice/alphabet/${sound}.webm`);
+            }
         });
 
         // Load bee sprites

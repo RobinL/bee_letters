@@ -14,7 +14,10 @@
                 <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
                 <div><span class="brand-name">Bee Letters</span><h1>Sound studio</h1></div>
             </div>
-            <button id="export" class="button export" disabled>↓ Export takes <span id="export-count"></span></button>
+            <div class="header-actions">
+                <button id="export-reviews" class="button" disabled>↓ Export picture review</button>
+                <button id="export" class="button export" disabled>↓ Export takes <span id="export-count"></span></button>
+            </div>
         </div>
     </header>
     <main class="workspace">
@@ -23,6 +26,7 @@
                 <h2 id="library-heading">Sound library</h2>
                 <p class="progress-caption"><span id="progress-text"></span><span id="progress-percent"></span></p>
                 <progress id="progress" value="0"></progress>
+                <p id="review-progress" class="review-progress"></p>
                 <label for="group">Collection</label>
                 <select id="group"></select>
                 <label for="search" class="visually-hidden">Find a sound</label>
@@ -33,7 +37,7 @@
             <ul id="sounds" class="sounds" aria-label="Sounds"></ul>
         </aside>
 
-        <section class="editor panel" aria-labelledby="cue-title">
+        <section id="editor" class="editor panel" aria-labelledby="cue-title">
             <div class="editor-toolbar">
                 <span id="position"></span>
                 <div class="navigation">
@@ -42,17 +46,48 @@
                 </div>
             </div>
 
-            <div id="cue" class="cue">
-                <div id="cue-art" class="cue-art"><img id="picture" alt="" hidden><span id="cue-letter" aria-hidden="true"></span></div>
-                <div>
-                    <p id="cue-group" class="cue-group"></p>
-                    <h2 id="cue-title"></h2>
-                    <p id="asset-path" class="asset-path"></p>
+            <div class="cue-layout">
+                <div id="cue" class="cue" hidden>
+                    <div id="cue-art" class="cue-art" data-background="checkerboard">
+                        <button id="picture-preview" type="button" aria-label="Enlarge picture" hidden><img id="picture" alt=""></button>
+                        <span id="cue-letter" aria-hidden="true"></span>
+                    </div>
+                    <div>
+                        <p id="cue-group" class="cue-group"></p>
+                        <h2 id="cue-title"></h2>
+                        <p id="cue-example" class="cue-example" hidden></p>
+                        <p id="asset-path" class="asset-path"></p>
+                    </div>
                 </div>
+                <section id="picture-review" class="picture-review" aria-labelledby="review-heading" hidden>
+                    <div class="review-header">
+                        <h3 id="review-heading">Picture review</h3>
+                        <select id="picture-background" aria-label="Picture background">
+                            <option value="checkerboard">Checkerboard</option>
+                            <option value="garden">Garden green</option>
+                            <option value="dark">Dark background</option>
+                        </select>
+                    </div>
+                    <div class="review-choices" role="group" aria-label="Picture decision">
+                        <button class="button" data-review="replace" aria-pressed="false" title="Pick a different word">Replace</button>
+                        <button class="button" data-review="redo" aria-pressed="false" title="Make a better picture for this word">Redo</button>
+                        <button class="button" data-review="keep" aria-pressed="false" title="Keep the current picture">Keep</button>
+                    </div>
+                    <p id="review-detail" class="review-detail">Choose what to do with this picture.</p>
+                    <div id="review-notes-wrap" hidden>
+                        <label for="review-notes">Optional notes</label>
+                        <textarea id="review-notes" maxlength="360" rows="2"></textarea>
+                    </div>
+                    <div class="review-footer">
+                        <button id="next-unreviewed" class="button text-button">Next unreviewed →</button>
+                        <button id="clear-review" class="button text-button" hidden>Clear choice</button>
+                    </div>
+                    <p id="review-status" class="review-detail" role="status" hidden></p>
+                </section>
             </div>
 
-            <div class="takes">
-                <section class="take" aria-labelledby="original-heading">
+            <div id="takes" class="takes">
+                <section id="original-take" class="take" aria-labelledby="original-heading" hidden>
                     <div class="take-header">
                         <h3 id="original-heading">Original</h3>
                         <span id="original-duration" class="duration"></span>
@@ -71,7 +106,7 @@
             </div>
 
             <div class="comparison">
-                <button id="compare" class="button" aria-keyshortcuts="C" disabled>Play both in order <kbd>C</kbd></button>
+                <button id="compare" class="button" aria-keyshortcuts="C" disabled hidden>Play both in order <kbd>C</kbd></button>
                 <button id="download" class="button text-button" disabled>↓ Download take</button>
             </div>
 
@@ -88,6 +123,13 @@
             </div>
         </section>
     </main>
+    <dialog id="picture-dialog" class="picture-dialog" aria-labelledby="preview-title">
+        <div class="review-header">
+            <h2 id="preview-title">Picture preview</h2>
+            <form method="dialog"><button class="button">Close</button></form>
+        </div>
+        <div id="preview-art" class="preview-art" data-background="checkerboard"><img id="large-picture" alt=""></div>
+    </dialog>
     <script type="module" src="/src/main.js"></script>
 </body>
 </html>

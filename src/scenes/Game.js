@@ -103,7 +103,7 @@ export default class Game extends Phaser.Scene {
         });
 
         // Show quick instructions in the top-right corner
-        this.createInstructionText(width);
+        this.createInstructionText();
 
         // Clean up when leaving the scene
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanupScene());
@@ -580,7 +580,7 @@ export default class Game extends Phaser.Scene {
 
             // Add letter text in center of flower
             const letterText = this.add.text(centerX, yPos, letters[i], {
-                fontSize: '64px',
+                fontSize: letters[i].length > 1 ? '52px' : '64px',
                 fontFamily: 'Andika, Arial, sans-serif',
                 fill: '#ffffff',
                 stroke: '#000000',
@@ -1096,12 +1096,15 @@ export default class Game extends Phaser.Scene {
         this.sliderFill.width = this.sliderBounds.width * volume;
     }
 
-    createInstructionText(width) {
+    createInstructionText() {
         const padding = 16;
+        const instructions = this.activeLetters.some(sound => sound.length > 1)
+            ? 'Drag each picture to its sound pattern'
+            : 'Drag the glowing items to the letters';
         const instruction = this.add.text(
             padding,
             8,
-            'Instructions:\nDrag the glowing items to the letters',
+            instructions,
             {
                 fontSize: '18px',
                 fontFamily: 'Andika, Arial, sans-serif',
