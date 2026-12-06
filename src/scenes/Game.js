@@ -3,7 +3,6 @@ import {
     SIDEBAR_RATIO,
     DROP_DISTANCE,
     BEE_FLIGHT_DURATION,
-    TRAIL_PERSISTENCE,
     PETAL_PRESETS,
     SPIRO_VARIATION,
     SPIRO_SPEED,
@@ -12,14 +11,7 @@ import {
     VOICE_DEFAULT_VOLUME
 } from '../config.js';
 import { getRoundPictures } from '../phonicsRound.js';
-import { addBloomPetal, BLOOM_STYLES, createBloom } from '../flowerBloom.js';
-
-const ORBIT_HUE_DRIFT = 0.00018; // Constant, subtle hue drift speed
-const SPARKLE_LIFESPAN = 820;
-const SPARKLE_FREQUENCY = 26;
-const SPARKLE_SPEED_MIN = 7;
-const SPARKLE_SPEED_MAX = 22;
-const SPARKLE_RADIUS = 14;
+import { BLOOM_STYLES, createBloom, paintBloomPetals, startBloom } from '../flowerBloom.js';
 
 export default class Game extends Phaser.Scene {
     constructor() {
@@ -27,7 +19,6 @@ export default class Game extends Phaser.Scene {
         this.activeOrbiters = []; // Track item spirograph animations
         this.backHoldTimer = null;
         this.backHoldTriggered = false;
-        this.sparkleEmitters = [];
     }
 
     create() {
@@ -37,8 +28,6 @@ export default class Game extends Phaser.Scene {
 
         // Reset transient scene state on every run (scene instances are reused).
         this.activeOrbiters = [];
-        this.sparkleEmitters = [];
-        this.trailPoints = [];
         this.gameComplete = false;
 
         if (Array.isArray(savedLetters) && savedLetters.length) {
@@ -64,11 +53,6 @@ export default class Game extends Phaser.Scene {
 
         // Step 4: Render the flower column
         this.createFlowerColumn(this.sidebarWidth, height);
-
-        // Create graphics object for bee trails (after flowers so it renders on top)
-        this.trailGraphics = this.add.graphics();
-        this.trailGraphics.setDepth(70); // Ensure trails are on top of flowers but behind items
-        this.prepareSparkles();
 
         // Step 5: Spawn random items on the right
         this.spawnItems(this.sidebarWidth, width, height);
@@ -111,44 +95,13 @@ export default class Game extends Phaser.Scene {
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanupScene());
     }
 
-    prepareSparkles() {
-        this.sparkleTextureKey = 'spiro_sparkle';
-
-        if (!this.textures.exists(this.sparkleTextureKey)) {
-            // Draw a tiny glowing dot texture for particle effects
-            const g = this.make.graphics({ x: 0, y: 0, add: false });
-            const size = 20;
-            const center = size / 2;
-
-            const rings = [
-                { radius: 2.5, alpha: 1 },
-                { radius: 5, alpha: 0.5 },
-                { radius: 8, alpha: 0.2 }
-            ];
-
-            rings.forEach(({ radius, alpha }) => {
-                g.fillStyle(0xffffff, alpha);
-                g.fillCircle(center, center, radius);
-            });
-
-            g.generateTexture(this.sparkleTextureKey, size, size);
-            g.destroy();
-        }
-    }
-
     update(time, delta) {
         // Update all active spirograph animations
         this.activeOrbiters = this.activeOrbiters.filter(orbitData => this.updateOrbitingItem(orbitData, delta));
-
-        // Draw and fade trails
-        if (this.trailGraphics) {
-            this.drawTrails(delta);
-        }
     }
 
     updateOrbitingItem(orbitData, delta) {
         if (!orbitData || !orbitData.sprite || !orbitData.sprite.active || !orbitData.sprite.scene) {
-            this.cleanupOrbitEmitter(orbitData);
             return false;
         }
 
@@ -158,83 +111,17 @@ export default class Game extends Phaser.Scene {
         orbitData.angle += angularSpeed * deltaFactor;
 
         const { x, y } = this.calculateSpirographPoint(
-            orbitData.centerX,
-            orbitData.centerY,
+            orbitData.flower.x,
+            orbitData.flower.y,
             orbitData.spiroR,
             orbitData.spiroR_inner,
             orbitData.spiroD,
             orbitData.angle
         );
 
-        const color = this.getOrbitColor(orbitData, delta);
-        const width = Math.max(1.5, (orbitData.lineWidth || 2.6) + Math.sin(orbitData.angle * 1.2) * 0.6);
-
-        // Store previous position for trail (use lastX/lastY from previous frame)
-        if (orbitData.lastX !== undefined && orbitData.lastY !== undefined) {
-            this.trailPoints.push({
-                x1: orbitData.lastX,
-                y1: orbitData.lastY,
-                x2: x,
-                y2: y,
-                alpha: 1,
-                color,
-                width
-            });
-        }
-
-        // Update sprite position
-        orbitData.sprite.x = x;
-        orbitData.sprite.y = y;
-
-        // Keep sparkles in sync with the trail color
-        if (orbitData.sparkleEmitter) {
-            if (orbitData.sparkleEmitter.ops && orbitData.sparkleEmitter.ops.tint) {
-                orbitData.sparkleEmitter.setParticleTint(color);
-            } else {
-                this.cleanupOrbitEmitter(orbitData);
-            }
-        }
-
-        // Store current position for next frame's trail
-        orbitData.lastX = x;
-        orbitData.lastY = y;
-
+        orbitData.sprite.setPosition(x, y);
+        paintBloomPetals(this, orbitData.flower, orbitData.bloom, x, y, delta);
         return true;
-    }
-
-    cleanupOrbitEmitter(orbitData) {
-        if (!orbitData || !orbitData.sparkleEmitter) return;
-
-        const emitter = orbitData.sparkleEmitter;
-        orbitData.sparkleEmitter = null;
-        this.sparkleEmitters = this.sparkleEmitters.filter(em => em !== emitter);
-
-        if (emitter.ops) {
-            emitter.stop();
-        }
-        if (emitter.scene || emitter.ops) {
-            emitter.destroy();
-        }
-    }
-
-    getOrbitColor(orbitData, delta) {
-        if (!orbitData) return 0xffffff;
-
-        const hueStep = (delta || 16.666) * ORBIT_HUE_DRIFT;
-        orbitData.hueOffset = (orbitData.hueOffset + hueStep) % 1;
-
-        const lerpOsc = orbitData.hueOsc || 0.45;
-        const lerpPhase = orbitData.huePhase || 0;
-        const tRaw = Math.sin((orbitData.angle || 0) * lerpOsc + lerpPhase + orbitData.hueOffset);
-        const t = (tRaw + 1) / 2; // 0..1
-
-        const hue = Phaser.Math.Wrap(Phaser.Math.Linear(orbitData.hueA, orbitData.hueB, t), 0, 1);
-
-        const valuePulse = Math.sin((orbitData.angle || 0) * 1.1) * 0.07;
-        const value = Phaser.Math.Clamp(0.9 + valuePulse, 0.7, 1);
-        const rgb = Phaser.Display.Color.HSVToRGB(hue, 0.85, value);
-
-        return rgb.color;
     }
 
     calculateSpirographPoint(centerX, centerY, R, r, d, t) {
@@ -247,39 +134,6 @@ export default class Game extends Phaser.Scene {
         };
     }
 
-    drawTrails(delta) {
-        this.trailGraphics.clear();
-
-        // Update and draw each trail point
-        this.trailPoints = this.trailPoints.filter(point => {
-            // Fade out
-            point.alpha -= delta / TRAIL_PERSISTENCE;
-
-            if (point.alpha <= 0) {
-                return false; // Remove this point
-            }
-
-            const width = Math.max(1.5, point.width || 2.5);
-            const glowAlpha = Math.min(0.85, point.alpha * 0.3);
-
-            // Soft glow underlay to make the path feel painted-in
-            this.trailGraphics.lineStyle(width * 1.6, point.color, glowAlpha);
-            this.trailGraphics.beginPath();
-            this.trailGraphics.moveTo(point.x1, point.y1);
-            this.trailGraphics.lineTo(point.x2, point.y2);
-            this.trailGraphics.strokePath();
-
-            // Draw line segment with current alpha
-            this.trailGraphics.lineStyle(width, point.color, point.alpha);
-            this.trailGraphics.beginPath();
-            this.trailGraphics.moveTo(point.x1, point.y1);
-            this.trailGraphics.lineTo(point.x2, point.y2);
-            this.trailGraphics.strokePath();
-
-            return true; // Keep this point
-        });
-    }
-
     startItemSpirograph(sprite, flower) {
         // Pick a random petal preset and apply slight variation
         const preset = Phaser.Utils.Array.GetRandom(PETAL_PRESETS);
@@ -288,25 +142,13 @@ export default class Game extends Phaser.Scene {
             return value * variation;
         };
 
-        const baseHue = Math.random();
-        const secondaryHue = Phaser.Math.Wrap(baseHue + Phaser.Math.FloatBetween(0.08, 0.2), 0, 1);
-
         // Create data object with unique spirograph parameters
         const orbitData = {
             sprite,
-            centerX: flower.x,
-            centerY: flower.y,
+            flower,
+            bloom: startBloom(this, flower),
             angle: Phaser.Math.FloatBetween(0, Math.PI * 2),
-            hueA: baseHue,
-            hueB: secondaryHue,
-            hueOffset: Math.random(),
-            huePhase: Phaser.Math.FloatBetween(0, Math.PI * 2),
-            hueOsc: Phaser.Math.FloatBetween(0.45, 0.75),
-            hueSpeed: ORBIT_HUE_DRIFT,
-            lineWidth: Phaser.Math.FloatBetween(2.0, 2.8),
             angularSpeed: SPIRO_SPEED * Phaser.Math.FloatBetween(1.05, 1.35),
-            lastX: undefined,
-            lastY: undefined,
             // Unique spirograph parameters for this item
             spiroR: vary(preset.R),
             spiroR_inner: vary(preset.r),
@@ -315,8 +157,8 @@ export default class Game extends Phaser.Scene {
 
         // Place sprite at its starting point and render above other items
         const startPoint = this.calculateSpirographPoint(
-            orbitData.centerX,
-            orbitData.centerY,
+            orbitData.flower.x,
+            orbitData.flower.y,
             orbitData.spiroR,
             orbitData.spiroR_inner,
             orbitData.spiroD,
@@ -327,36 +169,6 @@ export default class Game extends Phaser.Scene {
         sprite.setScale(sprite.scaleX * 0.5, sprite.scaleY * 0.5);
         sprite.x = startPoint.x;
         sprite.y = startPoint.y;
-
-        this.prepareSparkles();
-
-        if (this.sparkleTextureKey) {
-            const sparkleEmitter = this.add.particles(0, 0, this.sparkleTextureKey, {
-                speed: { min: SPARKLE_SPEED_MIN, max: SPARKLE_SPEED_MAX },
-                scale: { start: 0.5, end: 0.05 },
-                alpha: { start: 0.95, end: 0 },
-                lifespan: SPARKLE_LIFESPAN,
-                quantity: 2,
-                frequency: SPARKLE_FREQUENCY,
-                emitZone: {
-                    type: 'random',
-                    source: new Phaser.Geom.Circle(0, 0, SPARKLE_RADIUS)
-                },
-                blendMode: Phaser.BlendModes.ADD,
-                rotate: { min: 0, max: 90 },
-                tint: {
-                    onEmit: () => {
-                        const hueJitter = Phaser.Math.FloatBetween(-0.08, 0.18);
-                        const hue = Phaser.Math.Wrap(baseHue + hueJitter, 0, 1);
-                        return Phaser.Display.Color.HSVToRGB(hue, 0.95, 1).color;
-                    }
-                }
-            });
-            sparkleEmitter.setDepth(90);
-            sparkleEmitter.startFollow(sprite);
-            orbitData.sparkleEmitter = sparkleEmitter;
-            this.sparkleEmitters.push(sparkleEmitter);
-        }
 
         // Hide the glow effect when orbiting
         if (sprite.glowEffect) {
@@ -369,7 +181,6 @@ export default class Game extends Phaser.Scene {
         // Remove item after duration
         this.time.delayedCall(BEE_FLIGHT_DURATION, () => {
             if (!sprite || !sprite.active || !sprite.scene) {
-                this.cleanupOrbitEmitter(orbitData);
                 const staleIndex = this.activeOrbiters.indexOf(orbitData);
                 if (staleIndex > -1) {
                     this.activeOrbiters.splice(staleIndex, 1);
@@ -385,8 +196,6 @@ export default class Game extends Phaser.Scene {
                 duration: 500,
                 ease: 'Power2',
                 onComplete: () => {
-                    this.cleanupOrbitEmitter(orbitData);
-
                     // Clean up glow effect if it exists
                     if (sprite.glowEffect) {
                         sprite.glowEffect.destroy();
@@ -473,7 +282,6 @@ export default class Game extends Phaser.Scene {
             flower.sprite.clearTint();
         });
         this.playLetterPulse(flower.letterText);
-        addBloomPetal(this, flower);
 
         // Make the matched item fly a spirograph path around the flower
         this.startItemSpirograph(sprite, flower);
@@ -1036,7 +844,6 @@ export default class Game extends Phaser.Scene {
     returnToMenu() {
         this.clearBackHold(this.backButtonBg);
         this.activeOrbiters = [];
-        this.trailPoints = [];
         if (this.music) {
             this.music.stop();
         }
@@ -1045,25 +852,9 @@ export default class Game extends Phaser.Scene {
 
     cleanupScene() {
         this.clearBackHold(this.backButtonBg);
-        this.activeOrbiters.forEach(orbitData => this.cleanupOrbitEmitter(orbitData));
         this.activeOrbiters = [];
         if (this.music) {
             this.music.stop();
-        }
-        if (this.trailGraphics) {
-            this.trailGraphics.clear();
-        }
-        this.trailPoints = [];
-        if (this.sparkleEmitters && this.sparkleEmitters.length) {
-            this.sparkleEmitters.forEach(em => {
-                if (em.ops) {
-                    em.stop();
-                }
-                if (em.scene || em.ops) {
-                    em.destroy();
-                }
-            });
-            this.sparkleEmitters = [];
         }
     }
 

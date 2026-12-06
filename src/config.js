@@ -21,9 +21,8 @@ export const PHONICS_PATTERN_ORDER = [
 export const SIDEBAR_RATIO = 0.25;  // Flower zone takes 25% of screen width
 export const DROP_DISTANCE = 120;    // How close item needs to be to flower center to register
 
-// ----- Bee & Trail Settings -----
+// ----- Bee Flight Settings -----
 export const BEE_FLIGHT_DURATION = 30000;   // How long the bee flies (ms)
-export const TRAIL_PERSISTENCE = 10000;      // How long trail takes to fade (ms)
 
 // ----- Spirograph Pattern -----
 // Petal-like patterns work best when (R-r)/r produces nice integer ratios
