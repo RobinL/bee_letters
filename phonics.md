@@ -4,7 +4,7 @@ England’s [English national curriculum](https://www.gov.uk/government/publicat
 
 Picture words start with their sound pattern when there is a familiar, drawable example. For patterns such as `ng` and `igh`, the target can come later in the word.
 
-The DfE introduces two pronunciations for both `th` and `oo`. This picture set uses `th` as in *thin* and `oo` as in *moon*, so each flower has one pronunciation to learn and one corresponding sound to record. It also uses `ow` as in *owl* and `ear` as in *earring*.
+The DfE introduces two pronunciations for both `th` and `oo`. This picture set uses `th` as in *thin* and `oo` as in *moon*, so each flower has one pronunciation to learn and one corresponding sound to record. It also uses `ow` as in *owl* and `ear` as in *gear*.
 
 | Pattern | Picture words |
 | --- | --- |
@@ -22,13 +22,13 @@ The DfE introduces two pronunciations for both `th` and `oo`. This picture set u
 | ur | urchin, urn, turtle, turnip, nurse |
 | ow | owl, cow, crown, clown, flower |
 | oi | oil, ointment, oink, coin, soil |
-| ear | ear, earring, earmuffs, earphones, earwig |
+| ear | beard, ear, earring, earmuffs, earphones, earwig, fear, gear, tear (as in crying), year |
 
 ## Recording paths
 
-Use `public/assets/voice/alphabet/<pattern>.webm` for the 15 standalone sounds and `public/assets/voice/<pattern>/<word>.webm` for the 75 picture words. For example, save the standalone `ch` as `public/assets/voice/alphabet/ch.webm` and *chick* as `public/assets/voice/ch/chick.webm`. The game discovers each clip when Vite starts or builds. Sound patterns can be played with pictures before the recordings are added.
+Use `public/assets/voice/alphabet/<pattern>.webm` for the 15 standalone sounds and `public/assets/voice/<pattern>/<word>.webm` for the 80 picture words. For example, save the standalone `ch` as `public/assets/voice/alphabet/ch.webm` and *chick* as `public/assets/voice/ch/chick.webm`. The game discovers each clip when Vite starts or builds. Sound patterns can be played with pictures before the recordings are added.
 
-The [local sound studio](./sound_util/README.md) queues all 90 clips and exports the recordings to those paths. Use its picture review controls to flag words for replacement, flag art for a chroma-key redo, or keep the current pictures.
+The [local sound studio](./sound_util/README.md) lists all 95 clips and exports takes to those paths. Use **Still to record** to find missing clips. The picture review controls let you flag words for replacement, flag art for a chroma-key redo, or keep the current pictures.
 
 ## Picture prompts
 
@@ -227,4 +227,17 @@ top-centre: one little gold earring with a clear curved ear hook and a small tea
 top-right: a child's winter earmuffs with a curved padded headband and two prominent fluffy lilac ear pads, textile with no electronics.
 bottom-left: a pair of wired white earbuds, both small earbuds clearly visible and connected by one loosely looping pale cord with a simple plug, no headband or headphones.
 bottom-centre: a gentle natural-history side and top view of a small reddish-brown earwig, with six short legs, long antennae, an elongated segmented body and its distinctive harmless rear pincers.
+```
+
+### Additional ear cards
+
+The style references were the game’s shark, king, organ and chick. I keyed out the magenta backing and checked the cutouts on both light and dark backgrounds.
+
+```text
+Use case: illustration-story. Create a single 1536 by 1024 landscape master sheet for five Bee Letters phonics cards, with three equal columns and two equal rows. The four reference sprites establish the medium and style only. Match their warm illustrated children's book look, softly mottled coloured pencil and dry gouache, finely irregular brown outlines, natural proportions with friendly expressions, and gentle shaded details. Carefully centre each full subject in its own cell, within the middle 75% of that cell, with ample space on all sides. Use a perfectly flat, solid pure chroma-key magenta (#FF00FF) background across the entire sheet, including all empty space, with no texture, shadows, glow, gradient, or magenta spill into the artwork. Make it an opaque photo-style chroma-key backing, no checkerboard. No fill inside object holes except flat chroma key. Keep bottom-right completely empty magenta. No words, captions, gridlines or frames. Subjects in reading order:
+Top-left, beard: a close picture-book illustration of a friendly adult chin and smile with a large, unmistakable full dark auburn beard and moustache, carefully crop to just below the nose, no ears or hair on head, clean outer beard silhouette.
+Top-centre, gear: one chunky steel-grey mechanical cogwheel in slight three-quarter view, with a circle cut out of the centre and clearly defined blocky teeth all around. One object, nothing attached.
+Top-right, fear: a friendly simple front view of a young child's face showing recognisable mild fear, with raised worried eyebrows, wide round eyes, a small open oval mouth, both hands held near chin. Simple warm brown hair covering both ears. Keep all shapes coherent and readable even at thumbnail size. No scary object.
+Bottom-left, tear: one large blue teardrop clearly falling from a simple gently closed watery eye, crop to the single eye and small surrounding cheek with a soft edge, no other facial features. Tear in the sense of crying, not ripping. Cool blue water contrasted with beige skin.
+Bottom-centre, year: a compact year calendar with a neat spiral at the top and a visual calendar grid of twelve squares, with four tiny seasonal pictograms (a sprouting flower, sun, orange leaf and snowflake) marking the seasons. Calico cream pages, warm ochre edges. No words, letters, or numbers.
 ```

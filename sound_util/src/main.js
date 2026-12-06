@@ -49,7 +49,11 @@ function inCollection(item) {
 }
 
 function visibleItems() {
-    return items.filter(item => inCollection(item) && (!pending.checked || !takes.has(item.path) || item === current));
+    return items.filter(item => inCollection(item) && (!pending.checked || !hasRecording(item) || item === current));
+}
+
+function hasRecording(item) {
+    return takes.has(item.path) || (item.group === 'phonics' && item.original);
 }
 
 function nextPending(queue, isPending) {
@@ -58,7 +62,7 @@ function nextPending(queue, isPending) {
 }
 
 function nextUnrecorded() {
-    return nextPending(items.filter(item => item.group === group.value), item => !takes.has(item.path));
+    return nextPending(items.filter(item => item.group === group.value), item => !hasRecording(item));
 }
 
 function nextUnreviewed() {
@@ -123,7 +127,8 @@ function renderList() {
     const visible = visibleItems();
     const collection = items.filter(item => item.group === group.value);
     const index = visible.indexOf(current);
-    const total = collection.filter(item => takes.has(item.path)).length;
+    const total = collection.filter(hasRecording).length;
+    const takeCount = collection.filter(item => takes.has(item.path)).length;
     const percent = Math.round(total / Math.max(1, collection.length) * 100);
     $('progress').max = Math.max(1, collection.length);
     $('progress').value = total;
@@ -133,8 +138,8 @@ function renderList() {
     $('review-progress').textContent = `${reviews.size} of ${reviewItems.length} pictures reviewed`;
     $('position').textContent = index === -1 ? 'No sound selected' : `Sound ${index + 1} of ${visible.length}`;
     $('result-count').textContent = `${visible.length} ${visible.length === 1 ? 'sound' : 'sounds'}`;
-    $('export-count').textContent = total || '';
-    exportButton.disabled = !total || exporting;
+    $('export-count').textContent = takeCount || '';
+    exportButton.disabled = !takeCount || exporting;
     $('export-reviews').disabled = !reviews.size;
 
     const focusedPath = soundList.contains(document.activeElement) && document.activeElement.dataset.path;
@@ -157,10 +162,10 @@ function renderList() {
             tag.textContent = review.action;
             details.append(tag);
         }
-        if (takes.has(item.path)) {
+        if (hasRecording(item)) {
             const badge = document.createElement('span');
             badge.className = 'saved';
-            badge.textContent = '✓ Saved';
+            badge.textContent = takes.has(item.path) ? '✓ Saved' : 'In game';
             details.append(badge);
         }
         if (details.childElementCount) button.append(details);
@@ -261,7 +266,7 @@ function showTakeStatus() {
 }
 
 function filter() {
-    const matches = items.filter(item => inCollection(item) && (!pending.checked || !takes.has(item.path)));
+    const matches = items.filter(item => inCollection(item) && (!pending.checked || !hasRecording(item)));
     select(matches.includes(current) ? current : matches[0]);
     soundList.scrollTop = 0;
 }
@@ -284,7 +289,7 @@ function advance() {
 function goToItem(item) {
     if (!inCollection(item)) search.value = '';
     group.value = item.group;
-    if (takes.has(item.path)) pending.checked = false;
+    if (hasRecording(item)) pending.checked = false;
     select(item, true);
 }
 

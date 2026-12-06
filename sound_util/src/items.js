@@ -16,7 +16,7 @@ export const groups = [
 
 const pictureRoot = '../../src/assets/images/items/';
 const groupOrder = new Map(groups.map(({ id }, index) => [id, index]));
-const pronunciationExamples = { th: 'thin', oo: 'moon', ow: 'owl', ear: 'earring' };
+const pronunciationExamples = { th: 'thin', oo: 'moon', ow: 'owl', ear: 'gear' };
 
 function sound(path, details) {
     return {

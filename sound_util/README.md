@@ -7,7 +7,7 @@ npm --prefix sound_util ci
 npm run sound:studio
 ```
 
-Open [the studio](http://localhost:3001/) and allow microphone access when you first record. The **Phonics** collection follows the game’s teaching order and includes 15 standalone sounds and 75 picture words. New sounds appear in the queue before any audio exists for them. The other collections contain the existing game recordings.
+Open [the studio](http://localhost:3001/) and allow microphone access when you first record. The **Phonics** collection follows the game’s teaching order and includes 15 standalone sounds and 80 picture words. **Still to record** skips phonics sounds already saved in the browser or imported into the game. The other collections contain the earlier game recordings.
 
 - **Space** starts or stops recording. **1** plays the original when available, **2** plays the latest take, and **C** plays them in order. **N** opens the next unrecorded sound in the current collection.
 - Playback previews skip silence and very quiet sound at the start and end of both takes. The waveforms and durations show what will play.
