@@ -389,6 +389,20 @@
       "arrow",
       "astronaut"
     ],
+    "ai": [
+      "aim",
+      "paint",
+      "rain",
+      "snail",
+      "train"
+    ],
+    "ar": [
+      "arch",
+      "arm",
+      "armchair",
+      "armour",
+      "artist"
+    ],
     "b": [
       "bananas",
       "bat",
@@ -413,6 +427,13 @@
       "crayon",
       "cup"
     ],
+    "ch": [
+      "cherries",
+      "chick",
+      "chimp",
+      "chips",
+      "chocolate"
+    ],
     "d": [
       "dog",
       "doll",
@@ -433,6 +454,20 @@
       "elephant",
       "envelope",
       "eraser"
+    ],
+    "ear": [
+      "ear",
+      "earmuffs",
+      "earphones",
+      "earring",
+      "earwig"
+    ],
+    "ee": [
+      "bee",
+      "eel",
+      "feet",
+      "seed",
+      "tree"
     ],
     "f": [
       "feather",
@@ -472,6 +507,13 @@
       "inkpot",
       "instrument",
       "invitation"
+    ],
+    "igh": [
+      "knight",
+      "light",
+      "lighthouse",
+      "night",
+      "nightdress"
     ],
     "j": [
       "jaguar",
@@ -525,6 +567,13 @@
       "nurse",
       "nuts"
     ],
+    "ng": [
+      "gong",
+      "king",
+      "ring",
+      "swing",
+      "wing"
+    ],
     "o": [
       "octopus",
       "office",
@@ -535,6 +584,41 @@
       "ostrich",
       "otter",
       "ox"
+    ],
+    "oa": [
+      "boat",
+      "goat",
+      "oak",
+      "oats",
+      "toast"
+    ],
+    "oi": [
+      "coin",
+      "oil",
+      "oink",
+      "ointment",
+      "soil"
+    ],
+    "oo": [
+      "balloon",
+      "boot",
+      "moon",
+      "ooze",
+      "spoon"
+    ],
+    "or": [
+      "orb",
+      "orca",
+      "orchard",
+      "orchid",
+      "organ"
+    ],
+    "ow": [
+      "clown",
+      "cow",
+      "crown",
+      "flower",
+      "owl"
     ],
     "p": [
       "panda",
@@ -586,6 +670,13 @@
       "strawberry",
       "sun"
     ],
+    "sh": [
+      "shark",
+      "shell",
+      "ship",
+      "shirt",
+      "shop"
+    ],
     "t": [
       "table",
       "teapot",
@@ -596,6 +687,13 @@
       "tree",
       "turtle"
     ],
+    "th": [
+      "thimble",
+      "thorn",
+      "three",
+      "throne",
+      "thumb"
+    ],
     "u": [
       "umbrella",
       "umpire",
@@ -603,6 +701,13 @@
       "unidentified_object",
       "upset",
       "urchin"
+    ],
+    "ur": [
+      "nurse",
+      "turnip",
+      "turtle",
+      "urchin",
+      "urn"
     ],
     "v": [
       "vacuum",
@@ -650,26 +755,41 @@
   },
   "standaloneVoices": [
     "a",
+    "ai",
+    "ar",
     "b",
     "c",
+    "ch",
     "d",
     "e",
+    "ear",
+    "ee",
     "f",
     "g",
     "h",
     "i",
+    "igh",
     "j",
     "k",
     "l",
     "m",
     "n",
+    "ng",
     "o",
+    "oa",
+    "oi",
+    "oo",
+    "or",
+    "ow",
     "p",
     "q",
     "r",
     "s",
+    "sh",
     "t",
+    "th",
     "u",
+    "ur",
     "v",
     "w",
     "x",
