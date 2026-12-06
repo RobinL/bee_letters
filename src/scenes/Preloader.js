@@ -6,7 +6,7 @@ import flowerHead2 from '../assets/images/flower/flower_head_2.png';
 import flowerHead3 from '../assets/images/flower/flower_head_3.png';
 import bee1 from '../assets/images/bees/bee_1.png';
 import bee2 from '../assets/images/bees/bee_2.png';
-import gardenBg from '../assets/images/background/garden.png';
+import gardenBg from '../assets/images/background/garden.webp';
 import flowerBg from '../assets/images/background/flower_background.png';
 
 const toAssetUrl = (mod) => {

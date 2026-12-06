@@ -108,14 +108,8 @@ export default defineConfig({
         }),
         imagetools({
             defaultDirectives: (url) => {
-                // if (url.pathname.match(/background/)) {
-                //     return new URLSearchParams({
-                //         format: 'webp',
-                //         quality: '90',
-                //         width: '1920',
-                //         as: 'url'
-                //     });
-                // }
+                // The garden is already encoded at its intended size and quality.
+                if (url.pathname.endsWith('/background/garden.webp')) return new URLSearchParams();
 
                 return new URLSearchParams({
                     format: 'webp',

@@ -57,11 +57,51 @@
             user-select: none;
             -webkit-user-select: none;
         }
+
+        .mobile-fullscreen:not([hidden]) {
+            position: absolute;
+            z-index: 1;
+            right: calc(12px + env(safe-area-inset-right));
+            bottom: calc(12px + env(safe-area-inset-bottom));
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 6px;
+            max-width: calc(100% - 32px);
+            font: 15px/1.35 Andika, Arial, sans-serif;
+            color: #3c3a2d;
+        }
+
+        .mobile-fullscreen button,
+        .mobile-fullscreen p {
+            background: #fff8e9;
+            border: 1px solid #ad8249;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px #362b2240;
+            padding: 8px 12px;
+        }
+
+        .mobile-fullscreen button {
+            min-height: 44px;
+            color: inherit;
+            font: inherit;
+            font-weight: 700;
+            touch-action: manipulation;
+        }
+
+        .mobile-fullscreen p {
+            max-width: 290px;
+        }
     </style>
 </head>
 
 <body>
-    <div id="game-container"></div>
+    <div id="game-container">
+        <div id="mobile-fullscreen" class="mobile-fullscreen" hidden>
+            <p id="fullscreen-message" role="status" hidden></p>
+            <button id="fullscreen-toggle" type="button">Full screen</button>
+        </div>
+    </div>
     <script type="module" src="/src/main.js"></script>
 </body>
 

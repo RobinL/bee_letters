@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import Preloader from './scenes/Preloader.js';
 import Game from './scenes/Game.js';
 import Menu from './scenes/Menu.js';
+import { setupMobileFullscreen } from './fullscreen.js';
 import { registerSW } from 'virtual:pwa-register';
 
 registerSW({ immediate: true });
@@ -9,8 +10,8 @@ registerSW({ immediate: true });
 const config = {
     type: Phaser.AUTO,
     parent: 'game-container',
-    width: 1792,  // Calculated so items area (75%) = 1344px matches garden.png width
-    height: 768,  // Matches garden.png height
+    width: 1792,
+    height: 768,
     backgroundColor: '#87CEEB', // Sky blue background
     scale: {
         mode: Phaser.Scale.FIT,
@@ -26,3 +27,4 @@ const config = {
 };
 
 const game = new Phaser.Game(config);
+setupMobileFullscreen();
