@@ -6,15 +6,15 @@
     <meta name="theme-color" content="#f9f4df">
     <link rel="icon" href="../pwa-192x192.png">
     <title>Garden tour · Bee Letters</title>
-  <script type="module" crossorigin src="/bee_letters/assets/demo-DTEIWIlP.js"></script>
+  <script type="module" crossorigin src="/bee_letters/assets/demo-C051fKa5.js"></script>
   <link rel="modulepreload" crossorigin href="/bee_letters/assets/modulepreload-polyfill-DPGTzkf1.js">
   <link rel="modulepreload" crossorigin href="/bee_letters/assets/preload-helper-8PymQSOZ.js">
   <link rel="modulepreload" crossorigin href="/bee_letters/assets/planting-Ci0itZtz.js">
   <link rel="modulepreload" crossorigin href="/bee_letters/assets/plants-DxlEdxGm.js">
-  <link rel="modulepreload" crossorigin href="/bee_letters/assets/packs-C240RYej.js">
-  <link rel="modulepreload" crossorigin href="/bee_letters/assets/explore-DahcW_9_.js">
-  <link rel="modulepreload" crossorigin href="/bee_letters/assets/painting-32zGSIdn.js">
-  <link rel="stylesheet" crossorigin href="/bee_letters/assets/demo-COsyzzJI.css">
+  <link rel="modulepreload" crossorigin href="/bee_letters/assets/packs-CQAyK1Ns.js">
+  <link rel="modulepreload" crossorigin href="/bee_letters/assets/painting-2LJvSd_G.js">
+  <link rel="modulepreload" crossorigin href="/bee_letters/assets/explore-UqomOhvp.js">
+  <link rel="stylesheet" crossorigin href="/bee_letters/assets/demo-DYZM3KkL.css">
 </head>
 <body>
 <main>
@@ -59,13 +59,19 @@
                         <path class="play" d="M6 4.9Q6 3.5 7.5 4.3l12 6.9q1.25.8 0 1.6l-12 6.9Q6 20.5 6 19.1Z"/>
                     </svg>
                 </button>
+                <button id="wider" type="button" aria-label="Zoom out" title="Zoom out (−)" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+                </button>
                 <button id="look" type="button" aria-label="Look closer" aria-pressed="false" title="Look closer" disabled>
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <circle cx="10" cy="10" r="7.1"/><path d="m15 15 6 6M7 10h6"/>
-                            <path class="plus" d="M10 7v6"/>
-                        </svg>
-                    </button>
-                    <button id="all" disabled title="Replay from the first seed">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="10" cy="10" r="7.1"/><path d="m15 15 6 6M7 10h6m-3-3v6"/>
+                    </svg>
+                    <span>Done</span>
+                </button>
+                <button id="closer" type="button" aria-label="Zoom in" title="Zoom in (+)" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+                </button>
+                <button id="all" disabled title="Replay from the first seed">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 1 2 5.5M4 5v7h6"/></svg>
                     Play all
                 </button>

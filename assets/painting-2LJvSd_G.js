@@ -1,0 +1,1 @@
+function e(e,t,n,r,i=1){let a=document.createElement(`canvas`);a.width=Math.ceil(n*i),a.height=Math.ceil(r*i);let o=a.getContext(`2d`);o.scale(i,i);let s=e.addImage(t,a);return{key:t,context:o,width:n,height:r,texture:s,refresh(){s.source[0].update()}}}function t(e,t){let n=e.get(t).getSourceImage();e.remove(t),n.width=n.height=1}export{t as n,e as t};
