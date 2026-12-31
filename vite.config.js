@@ -68,60 +68,62 @@ function letterManifestPlugin() {
     };
 }
 
-const base = '/bee_letters/';
-
-export default defineConfig({
-    base,
-    server: {
-        port: 3000,
-        open: true
-    },
-    build: {
-        outDir: 'dist',
-        rollupOptions: {
-            input: {
-                main: path.resolve(__dirname, 'index.html'),
-                catalogue: path.resolve(__dirname, 'catalogue/index.html')
-            }
-        }
-    },
-    plugins: [
-        letterManifestPlugin(),
-        VitePWA({
-            injectRegister: null,
-            registerType: 'autoUpdate',
-            manifest: {
-                name: 'Bee Letters',
-                short_name: 'Bee Letters',
-                start_url: base,
-                scope: base,
-                display: 'fullscreen',
-                background_color: '#000000',
-                theme_color: '#000000',
-                orientation: 'landscape',
-                icons: [
-                    { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
-                    { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
-                    { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
-                ]
-            }
-        }),
-        imagetools({
-            defaultDirectives: (url) => {
-                // The garden is already encoded at its intended size and quality.
-                if (url.pathname.includes('/images/garden/')) return new URLSearchParams();
-
-                if (url.pathname.includes('/flower/bloom/')) {
-                    return new URLSearchParams({ format: 'webp', quality: '74', as: 'url' });
+export default defineConfig(({ mode }) => {
+    const base = mode === 'next' ? '/bee_letters/next/' : '/bee_letters/';
+    return {
+        base,
+        server: {
+            port: 3000,
+            open: true
+        },
+        build: {
+            outDir: 'dist',
+            rollupOptions: {
+                input: {
+                    main: path.resolve(__dirname, 'index.html'),
+                    catalogue: path.resolve(__dirname, 'catalogue/index.html')
                 }
+            }
+        },
+        plugins: [
+            letterManifestPlugin(),
+            VitePWA({
+                injectRegister: null,
+                registerType: 'autoUpdate',
+                workbox: { navigateFallbackAllowlist: [new RegExp('^' + base + '(?:index[.]html)?(?:[?].*)?$')] },
+                manifest: {
+                    name: 'Bee Letters',
+                    short_name: 'Bee Letters',
+                    start_url: base,
+                    scope: base,
+                    display: 'fullscreen',
+                    background_color: '#000000',
+                    theme_color: '#000000',
+                    orientation: 'landscape',
+                    icons: [
+                        { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+                        { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+                        { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+                    ]
+                }
+            }),
+            imagetools({
+                defaultDirectives: (url) => {
+                    // The garden is already encoded at its intended size and quality.
+                    if (url.pathname.includes('/images/garden/')) return new URLSearchParams();
 
-                return new URLSearchParams({
-                    format: 'webp',
-                    quality: '60',
-                    width: '800',
-                    as: 'url'
-                });
-            },
-        })
-    ]
+                    if (url.pathname.includes('/flower/bloom/')) {
+                        return new URLSearchParams({ format: 'webp', quality: '74', as: 'url' });
+                    }
+
+                    return new URLSearchParams({
+                        format: 'webp',
+                        quality: '60',
+                        width: '800',
+                        as: 'url'
+                    });
+                },
+            })
+        ]
+    };
 });

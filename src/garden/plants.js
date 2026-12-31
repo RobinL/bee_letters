@@ -1,6 +1,7 @@
 import { centreTexture, petalSize } from '../flowerBloom.js';
 import { makeBrush, flowerGroup } from './botany.js';
 import { growArch, growBough, growClimber } from './climber.js';
+import { growCreeper } from './creepers.js';
 import { grove, meadow } from './meadow.js';
 import { gardenRandom } from './planting.js';
 import { makeTree } from './trees.js';
@@ -83,7 +84,10 @@ function companions(brush, patch) {
         leaf(leaves, { x: -x * 0.61 + range(-14, 14), y: 3, at: range(0.1, 0.42) },
             range(31, 73) * scale, fan + i * range(0.13, 0.32));
     }
-    if (patch.species !== 'echo' && range(0, 1) < 0.32) {
+    if (patch.spray) {
+        flowerGroup(brush, patch.spray.species, width * 0.43, height * range(0.56, 0.72),
+            patch.spray.side * width * 0.42);
+    } else if (patch.species !== 'echo' && range(0, 1) < 0.32) {
         flowerGroup(brush, 'echo', 55 * scale, range(52, 81) * scale, -x * 0.55);
     } else {
         stamp(accent, { x: -x * 0.18, y: 8, at: 0.41 }, range(41, 68) * scale, { duration: 0.55 });
@@ -112,7 +116,10 @@ export function makePatch(patch, art, bloom, animated) {
     let tree, web;
     let stems = [];
     const grounded = kind !== 'bough' && kind !== 'pots' && kind !== 'grove';
-    if (kind === 'bough') {
+    if (kind === 'creeper') {
+        perch = growCreeper(brush, patch);
+        if (animated) stems = brush.takeStems();
+    } else if (kind === 'bough') {
         growBough(brush, patch);
         if (animated) stems = brush.takeStems();
         perch = { x: width / 2, y: 118 };
@@ -162,7 +169,7 @@ export function makePatch(patch, art, bloom, animated) {
         stems,
         perch: { x: x + perch.x, y: y + perch.y },
         paint(ctx, t) {
-            if (grounded) shadow(ctx, Math.min(width * 0.8, 106) * Math.min(1, t * 2));
+            if (grounded) shadow(ctx, (kind === 'creeper' ? 32 : Math.min(width * 0.8, 106)) * Math.min(1, t * 2));
             tree?.(ctx, t);
             brush.paint(ctx, t);
             if (web) {

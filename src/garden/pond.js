@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GARDEN_HEIGHT } from './planting.js';
+import { floatLilies } from './waterLilies.js';
 
 // Little reed beds run along the banks. Keep one sunny rock free for a frog.
 function plantBanks(scene, garden, random, reducedMotion, accent, frogSide) {
@@ -101,6 +102,7 @@ export function revealPond(scene, offsetX, reducedMotion, random, accent, pool, 
     plantBanks(scene, garden, random, reducedMotion, accent, side);
     addFrog(scene, garden, side, reducedMotion);
     const shimmer = !reducedMotion && breeze ? sunlitRipples(scene, garden, flock, pool, breeze) : null;
+    floatLilies(scene, garden, flock, random, reducedMotion);
 
     // A shared path measured by distance keeps the ducklings in line through turns.
     const family = [[0, 82], [74, 39], [122, 42], [170, 36]].map(([gap, width], i) => {

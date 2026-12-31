@@ -20,7 +20,11 @@ The garden belongs to one round. A new round starts bare with a new seed. The pl
 
 ## How the garden varies
 
-`planting.js` chooses one of eight plant mixes and independently plans the skyline and foreground. Heights follow the painted soil and a randomly positioned crest. Tall plants get their own spaces. Low drifts fill gaps, and the planner spreads successive rewards across the garden. The last reward places a meadow, orchard, arbour or flower bank beside the water. Only that reward uses the picture area.
+`planting.js` chooses one of eight plant mixes and independently plans the skyline and foreground. One to three crests set the height of the border. The leading flowers repeat in smaller sprays on either side, with a gap for the matched flower. Shade under the trees favours ferns, bluebells and fritillaries. The last reward places a meadow, orchard, arbour or flower bank beside the water. Only that reward uses the picture area.
+
+The first match starts a vine alongside the matched flower. Over the first fifth of a round, three or four morning glory, jasmine and nasturtium plants climb the posts on both sides of the shed. The planner scores posts by the space between mature crowns and limits each pair of runners to its share of the fence. In `creepers.js` the leader twists up the post, forks along the boards and sends down trailing shoots. Only the loose ends move in the breeze.
+
+`cottageFlowers.js` grows hollyhock spires from the bottom up and folds chequered petals into fritillary bells. At completion, `lawn.js` fits a trail of stepping stones to the available space around the pond and scatters small colonies of wildflowers along the edges. `waterLilies.js` opens two clusters in the shallows clear of the ducks and the frog.
 
 Each patch has a separate seed. `botany.js` traces stems as quadratic curves. Every point has an arrival time so shoots, leaves and blooms can unfold in sequence. `rayFlowers.js` projects individual painted petals at different angles. `wildflowers.js` builds spires, hearts and lace from small florets. `climber.js` trains vines over branches and arches, and `trees.js` grows wood, foliage, blossom and fruit. `meadow.js` adds grass and distant greenery.
 
@@ -39,3 +43,7 @@ Individual fern fronds, dandelion stems and flowers catch short ripples of wind.
 The first correct answer opens the feeder. One bird visits at a time. Each of the 13 British garden birds gets a turn before the order is shuffled again. `birdArt.js` paints the feathers, bills and markings once per round. `birds.js` animates the parts and adjusts each feeding pose to reach the tray.
 
 One seed drifts above the fence at a time. A bee, a butterfly and a dragonfly take turns flying between perches, while a ladybird walks across a bloom. The dragonfly stays near the pond.
+
+## Preview deployment
+
+Run `npm run build:next` to build for `/bee_letters/next/`. Run `npm run deploy:next` to build and publish just the `next` directory on the GitHub Pages branch. The regular root deployment can replace that directory. If an older production service worker opens the original game at the preview address, try the link in a private window.

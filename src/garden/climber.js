@@ -1,6 +1,6 @@
 // Follow the stems out from the root. Each leaf, tendril and bloom inherits
 // its node's arrival time so that even a hanging spray opens from the base.
-function tendril({ custom, range }, p, angle) {
+export function tendril({ custom, range }, p, angle) {
     const length = range(13, 24);
     const turns = range(1.2, 1.85);
     const curl = range(4, 7);

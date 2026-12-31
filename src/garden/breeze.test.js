@@ -117,3 +117,18 @@ test('each joint keeps its own brush strokes and leaves the undergrowth separate
     for (const stem of stems) stem.paint({}, 1);
     assert.deepEqual(painted.slice(2), [24, 25, 68, 69]);
 });
+
+test('fence shoots stay attached while loose tips move', () => {
+    const breeze = new Breeze(448, 50);
+    const vine = { ...patch, bed: 'fence', kind: 'creeper', species: 'jasmine' };
+    const post = { x: 299, y: 220, rotation: 0 };
+    const end = { rotation: 0 };
+    breeze.plane(post, vine);
+    breeze.hinge(post, vine);
+    breeze.hinge(end, vine, { length: -48, x: 64, y: -132 });
+    const pointer = input();
+    pointer.activePointer.x = 1712;
+    advance(breeze, pointer, 150);
+    assert.deepEqual(post, { x: 299, y: 220, rotation: 0 });
+    assert.notEqual(end.rotation, 0);
+});

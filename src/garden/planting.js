@@ -29,42 +29,50 @@ function interpolate(points, x) {
 // in little pockets. A second, independent choice shapes the skyline.
 const gardens = [
     {
-        flowers: ['sunflower', 'poppy', 'queenAnne', 'daisy', 'coneflower', 'cosmos', 'columbine'],
+        flowers: ['sunflower', 'poppy', 'queenAnne', 'daisy', 'coneflower', 'cosmos', 'columbine', 'hollyhock'],
+        creepers: ['nasturtium', 'jasmine'],
         ground: ['grass', 'primrose', 'lime'], accents: ['buttercup', 'daisy', 'poppy'],
         trees: ['apple', 'pear', 'rowan'], vines: ['honey', 'grape'], guests: ['rabbit', 'fox']
     },
     {
-        flowers: ['bluebell', 'delphinium', 'queenAnne', 'iris', 'foxglove', 'bleedingHeart', 'columbine'],
+        flowers: ['bluebell', 'delphinium', 'queenAnne', 'iris', 'foxglove', 'bleedingHeart', 'columbine', 'fritillary'],
+        creepers: ['morningGlory', 'jasmine'],
         ground: ['fern', 'sage', 'oak'], accents: ['bluebell', 'lavender', 'daisy'],
         trees: ['willow', 'rowan', 'magnolia'], vines: ['wisteria', 'clematis'], guests: ['hedgehog', 'badger']
     },
     {
-        flowers: ['rose', 'dahlia', 'foxglove', 'cosmos', 'bleedingHeart', 'queenAnne', 'fuchsia'],
+        flowers: ['rose', 'hollyhock', 'foxglove', 'cosmos', 'bleedingHeart', 'queenAnne', 'fuchsia', 'dahlia'],
+        creepers: ['jasmine', 'morningGlory'],
         ground: ['hawthorn', 'oak', 'sage'], accents: ['lavender', 'tulip', 'daisy'],
         trees: ['cherry', 'apple', 'magnolia'], vines: ['rose', 'sweetPea'], guests: ['squirrel', 'rabbit']
     },
     {
         flowers: ['iris', 'allium', 'lupin', 'poppy', 'delphinium', 'sunflower', 'columbine'],
+        creepers: ['morningGlory', 'nasturtium'],
         ground: ['iris', 'primrose', 'sage'], accents: ['bluebell', 'buttercup', 'tulip'],
         trees: ['pear', 'willow', 'cypress'], vines: ['wisteria', 'grape'], guests: ['fox', 'squirrel']
     },
     {
-        flowers: ['tulip', 'bleedingHeart', 'bluebell', 'daisy', 'allium', 'iris', 'columbine'],
+        flowers: ['tulip', 'fritillary', 'bluebell', 'daisy', 'allium', 'iris', 'columbine', 'bleedingHeart'],
+        creepers: ['jasmine', 'morningGlory'],
         ground: ['lime', 'fern', 'hawthorn'], accents: ['tulip', 'bluebell', 'buttercup'],
         trees: ['cherry', 'pear', 'magnolia'], vines: ['sweetPea', 'rose'], guests: ['badger', 'hedgehog']
     },
     {
         flowers: ['coneflower', 'dahlia', 'lupin', 'poppy', 'sunflower', 'allium', 'fuchsia'],
+        creepers: ['nasturtium', 'morningGlory'],
         ground: ['grass', 'iris', 'oak'], accents: ['lavender', 'buttercup', 'poppy'],
         trees: ['cypress', 'rowan', 'apple'], vines: ['grape', 'honey'], guests: ['squirrel', 'fox']
     },
     {
-        flowers: ['cosmos', 'queenAnne', 'delphinium', 'daisy', 'bluebell', 'foxglove', 'columbine'],
+        flowers: ['cosmos', 'queenAnne', 'delphinium', 'daisy', 'bluebell', 'foxglove', 'columbine', 'fritillary'],
+        creepers: ['morningGlory', 'jasmine'],
         ground: ['fern', 'grass', 'sage'], accents: ['lavender', 'daisy', 'bluebell'],
         trees: ['willow', 'magnolia', 'cypress'], vines: ['clematis', 'sweetPea'], guests: ['hedgehog', 'rabbit']
     },
     {
-        flowers: ['lupin', 'dahlia', 'bleedingHeart', 'rose', 'tulip', 'coneflower', 'fuchsia'],
+        flowers: ['lupin', 'dahlia', 'bleedingHeart', 'rose', 'tulip', 'coneflower', 'fuchsia', 'hollyhock'],
+        creepers: ['nasturtium', 'jasmine'],
         ground: ['hawthorn', 'primrose', 'fern'], accents: ['daisy', 'poppy', 'tulip'],
         trees: ['cherry', 'rowan', 'pear'], vines: ['rose', 'clematis'], guests: ['badger', 'fox']
     }
@@ -121,6 +129,39 @@ function groundCover(patches) {
         best.p.shift = best.x - best.p.x;
         planted.push(best.x);
     }
+}
+
+// Post centres and the top edge of the planks in cottage.webp. Favour
+// windows between mature crowns, with at least one runner on each side
+// of the shed. The lateral shoots can meet but don't cover the feeder.
+function trainFence(crowns, species, add, range) {
+    function choose(posts, count, left, right, soil) {
+        const chosen = [];
+        while (chosen.length < count) {
+            const candidates = posts.filter(p => !chosen.includes(p)).map(post => {
+                const x = post[0];
+                const light = Math.min(...crowns.map(p => Math.abs(p.x - x) - p.width / 2));
+                const space = Math.min(280, ...chosen.map(([px]) => Math.abs(x - px)));
+                return { post, score: Math.min(60, light) + space * 0.52 + range(0, 83) };
+            });
+            chosen.push(candidates.sort((a, b) => b.score - a.score)[0].post);
+        }
+        return chosen.map(([x, top], i) => {
+            const y = interpolate(soil, x) - 14;
+            const reach = side => Math.min(side < 0 ? x - left : right - x, range(86, 171),
+                ...chosen.filter(([px]) => (px - x) * side > 0).map(([px]) => Math.abs(px - x) * 0.48));
+            const west = reach(-1), east = reach(1);
+            const patch = add('fence', 'creeper', x, y, y - top, west + east, species[i % 2]);
+            patch.west = west;
+            patch.east = east;
+            return patch;
+        });
+    }
+    const [first, ...others] = choose([[110, 80], [299, 91], [444, 97], [606, 100]],
+        range(0, 1) < 0.4 ? 3 : 2, 32, 733, fence);
+    const [right] = choose([[1137, 99], [1274, 97]], 1, 1065, 1320, path);
+    right.species = species[1];
+    return [first, right, ...others];
 }
 
 export function planGarden(total, random) {
@@ -195,6 +236,7 @@ export function planGarden(total, random) {
     add('back', 'pots', 945, 214, 110, 210, pick(style.flowers));
 
     const crowns = patches.filter(p => ['tree', 'climber', 'arch'].includes(p.kind));
+    const creepers = trainFence(crowns, shuffle(style.creepers, random), add, range);
     if (random() < 0.66) {
         // Glimpses of the next garden are most visible in a gap in the
         // skyline. Keep their edges clear of the roof and the birdhouse.
@@ -207,28 +249,43 @@ export function planGarden(total, random) {
         for (const { x, width } of divide(start, end, Math.round((end - start) / range(81, 105)), range)) {
             const y = interpolate(curve, x) + range(4, 15);
             const beneath = crowns.some(p => Math.abs(p.x - x) < p.width * 0.39);
-            const height = beneath ? range(51, 83) : range(92, 151);
+            const trellis = creepers.some(p => Math.abs(p.x - x) < 64);
+            const height = beneath ? range(51, 83) : trellis ? range(62, 87) : range(92, 151);
             const kind = beneath && random() < 0.62 ? 'understory' : 'flowers';
-            const patch = add('back', kind, x, y, height, width, pick([second, third, pick(style.flowers)]));
+            const patch = add('back', kind, x, y, height, width,
+                beneath ? pick(['fritillary', 'bluebell', 'columbine']) : pick([second, third, pick(style.flowers)]));
+            if (beneath) patch.ground = pick(['fern', 'sage', 'oak']);
             patch.skirt = x < 255 && kind === 'flowers';
         }
     }
 
-    // Leave a low saddle between two mounds, sometimes broad, sometimes
-    // steep. The path returns at lower right, so that bank has its own scale.
-    const crest = range(190, 836);
-    const spread = range(99, 223);
+    // A sweeping crest, paired mounds or a scalloped border. Each crest
+    // has a dominant species, repeated in shorter sprays on its shoulders.
+    const peaks = pick([1, 2, 3]);
+    const mounds = divide(80, 1030, peaks, range).map(({ x, width }, i) => ({
+        x: x + width * range(-0.31, 0.31),
+        span: Math.min(260, width * range(0.22, 0.42)),
+        species: [lead, second, third][i],
+        ground: style.ground[i]
+    }));
     const front = divide(64, 1054, pick([8, 9, 10]), range);
-    const first = pick(front.filter(({ x }) => x > 240 && x < 910));
-    const drift = shuffle([lead, lead, second, third, ...style.flowers.slice(3)], random);
+    const central = front.filter(({ x }) => x > 240 && x < 910);
+    const gap = x => Math.min(...mounds.map(m => Math.abs(m.x - x)));
+    const first = central.sort((a, b) => gap(b.x) - gap(a.x))[0];
+    const drift = shuffle([second, third, ...style.flowers.slice(3)], random);
     let index = 0;
     for (const bed of front) {
         const { x, width } = bed;
         const y = interpolate(rim, x) + range(-5, 7);
-        const peak = Math.exp(-0.5 * ((x - crest) / spread) ** 2);
-        const height = Math.min(y - (x < 137 ? 462 : 554), range(123, 169) + peak * 76);
-        const species = bed === first ? 'echo' : peak > 0.87 ? lead : drift[index++ % drift.length];
-        add('front', 'flowers', x, y, bed === first ? 186 : height, width, species);
+        const mound = mounds.reduce((best, m) => Math.abs(m.x - x) < Math.abs(best.x - x) ? m : best);
+        const peak = Math.exp(-0.5 * ((x - mound.x) / mound.span) ** 2);
+        const height = Math.min(y - (x < 137 ? 462 : 542), range(115, 140) + peak * 98);
+        const species = bed === first ? 'echo' : peak > 0.86 ? mound.species : drift[index++ % drift.length];
+        const group = add('front', 'flowers', x, y, bed === first ? 186 : height, width, species);
+        if (peak > 0.3) group.ground = mound.ground;
+        if (peak > 0.22 && peak < 0.87 && group.species !== mound.species && bed !== first) {
+            group.spray = { species: mound.species, side: Math.sign(mound.x - x) };
+        }
     }
     for (const { x, width } of divide(1047, 1349, pick([2, 3]), range)) {
         add('front', 'flowers', x, interpolate(rim, x) + 12, range(78, 128), width, pick([third, second]));
@@ -264,7 +321,7 @@ export function planGarden(total, random) {
     // For long rounds fill the largest remaining spaces with low flowering
     // drifts. Look along the soil for gaps between existing stems.
     const detail = p => p.kind === 'understory' || p.kind === 'grove';
-    const main = patches.filter(p => !detail(p));
+    const main = patches.filter(p => !detail(p) && p.kind !== 'creeper');
     const extra = patches.filter(detail);
     while (main.length < total) {
         const candidates = Array.from({ length: 18 }, () => {
@@ -280,6 +337,12 @@ export function planGarden(total, random) {
     }
 
     const answers = sequence(main, extra, total, random);
+    // The first seed still lands on the echo flower. Unfurl one vine
+    // alongside it, then work across the fence over the first fifth.
+    creepers.forEach((patch, i) => {
+        const index = Math.floor(total * 0.2 * i / (creepers.length - 1));
+        answers[index].splice(index === 0 ? 1 : 0, 0, patch);
+    });
     plantPool(answers.at(-1), add, pick, range, { lead, second, third, specimen, vine, companion, guestLeft });
     return answers;
 }
@@ -337,7 +400,8 @@ function sequence(main, extra, total, random) {
         const score = p => {
             const distance = Math.hypot(p.x - last.x, p.y - last.y);
             const spread = before ? Math.hypot(p.x - before.x, p.y - before.y) : distance;
-            const wait = p.kind === 'visitor' || p.kind === 'bough' ? 0.54 : p.kind === 'tree' ? 0.11 : 0;
+            const wait = p.kind === 'visitor' || p.kind === 'bough' ? 0.54
+                : p.bed === 'back' && p.kind !== 'pots' ? 0.25 : 0;
             if (ordered.length < main.length * wait) return -1;
             return Math.min(570, distance, spread) + random() * 420;
         };

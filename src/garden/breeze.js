@@ -4,7 +4,7 @@ const clamp = n => Math.max(-1, Math.min(1, n));
 
 // How far the camera appears to travel across each plane, in game pixels.
 // Pots and distant foliage have exact attachment points in the background.
-const travel = { distance: 0, back: 0.6, bank: 1.25, front: 2.4, near: 3.2 };
+const travel = { distance: 0, fence: 0, back: 0.6, bank: 1.25, front: 2.4, near: 3.2 };
 
 function parallax({ kind, bed, y }) {
     if (kind === 'pots') return 0;

@@ -126,5 +126,34 @@ test('all tree, vine and flower families appear across different seeds', () => {
         new Set(['honey', 'wisteria', 'rose', 'grape', 'clematis', 'sweetPea']));
     assert.deepEqual(species(['flowers']), new Set(['sunflower', 'poppy', 'tulip', 'iris', 'bluebell', 'daisy',
         'foxglove', 'rose', 'allium', 'echo', 'lupin', 'delphinium', 'queenAnne', 'bleedingHeart',
-        'cosmos', 'dahlia', 'coneflower', 'columbine', 'fuchsia']));
+        'cosmos', 'dahlia', 'coneflower', 'columbine', 'fuchsia', 'hollyhock', 'fritillary']));
+});
+
+test('vines get the fence first and train along their own stretch of boards', () => {
+    const species = new Set();
+    for (const seed of seeds) {
+        for (const total of [1, 7, 20, 37, 64]) {
+            const answers = plan(total, seed);
+            const vines = answers.flat().filter(p => p.kind === 'creeper');
+            assert.ok(answers[0].includes(vines[0]));
+            assert.ok(vines.length === 3 || vines.length === 4);
+            assert.equal(vines.filter(p => p.x > 1000).length, 1);
+            const lastVine = answers.findLastIndex(group => group.some(p => p.kind === 'creeper'));
+            assert.ok(lastVine <= Math.floor(total / 5));
+            for (const group of answers.slice(0, lastVine)) {
+                assert.ok(!group.some(p => ['climber', 'arch', 'tree'].includes(p.kind)));
+            }
+            let previous = 0;
+            for (const p of vines.sort((a, b) => a.x - b.x)) {
+                species.add(p.species);
+                assert.equal(p.bed, 'fence');
+                assert.ok([110, 299, 444, 606, 1137, 1274].includes(p.x));
+                assert.ok(p.y - p.height >= 79 && p.y - p.height <= 101);
+                assert.ok(p.x - p.west > previous && p.x + p.east < GARDEN_WIDTH);
+                assert.ok(p.x + p.east <= 733 || p.x - p.west >= 1065);
+                previous = p.x + p.east;
+            }
+        }
+    }
+    assert.deepEqual(species, new Set(['morningGlory', 'nasturtium', 'jasmine']));
 });

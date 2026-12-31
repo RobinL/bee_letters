@@ -2,6 +2,7 @@ import { wildflowers } from './wildflowers.js';
 import { rayFlowers } from './rayFlowers.js';
 import { pendants } from './pendants.js';
 import { rosette } from './rosettes.js';
+import { cottageFlowers } from './cottageFlowers.js';
 
 // Preserve pencil lines and paper grain when shifting the hue of a petal or canopy.
 export function colourWash(image, colour, strength, wash, width = image.width, height = image.height) {
@@ -195,6 +196,9 @@ function branches(brush, cane, type, height, size, sign) {
 }
 
 export function flowerGroup(brush, type, width, height, x = 0, y = 0) {
+    if (type === 'hollyhock' || type === 'fritillary') {
+        return cottageFlowers(brush, type, width, height, x, y);
+    }
     if (type === 'columbine' || type === 'fuchsia') {
         return pendants(brush, type, width, height, x, y);
     }

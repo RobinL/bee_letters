@@ -2,6 +2,7 @@ import { GARDEN_HEIGHT, GARDEN_WIDTH, gardenRandom, planGarden } from './plantin
 import { copyBloom, makePatch } from './plants.js';
 import { createWildlife } from './wildlife.js';
 import { revealPond } from './pond.js';
+import { finishLawn } from './lawn.js';
 import { Breeze } from './breeze.js';
 import { createBirds } from './birds.js';
 
@@ -109,6 +110,7 @@ export default class Garden {
         });
         if (progress === 1) {
             const { seed, accent, pool } = patches[0];
+            finishLawn(this.scene, this.offsetX, pool, seed, this.reducedMotion);
             const pond = revealPond(this.scene, this.offsetX, this.reducedMotion, gardenRandom(seed), accent, pool, this.breeze);
             this.breeze?.plane(pond, { bed: 'bank' });
         }
@@ -121,7 +123,7 @@ export default class Garden {
         const { paint, perch, stems } = makePatch(patch, art, bloom, !this.reducedMotion);
         const feature = ['hive', 'toadstool', 'pots', 'bough'].includes(kind);
         // The far lip tucks behind the water, the near lip overlaps it.
-        const depth = kind === 'visitor' ? -3.95 : -5 + y / GARDEN_HEIGHT;
+        const depth = kind === 'visitor' ? -3.95 : kind === 'creeper' ? -4.82 : -5 + y / GARDEN_HEIGHT;
         const group = scene.add.container(offsetX + x, y).setDepth(feature ? -3.9 : depth);
         const plane = this.breeze?.plane(group, patch);
         if (!stems.length || kind === 'bough' || kind === 'climber') this.breeze?.hinge(group, patch);
@@ -148,7 +150,7 @@ export default class Garden {
         if (this.reducedMotion) {
             render(1);
         } else {
-            const woody = ['tree', 'climber', 'bough', 'arch'].includes(kind);
+            const woody = ['tree', 'climber', 'bough', 'arch', 'creeper'].includes(kind);
             const duration = (woody || patch.web ? 3920 : 2420) + 6 * patch.height + 360 * patch.seed / 2 ** 32;
             this.growing.push({ render, elapsed: -delay, duration, nextFrame: 0 });
         }
