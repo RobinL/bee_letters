@@ -59,6 +59,7 @@ Use a recent Node.js release (tested with Node 24). Install the pinned dependenc
 | `npm run dev` | Start Vite at `/bee_letters/` with the picture catalogue at `/bee_letters/catalogue/` |
 | `npm test` | Run the Node test suite |
 | `npm run build` | Build the website and service worker in `dist/` |
+| `npm run test:display` | Check native 2× resolution, wheel zoom, resizing and changes of display in Chromium |
 | `npm run test:phone` | Check the built picker, four places, replay and tour with Playwright Chromium. Set `CHROMIUM_PATH` for a system browser |
 | `npm run preview` | Serve the built site locally |
 | `npm run build:offline` | Write `dist/bee-letters.html` with all four places, the font, pictures and audio embedded |
