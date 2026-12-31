@@ -86,10 +86,13 @@ export default class Game extends Phaser.Scene {
             this.nextEnding ??= endingDeck(Math.random, saved?.ending);
             this.nextGarden ??= gardenDeck(Math.random, saved?.seed);
             this.ending ??= saved?.ending ?? this.nextEnding();
+        } else if (map === 'patch') {
+            this.nextPatch ??= Landscape.seedDeck(Math.random, saved?.seed);
         }
+        const deck = map === 'garden' ? this.nextGarden : map === 'patch' ? this.nextPatch : null;
         this.round = saved ?? {
             letters: this.activeLetters, map, background, quick, previous: quick ? this.previousWords : undefined,
-            seed: map === 'garden' ? this.nextGarden() : Math.floor(Math.random() * 4294967296),
+            seed: deck ? deck() : Math.floor(Math.random() * 4294967296),
             ending: map === 'garden' ? this.ending : undefined,
             opening: chooseOpeningBlooms().map(s => s.name), matches: []
         };

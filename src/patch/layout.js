@@ -130,14 +130,14 @@ function borders(add, palette, rows, { choose, range }) {
     }
 }
 
-export function planPatch(total, seed) {
+function beds(seed) {
     const plots = [];
     const plantSeed = gardenRandom(seed ^ 0x517cc1b7);
     function add(species, x, y, width, height, options = {}) {
         plots.push({ species, x, y, width, height, seed: Math.floor(plantSeed() * 2 ** 32), ...options });
     }
     const { choose, shuffle, range } = choices(seed);
-    const palette = choose(plantings);
+    const palette = plantings[seed % plantings.length];
     backBeds(add, palette, choices(seed ^ 0x72964abe));
     const runners = shuffle(palette.trailers);
     for (const x of [range(128, 139), range(1205, 1216)]) {
@@ -148,6 +148,51 @@ export function planPatch(total, seed) {
     const front = choices(seed ^ 0x782df24a);
     const rows = rowsFor(front, palette);
     for (const row of rows) plantRow(row, add, front);
+    return { plots, rows, palette, add };
+}
+
+// Deal each garden once per cycle. For replays, compare a handful of
+// possible plantings before growing any stems or loading art. Prefer a
+// crop the child hasn't yet seen to another variety of a familiar one.
+// Only the chosen seed is needed to reproduce this round after a reload.
+export function patchDeck(random, savedSeed) {
+    const recent = [];
+    let available = [...plantings];
+    function remember(seed, garden) {
+        const { plots, palette } = garden;
+        available = available.filter(p => p !== palette);
+        recent.unshift({ palette, species: new Set(plots.map(p => p.species)),
+            varieties: new Set(plots.map(p => p.cultivar)) });
+        if (recent.length > 3) recent.pop();
+        return seed;
+    }
+    if (savedSeed != null) remember(savedSeed, beds(savedSeed));
+    return () => {
+        if (!available.length) available = [...plantings];
+        const options = available.filter(p => p !== recent[0]?.palette);
+        const palette = options[Math.floor(random() * options.length)];
+        const index = plantings.indexOf(palette);
+        let best;
+        const trials = recent.length ? 20 : 1;
+        for (let i = 0; i < trials; i++) {
+            const seed = Math.floor(random() * (2 ** 32 / plantings.length)) * plantings.length + index;
+            const garden = beds(seed);
+            let score = 0;
+            for (const key of new Set(garden.plots.map(p => p.species))) {
+                if (!recent.some(p => p.species.has(key))) score += 8;
+                if (!recent[0]?.species.has(key)) score += 2;
+            }
+            for (const key of new Set(garden.plots.map(p => p.cultivar))) {
+                if (!recent.some(p => p.varieties.has(key))) score++;
+            }
+            if (!best || score > best.score) best = { score, seed, garden };
+        }
+        return remember(best.seed, best.garden);
+    };
+}
+
+export function planPatch(total, seed) {
+    const { plots, rows, palette, add } = beds(seed);
     borders(add, palette, rows, choices(seed ^ 0xc340b238));
     const lawn = choices(seed ^ 0x39636deb);
     const slots = lawn.shuffle(Array.from({ length: 5 }, (_, i) => ({

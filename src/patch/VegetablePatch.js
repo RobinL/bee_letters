@@ -3,7 +3,7 @@ import { painting } from '../garden/painting.js';
 import { copyBloom } from '../garden/plants.js';
 import { gardenRandom } from '../garden/planting.js';
 import { finishBeds, paintSoil, rowMarker, shade } from './bed.js';
-import { planPatch, roots } from './layout.js';
+import { patchDeck, planPatch, roots } from './layout.js';
 import { alliums } from './kitchen.js';
 import { soilLife } from './soilLife.js';
 import { makeCrop } from './crops.js';
@@ -15,6 +15,8 @@ import { liftPoint, pickingPoints, pickingTarget } from './picking.js';
 import { createPackets } from './packets.js';
 
 export default class VegetablePatch extends Landscape {
+    static seedDeck = patchDeck;
+
     constructor(scene, offsetX, total, options) {
         super(scene, offsetX, options);
         this.plan = planPatch(total, this.seed);

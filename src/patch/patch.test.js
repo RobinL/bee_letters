@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import manifest from '../generated/letterManifest.json' with { type: 'json' };
-import { planPatch, greens, roots } from './layout.js';
+import { patchDeck, planPatch, greens, roots } from './layout.js';
+import { gardenRandom } from '../garden/planting.js';
 import { makeCrop } from './crops.js';
 import { alliums } from './kitchen.js';
 import { orchardKinds } from './orchard.js';
@@ -18,6 +19,27 @@ for (let i = 0; i < groups.length; i++) {
     }
 }
 const seeds = Array.from({ length: 32 }, (_, i) => Math.round(i * 0xffffffff / 31));
+
+test('replays cycle through every planting and favour unfamiliar crops, including after a resume', () => {
+    for (const seed of seeds.slice(0, 12)) {
+        const deal = patchDeck(gardenRandom(seed), seed);
+        let previous;
+        for (let cycle = 0; cycle < 2; cycle++) {
+            const types = new Set(), plantings = new Set();
+            for (let i = 0; i < 4; i++) {
+                const id = !cycle && !i ? seed : deal();
+                assert.equal(id, id >>> 0);
+                const { plots, planting } = planPatch(9, id);
+                assert.notEqual(planting, previous);
+                previous = planting;
+                plantings.add(planting);
+                for (const p of plots) if (!p.companion) types.add(p.species);
+            }
+            assert.equal(plantings.size, 4);
+            assert.ok(types.size >= 27);
+        }
+    }
+});
 
 test('every sound combination has a sowing or a harvest on every answer', () => {
     for (const total of sizes) {
