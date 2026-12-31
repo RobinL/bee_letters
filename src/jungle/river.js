@@ -3,7 +3,7 @@ import { addVictoria } from './victoria.js';
 
 // The painted falls meet the river at (676, 178). Keep all glints faint, so
 // the only things that glow brightly over this water are the draggable pictures.
-function fallingWater(ink, glints, time) {
+function fallingWater(ink, time) {
     for (let i = 0; i < 17; i++) {
         const x = 657 + (i * 17 % 38);
         const t = (time * 1.8 + i * 0.37) % 1;
@@ -15,6 +15,29 @@ function fallingWater(ink, glints, time) {
         ink.fillStyle(0xfffff6, 0.22 * (1 - puff));
         ink.fillEllipse(x + (x - 676) * puff, 176 - puff * 11, 6 + 12 * puff, 5 + 10 * puff, 10);
     }
+}
+
+// Follow the three bends in the little sunlit reach between the reeds.
+// Flecks of foam spread out as the channel widens into the pool.
+export function streamAt(t) {
+    const y = 132 + 67 * t;
+    const x = 688 + 21 * Math.sin(7.6 * t - 1.14) - 32 * t;
+    return { x, y };
+}
+
+function creekWater(ink, time) {
+    for (let i = 0; i < 21; i++) {
+        const t = ((time * 0.22 + 0.618 * i) % 1) ** 1.3;
+        const { x, y } = streamAt(t);
+        const left = x + Math.sin(i * 36) * (6 + t * 13);
+        ink.fillStyle(0xffffeb, 0.69 * Math.sin(t * Math.PI));
+        ink.fillEllipse(left, y, 4 + 18 * t, 1.5, 8);
+    }
+}
+
+function surface(ink, glints, time, creek) {
+    if (creek) creekWater(ink, time);
+    else fallingWater(ink, time);
     for (const { x, y, phase, width } of glints) {
         const wave = Math.sin(time * 1.7 + phase);
         const height = 0.5 + 0.5 * Math.sin(time * 2.3 + phase);
@@ -155,7 +178,8 @@ function createTetras(scene, offsetX, ink, start) {
     return { disturb, visit, update, destroy };
 }
 
-export function createRiver(scene, offsetX, random, reducedMotion) {
+export function createRiver(scene, offsetX, random, reducedMotion, background = 'river') {
+    const creek = background === 'creek';
     const pick = values => values[Math.floor(random() * values.length)];
     const glints = Array.from({ length: 19 }, (_, i) => ({
         x: 200 + random() * 944, y: 204 + i * 20, phase: random() * 6.28, width: 10 + random() * 24
@@ -166,7 +190,7 @@ export function createRiver(scene, offsetX, random, reducedMotion) {
     const animations = [];
     let time = 0;
     let elapsed = 0;
-    fallingWater(ink, glints, 0);
+    surface(ink, glints, 0, creek);
     const start = random() * Math.PI * 2;
     let swimmers, victoria;
     const tetras = reducedMotion ? null : createTetras(scene, offsetX, ink, start);
@@ -257,18 +281,21 @@ export function createRiver(scene, offsetX, random, reducedMotion) {
 
     function finish() {
         if (animations.length) return;
-        const family = planSwimmers(random);
+        const family = planSwimmers(random, creek);
         const { side, period } = family[0];
         swimmers = addSwimmers(scene, offsetX, ink, foam, family);
         animations.push(swimmers.update);
 
         const far = pick(['angelfish', 'discus', 'tetra']);
         shoal(far, 3 + Math.floor(random() * 3), 41, 267, -side);
-        const visitor = pick(['arapaima', 'stingray', 'tetra', 'discus'].filter(name => name !== far));
-        if (visitor === 'arapaima' || visitor === 'stingray') {
-            shoal(visitor, 1, 126, 522, side);
-        } else {
-            shoal(visitor, 5 + Math.floor(random() * 3), 45, 521, side);
+        // Leave the creek shallows to the nursery, from spawn to froglets.
+        if (!creek) {
+            const visitor = pick(['arapaima', 'stingray', 'tetra', 'discus'].filter(name => name !== far));
+            if (visitor === 'arapaima' || visitor === 'stingray') {
+                shoal(visitor, 1, 126, 522, side);
+            } else {
+                shoal(visitor, 5 + Math.floor(random() * 3), 45, 521, side);
+            }
         }
         victoria = addVictoria(scene, offsetX, ink, random, swell);
         animations.push(victoria.update);
@@ -280,7 +307,7 @@ export function createRiver(scene, offsetX, random, reducedMotion) {
     function update(delta) {
         if (reducedMotion) return;
         time += delta / 1000;
-        fallingWater(ink.clear(), glints, time);
+        surface(ink.clear(), glints, time, creek);
         if (animations.length) elapsed += delta / 1000;
         tetras.update(time, delta / 1000, clamp(1 - elapsed / 0.6));
         foam.clear();

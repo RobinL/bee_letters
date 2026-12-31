@@ -45,10 +45,11 @@ export function waterContact({ species, width, line }, { x, y, dir, pitch }) {
 
 // Let a calf follow the same current a body length behind. Hatchlings
 // paddle in a looser V, with a different stroke speed for each turtle.
-export function planSwimmers(random) {
+export function planSwimmers(random, creek = false) {
     const range = (a, b) => a + random() * (b - a);
     const side = random() < 0.5 ? -1 : 1;
-    const species = ['dolphin', 'dolphin', 'caiman', 'manatee', 'turtle'][Math.floor(random() * 5)];
+    const species = creek ? ['turtle', 'caiman', 'turtle'][Math.floor(random() * 3)]
+        : ['dolphin', 'dolphin', 'caiman', 'manatee', 'turtle'][Math.floor(random() * 5)];
     const period = species === 'dolphin' ? range(12.6, 13.6) : range(15, 20);
     const span = { dolphin: 183, manatee: 195, caiman: 237, turtle: 128 }[species];
     const members = species === 'caiman' ? 1 : species === 'turtle' ? 3 + Math.floor(random() * 2) : 2;

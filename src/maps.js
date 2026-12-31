@@ -25,6 +25,10 @@ export const maps = [
     }
 ];
 
+const paintings = new Set(maps.map(map => map.background).filter(Boolean));
+const aquatic = new Set(['angelfish', 'arapaima', 'caiman', 'capybara', 'discus', 'dolphin', 'egret',
+    'lily', 'manatee', 'otter', 'pad', 'spoonbill', 'stingray', 'tetra', 'turtle']);
+
 // The rainforest habitats share a single set of decoded illustrations.
 export function loadMap(scene, map, preview = false) {
     for (const [path, url] of Object.entries(artwork)) {
@@ -32,6 +36,10 @@ export function loadMap(scene, map, preview = false) {
         if (folder !== (map.background ? 'jungle' : map.id)) continue;
         const name = file.slice(0, -5);
         if (preview && !map.preview.includes(name)) continue;
+        if (map.background && paintings.has(name) && map.background !== name) continue;
+        if (map.background !== 'river' && name.startsWith('log-')) continue;
+        if (map.background === 'canopy' && aquatic.has(name)) continue;
+        if (map.background === 'creek' && ['stingray', 'arapaima', 'manatee', 'dolphin'].includes(name)) continue;
         const key = folder + '-' + name;
         if (!scene.textures.exists(key)) scene.load.image(key, url);
     }

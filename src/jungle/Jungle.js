@@ -2,16 +2,26 @@ import Landscape, { carryPetal } from '../Landscape.js';
 import { gardenRandom } from '../garden/planting.js';
 import { copyBloom } from '../garden/plants.js';
 import { planJungle } from './plan.js';
+import { freshSeed, seasonFor } from './seasons.js';
+import { createClimbers } from './climbers.js';
 import { makePlant, makeSandbar } from './flora.js';
+import { wetlandPlan, makeWetlandPlant } from './wetland.js';
+import { createDragonfly } from './wetlandDragonfly.js';
+import { forestPlan, makeFungi } from './forest.js';
+import { createGlade } from './glade.js';
 import { makeBranch, makeCrown } from './canopy.js';
 import { makeVine } from './lianas.js';
 import { addVisitors, makeHabitat } from './visitors.js';
 import { addLeafcutters } from './leafcutters.js';
 import { createPollinators } from './pollinators.js';
 import { planLogs, FloatingLog } from './logs.js';
+import { createRafts } from './rafts.js';
+import { createSwings } from './swings.js';
 import { createGarland } from './garland.js';
 import { createFireflies } from './fireflies.js';
 import { createNest } from './nest.js';
+import { createButterflies } from './butterflies.js';
+import { createNursery } from './tadpoles.js';
 import { createShower } from './shower.js';
 import { createSky } from './sky.js';
 import { makeLight } from './light.js';
@@ -20,6 +30,7 @@ import { createRiver } from './river.js';
 
 function design(patch, art, bloom, moving) {
     const { kind, side, width, height, y, bed } = patch;
+    if (kind === 'bracket' || kind === 'parasol' || kind === 'buttons') return makeFungi(patch, art);
     if (kind === 'crown') {
         const span = Math.ceil(width + 116);
         return { paint: makeCrown(patch, art), depth: -3.9, bend: 0,
@@ -31,7 +42,7 @@ function design(patch, art, bloom, moving) {
         return { ...makeBranch(patch, art), depth: -3.15, bend: patch.swing ? 0 : 0.009,
             bounds: { left: side === 1 ? -100 : -span, top, width: span + 100, height: 165 - top } };
     }
-    if (kind === 'sandbar') return { paint: makeSandbar(patch, art), depth: -5.9, bend: 0 };
+    if (kind === 'sandbar' && !patch.wetland) return { paint: makeSandbar(patch, art), depth: -5.9, bend: 0 };
     if (kind === 'vine') {
         const span = Math.ceil(width / 2 + 80);
         return { ...makeVine(patch, art), depth: -3.6, bend: 0,
@@ -40,35 +51,48 @@ function design(patch, art, bloom, moving) {
     if (patch.guest || kind === 'pool') {
         return { ...makeHabitat(patch, art), depth: kind === 'pool' ? -4.2 : -3.2, bend: 0 };
     }
-    const plant = makePlant(patch, art, bloom, moving);
+    const plant = (patch.wetland ? makeWetlandPlant : makePlant)(patch, art, bloom, moving);
+    if (kind === 'sandbar') return { ...plant, depth: -5.9, bend: 0 };
     return { ...plant, depth: bed === 'near' ? -3 : -5 + y / 880, bend: plant.stems.length ? 0 : 0.038 };
 }
 
 export default class Jungle extends Landscape {
-    constructor(scene, offsetX, total) {
-        super(scene, offsetX);
-        this.message = 'You grew a jungle!';
+    constructor(scene, offsetX, total, background = 'river') {
+        const last = 'previous-' + background;
+        super(scene, offsetX, candidate => freshSeed(candidate, scene.registry.get(last)));
+        scene.registry.set(last, this.seed);
+        this.background = background;
+        this.message = {
+            creek: 'The creek is alive!', canopy: 'You grew a forest!', river: 'You grew a jungle!'
+        }[background];
         this.messageY = 209; // Clear the shoals and the dolphin's leap, even in the still scene.
-        const plan = planJungle(total, this.seed);
+        const layout = planJungle(total, this.seed, background);
+        const forest = background === 'canopy';
+        const plan = forest ? forestPlan(layout, this.seed) :
+            background === 'creek' ? wetlandPlan(layout, this.seed) : layout;
         const { answers, opening, skylight } = plan;
         this.plan = answers;
         this.residents = [];
         this.time = 0;
         this.lastMatch = -10;
-        scene.add.image(offsetX, 0, 'jungle-river').setOrigin(0).setDepth(-6);
-        const light = this.layer(scene.add.container(offsetX, 0).setDepth(-5.95), makeLight(this.seed, skylight));
+        scene.add.image(offsetX, 0, 'jungle-' + background).setOrigin(0).setDepth(-6);
+        const light = this.layer(scene.add.container(offsetX, 0).setDepth(-5.95), makeLight(this.seed, skylight, background));
         light.image.setScale(2);
         light.render(1);
         this.sky = createSky(this, plan);
         this.garland = createGarland(this, total);
-        this.nest = createNest(scene, offsetX, this.seed, plan, this.reducedMotion);
-        this.shower = createShower(scene, offsetX, this.seed, plan, this.reducedMotion);
-        this.river = createRiver(scene, offsetX, gardenRandom(this.seed ^ 0x94514f34), this.reducedMotion);
+        const createStory = { river: createNest, canopy: createButterflies, creek: createNursery }[background];
+        this.story = createStory(scene, offsetX, this.seed, plan, this.reducedMotion);
+        this.shower = createShower(scene, offsetX, this.seed, plan, this.reducedMotion, background);
+        this.clearing = forest ? createGlade(this) :
+            createRiver(scene, offsetX, gardenRandom(this.seed ^ 0x94514f34), this.reducedMotion, background);
+        if (background === 'creek') this.dragonfly = createDragonfly(scene, offsetX, this.seed, this.reducedMotion, plan);
         if (!this.reducedMotion) {
-            this.petals = createPetalFall(scene, offsetX, this.seed, this.river);
+            this.petals = createPetalFall(scene, offsetX, this.seed, this.clearing, forest);
         }
-        this.touch = p => {
+        this.touch = (p, hits) => {
             this.finger = null;
+            if (hits.length && this.answered < this.plan.length) return;
             this.explore(p.x - this.offsetX, p.y, p);
         };
         this.move = p => {
@@ -77,35 +101,26 @@ export default class Jungle extends Landscape {
         };
         scene.input.on('pointerdown', this.touch);
         scene.input.on('pointermove', this.move);
-        this.platforms = planLogs(this.seed ^ 0x45728abc).slice(0, total)
-            .map(plan => new FloatingLog(scene, offsetX, plan, this.reducedMotion, this.river));
+        if (background === 'creek') {
+            this.platforms = createRafts(scene, offsetX, this.seed, total, this.reducedMotion, this.clearing);
+        } else if (background === 'canopy') {
+            this.platforms = createSwings(scene, offsetX, this.seed, total, this.reducedMotion);
+        } else {
+            this.platforms = planLogs(this.seed ^ 0x45728abc).slice(0, total)
+                .map(plan => new FloatingLog(scene, offsetX, plan, this.reducedMotion, this.clearing));
+        }
         const clearings = [...opening, ...answers.flat()].filter(p => p.guest).map(p => ({
             x: p.kind === 'branch' ? p.x + p.side * p.width * (p.bed === 'back' ? 0.68 : 0.6) : p.x,
             y: p.y - p.height * 0.5
         }));
-        clearings.push(this.nest.clearing);
+        clearings.push(this.story.clearing);
+        this.climbers = createClimbers(this, seasonFor(this.seed), clearings, total);
         this.pollinators = createPollinators(scene, offsetX, gardenRandom(this.seed ^ 0xbb25abb2),
             this.reducedMotion, clearings);
         for (const patch of opening) this.reveal(patch, null, 0);
     }
 
-    // Use the scene pointer so scenery never intercepts a picture drag.
-    explore(x, y, pointer) {
-        if (this.answered !== this.plan.length) return;
-        if (this.garland.touch(x, y, pointer) || this.sky.touch(x, y)) {
-            this.fireflies.clear();
-            return;
-        }
-        if (x < 0 || (x > 1010 && y < 71)) return;
-        if (this.shower.touch(x, y) || this.nest.touch(x, y)) return;
-        if (pointer && this.fireflies.trace(x, y)) {
-            this.finger = { pointer, x, y, tracing: true };
-            return;
-        }
-        if (this.reducedMotion) {
-            this.fireflies.clear();
-            return;
-        }
+    greet(x, y) {
         for (const resident of this.residents) {
             if (!resident.visitors) continue;
             const { group, perch, patch } = resident;
@@ -114,16 +129,46 @@ export default class Jungle extends Landscape {
             const radius = patch.kind === 'branch' ? 69 : patch.width * 0.63;
             if (Math.abs(dx) > radius || Math.abs(dy) > patch.height * 0.66) continue;
             if (this.time - resident.tapped > 0.72) resident.tapped = this.time;
+            return true;
+        }
+        return false;
+    }
+
+    // Scenery only receives presses on empty ground during a round. Every
+    // platform and flower keeps its full hit area, even under a long tail.
+    explore(x, y, pointer) {
+        if (this.answered !== this.plan.length) {
+            if (this.reducedMotion || x < 0 || (x > 1010 && y < 71)) return;
+            if (!this.greet(x, y) && x > 146 && x < 1198 && y > 211 && y < 582) {
+                this.clearing.disturb(x, y);
+            }
             return;
         }
+        if (this.garland.touch(x, y, pointer) || this.sky.touch(x, y)) {
+            this.fireflies.clear();
+            return;
+        }
+        if (x < 0 || (x > 1010 && y < 71)) return;
+        if (this.shower.touch(x, y) || this.story.touch(x, y)) return;
+        if (pointer && this.fireflies.trace(x, y)) {
+            this.finger = { pointer, x, y, tracing: true };
+            return;
+        }
+        if (this.reducedMotion) {
+            this.fireflies.clear();
+            return;
+        }
+        if (this.greet(x, y)) return;
         this.petals.touch(x, y);
+        this.story.beckon?.(x, y);
+        if (this.background === 'canopy' && y > 582) this.clearing.disturb(x, y);
         if (pointer && x > 146 && x < 1198 && y > 211 && y < 582) {
             this.fireflies.clear();
             this.finger = { pointer, x, y, last: this.time };
         }
     }
 
-    // Start a trail only if the press began on open water after the last
+    // Start a trail only if the press began on the clearing after the last
     // drop. A drag from a picture, flower or volume slider can't draw one.
     followFinger() {
         const finger = this.finger;
@@ -139,7 +184,8 @@ export default class Jungle extends Landscape {
         } else {
             this.fireflies.brush(x, y);
             if (this.time - finger.last > 0.21) {
-                this.river.disturb(x, y);
+                this.clearing.disturb(x, y);
+                this.story.beckon?.(x, y);
                 finger.last = this.time;
             }
         }
@@ -151,6 +197,7 @@ export default class Jungle extends Landscape {
         if (!this.fireflies) return;
         this.finger = null;
         this.sky.choose('night');
+        if (this.reducedMotion) this.clearing.update(0, this.sky.dusk);
         this.fireflies.write(flower);
     }
 
@@ -159,7 +206,8 @@ export default class Jungle extends Landscape {
         const patches = this.plan[this.answered++];
         this.sky.grow(this.answered);
         this.shower.grow(this.answered);
-        this.nest.grow(this.answered);
+        this.story.grow(this.answered);
+        this.climbers(this.answered);
         const first = patches[0];
         if (!this.reducedMotion) {
             const limb = first.kind === 'branch' || first.kind === 'crown';
@@ -170,7 +218,7 @@ export default class Jungle extends Landscape {
         this.garland.grow(this.answered, bloom, flower.letter, picture);
         patches.forEach((patch, i) => this.reveal(patch, bloom, 710 + i * Math.min(230, 1950 / patches.length)));
         if (this.answered === this.plan.length) {
-            this.river.finish();
+            this.clearing.finish();
             this.fireflies = createFireflies(this.scene, this.offsetX, this.seed, this.reducedMotion, flower);
             const loop = this.plan.flat().find(p => p.form === 'loop');
             this.petals?.finish(flower.bloom.upcoming.map(p => p.texture), { x: loop.x, y: loop.height * 0.75 });
@@ -198,6 +246,9 @@ export default class Jungle extends Landscape {
             visitors?.(t, 0);
             if (t !== 1) return;
             this.shower.settle(patch, group, layers);
+            this.dragonfly?.settle(patch, group, habitat, layers);
+            this.clearing.settle?.(group, habitat.caps);
+            this.story.settle?.(patch, group, habitat, layers);
             if (ants) {
                 ants(0);
                 this.ants = { update: ants, start: this.time };
@@ -226,11 +277,18 @@ export default class Jungle extends Landscape {
     update(delta) {
         const dt = delta / 1000;
         this.time += dt;
-        for (const log of this.platforms) {
-            if (log.group.active && (!this.reducedMotion || !log.rider)) log.update(dt);
+        for (const platform of this.platforms) {
+            if (platform.group.active && (!this.reducedMotion || !platform.rider)) platform.update(dt);
         }
-        if (this.reducedMotion) return;
+        if (this.reducedMotion) {
+            if (this.lastDusk !== this.sky.dusk) {
+                this.lastDusk = this.sky.dusk;
+                this.clearing.update(0, this.lastDusk);
+            }
+            return;
+        }
         super.update(delta);
+        this.dragonfly?.update(delta);
         for (const { visitors, group, pond, swing, phase, start, tapped } of this.residents) {
             if (swing) {
                 // Pivot the occupied loop about the canopy. A successful match
@@ -254,8 +312,8 @@ export default class Jungle extends Landscape {
         if (this.answered) this.ants?.update(this.time - this.ants.start);
         this.pollinators.update(delta);
         this.petals.update(dt);
-        this.river.update(delta);
-        this.nest.update(delta, this.sky.dusk);
+        this.clearing.update(delta, this.sky.dusk);
+        this.story.update(delta, this.sky.dusk);
         this.shower.update(delta);
         this.sky.update(delta, this.shower.shade);
         if (this.finger) this.followFinger();
@@ -268,9 +326,10 @@ export default class Jungle extends Landscape {
         this.finger = null;
         this.ants = null;
         this.fireflies?.destroy();
-        this.nest.destroy();
+        this.story.destroy();
+        this.dragonfly?.destroy();
         this.shower.destroy();
-        this.river.destroy();
+        this.clearing.destroy();
         this.pollinators.destroy();
         this.platforms.length = 0;
         this.residents.length = 0;

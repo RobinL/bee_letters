@@ -33,7 +33,7 @@ export function forestPlan(plan, seed) {
             change = { kind: shelf ? 'bracket' : 'parasol', hue, y: shelf ? p.y - 4 : p.y + 3,
                 x: shelf ? p.x - 12 * p.side : p.x };
         } else if (p.kind === 'wader') {
-            change = { kind: 'clearing', bed: 'front', guest: pick(spare), y: 653, height: 94 };
+            change = { kind: 'clearing', bed: 'front', guest: pick(spare), ledge: true, y: 653, height: 94 };
         } else if (p.kind === 'sandbar') {
             // An epiphyte hangs on a buttress root instead of an island out in space.
             const left = p.x < 672;

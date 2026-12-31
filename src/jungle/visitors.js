@@ -52,8 +52,22 @@ export function makeHabitat(patch, art) {
     if (patch.kind === 'pool') return pads(patch, brush);
     const { stamp, range } = brush;
     const { width, kind, side } = patch;
-    const rock = kind === 'wader' || patch.guest === 'iguana';
-    if (rock) stamp('moss', { x: 0, y: 23 }, 44, { width, duration: 0.5 });
+    const rock = kind === 'wader' || patch.guest === 'iguana' || patch.ledge;
+    if (rock) {
+        // Bed the broad stone in the bank with smaller ones behind it.
+        // Let two trailing shoots follow the joints below the animal's feet.
+        stamp('moss', { x: -side * 29, y: 41 }, 56, { width: 1.2 * width, duration: 0.44 });
+        stamp('moss', { x: 0, y: 23 }, 44, { width, duration: 0.5 });
+        for (const dir of [-1, 1]) {
+            const x = dir * width * 0.29;
+            const tip = { x: x + dir * range(4, 18), y: range(43, 60) };
+            const trail = brush.shoot({ x, y: 11, at: 0.23 }, { x: x + 12 * dir, y: 22 }, tip, 1.86, 0.39);
+            for (let j = 0; j < 8; j++) {
+                stamp('heart', trail(j / 8), range(14, 23) * (1 - j * 0.053),
+                    { anchorY: 0.18, angle: (j % 2 ? 1 : -1) * range(0.51, 1.31), folded: true });
+            }
+        }
+    }
     for (let n = 0; n < 9; n++) {
         const dir = n % 2 ? -1 : 1;
         const x = dir * width * range(0.25, 0.41);
@@ -62,7 +76,8 @@ export function makeHabitat(patch, art) {
             h, { angle: dir * range(0.1, 1.12), unfold: dir * 0.74 });
     }
     if (!rock) stamp('spray', { x: -side * width * 0.49, y: -10, at: 0.34 }, 35);
-    return { paint: brush.paint, perch: 0 };
+    const bounds = rock ? { left: -118, width: 236, top: -78, height: 164 } : undefined;
+    return { paint: brush.paint, perch: 0, bounds };
 }
 
 const feet = { macaw: 0.85, 'blue-macaw': 0.78, toucan: 0.94, parrot: 0.95, otter: 0.91, iguana: 0.87 };
@@ -141,7 +156,7 @@ export function addVisitors(scene, group, patch, habitat, reducedMotion) {
     const perched = kind === 'branch';
     const wading = kind === 'wader';
     const bird = perched && !!feet[guest];
-    const rock = wading || guest === 'iguana';
+    const rock = wading || guest === 'iguana' || patch.ledge;
     const limit = frog ? width * (patch.y > 580 ? 0.29 : 0.35)
         : perched ? (bed === 'back' ? 130 : 98) : family ? width * 0.68 : width;
     const ceiling = side === 1 ? 7 : 61;

@@ -14,6 +14,11 @@ export default class Menu extends Phaser.Scene {
     }
 
     preload() {
+        // A link into a habitat doesn't need to download the other three
+        // landscape paintings. The first visit to the picker will load them.
+        const play = new URLSearchParams(location.search).get('play');
+        this.quickStart = !this.registry.has('map') && maps.find(map => map.id === play);
+        if (this.quickStart) return;
         showLoading(this, 'Bee Letters');
         if (!this.textures.exists('bee_2')) this.load.image('bee_2', bee);
         maps.forEach(map => loadMap(this, map, true));
@@ -23,15 +28,12 @@ export default class Menu extends Phaser.Scene {
         const { width, height } = this.scale;
         // A play link opens a short first round. Leaving it returns to the
         // usual sound picker and never launches the link a second time.
-        if (!this.registry.has('map')) {
-            const play = new URLSearchParams(location.search).get('play');
-            if (maps.some(map => map.id === play)) {
-                this.registry.set('map', play);
-                this.registry.set('quick', true);
-                this.registry.set('activeLetters', ['s', 'a', 't']);
-                this.scene.start('Preloader');
-                return;
-            }
+        if (this.quickStart) {
+            this.registry.set('map', this.quickStart.id);
+            this.registry.set('quick', true);
+            this.registry.set('activeLetters', ['s', 'a', 't']);
+            this.scene.start('Preloader');
+            return;
         }
 
         if (!AVAILABLE_SOUNDS.length) {

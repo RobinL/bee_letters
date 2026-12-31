@@ -74,6 +74,28 @@ function createAdult(scene, frame, specimen) {
     return { pose, destroy: () => wings.destroy() };
 }
 
+// Pick a still frame after the last arrival, with the greatest margin
+// between silhouettes. A passing overlap must not become a permanent one.
+export function portraitAge(brood) {
+    let best = -Infinity, age;
+    for (let frame = 0; frame < 48; frame++) {
+        const at = 3.25 + 0.175 * frame;
+        const poses = brood.map(b => circuit(b, at - b.delay, 1));
+        let gap = Infinity;
+        for (const [i, p] of poses.entries()) {
+            for (let j = 0; j < i; j++) {
+                const q = poses[j];
+                gap = Math.min(gap, Math.hypot(p.x - q.x, p.y - q.y) - 78 * (brood[i].size + brood[j].size));
+            }
+        }
+        if (gap > best) {
+            age = at;
+            best = gap;
+        }
+    }
+    return age;
+}
+
 // Two slow ripples travel through the body as the caterpillar draws up its
 // middle feet, advances its head and gradually curls under the leaf to pupate.
 export function crawl(i, life, time) {
@@ -90,6 +112,18 @@ export function crawl(i, life, time) {
         x: mix(x, 27 + 3 * Math.sin(i * 0.62), bend), y: mix(y, -8 + i * 3.7, bend),
         scale: tail * size * smooth(0.6, 1, life), angle: bend * 1.35 + (head ? -0.31 * wave : 0.13 * Math.sin(i + time))
     };
+}
+
+// Give each adult a stretch of bank. Take a nectar flower when possible,
+// then a fern or leaf, with a gap even when adjacent stems bend together.
+export function roostSites(spots, count) {
+    const step = 936 / (count - 1);
+    return Array.from({ length: count }, (_, i) => {
+        const x = 204 + i * step;
+        const available = spots.filter(s => Math.abs(s.x - x) < (step - 90) / 2);
+        const cost = p => Math.abs(p.x - x) + (p.nectar ? 0 : 60);
+        return available.reduce((best, p) => !best || cost(p) < cost(best) ? p : best, null);
+    });
 }
 
 // Place the host leaf where the other maps reserve a nest. Only this
@@ -112,14 +146,14 @@ export function createButterflies(scene, offsetX, seed, plan, reducedMotion) {
     host.add([frond, twig, leaf, eggs, ...shell, ...worm]);
 
     let life = 0, goal = 0, age = 0, time = 0, roost = 0, call;
-    const flowers = [];
+    const spots = [];
+    let perches;
 
     function settle(patch, group, habitat, layers) {
-        if (!habitat.nectar) return;
+        if (patch.guest || !['front', 'near'].includes(patch.bed)) return;
         const spot = landing(patch, group, habitat, layers);
         if (spot.x < 135 || spot.x > 1209 || spot.y < 590) return;
-        flowers.push(spot);
-        flowers.sort((a, b) => a.x - b.x);
+        spots.push(spot);
     }
 
     function metamorphosis() {
@@ -141,8 +175,10 @@ export function createButterflies(scene, offsetX, seed, plan, reducedMotion) {
 
     function adults(dusk) {
         if (life < 8) return;
-        const waking = call ? smooth(0, 0.71, call.age) * (1 - smooth(2.37, 4.23, call.age)) : 0;
+        const waking = call ? smooth(0, 1, call.strength) : 0;
         const asleep = roost * (1 - waking);
+        if (!roost) perches = null;
+        else perches ??= roostSites(spots, brood.length);
         for (const [i, b] of butterflies.entries()) {
             const primary = i === 0;
             const t = Math.max(0, age - b.delay);
@@ -169,8 +205,8 @@ export function createButterflies(scene, offsetX, seed, plan, reducedMotion) {
             }
             // The tips of fully grown flowers sway. Follow the same point
             // as the nectar visitors, even when the camera leans after a tap.
-            const perch = flowers[Math.floor((i + 0.5) * flowers.length / brood.length)]?.position();
-            const targetX = perch ? perch.x - offsetX : 224 + i * 912 / (brood.length - 1);
+            const perch = perches?.[i]?.position();
+            const targetX = perch ? perch.x - offsetX : 204 + i * 936 / (brood.length - 1);
             const targetY = perch ? perch.y : 659;
             px = mix(px, targetX, asleep);
             py = mix(py, targetY - b.size * 11, asleep);
@@ -187,17 +223,17 @@ export function createButterflies(scene, offsetX, seed, plan, reducedMotion) {
         goal = answered === total ? 10 : answered * 8.1 / total;
         if (reducedMotion) {
             life = goal;
-            age = goal === 10 ? 3.58 : 0;
+            age = goal === 10 ? portraitAge(butterflies) : 0;
             metamorphosis();
             adults(0);
         }
     }
     function beckon(px, py) {
         if (goal < 10 || reducedMotion) return;
-        if (!call) call = { x: px, y: py, age: 0 };
+        if (!call) call = { x: px, y: py, age: 0, strength: 0 };
         call.toX = px;
         call.toY = py;
-        call.age = Math.min(call.age, 1.34);
+        call.until = time + 2.37;
     }
     function touch(px, py) {
         if (goal < 10 || Math.abs(x - px) > 68 || Math.abs(y - py) > 59) return false;
@@ -210,11 +246,13 @@ export function createButterflies(scene, offsetX, seed, plan, reducedMotion) {
         life = Math.min(goal, life + dt * Math.max(1.14, (goal - life) * 0.89));
         if (life === 10) age += dt;
         if (call) {
+            // A second tap prolongs the visit without rewinding the wheel.
             call.age += dt;
+            call.strength = clamp(call.strength + (time < call.until ? dt / 0.71 : -dt / 1.86), 0, 1);
             const a = 1 - Math.exp(-dt * 7.6);
             call.x += a * (call.toX - call.x);
             call.y += a * (call.toY - call.y);
-            if (call.age > 4.23) call = null;
+            if (time >= call.until && !call.strength) call = null;
         }
         const rest = smooth(0.2, 0.95, dusk) * smooth(1, 3.6, age);
         roost = clamp(rest, roost - dt * 0.54, roost + dt * 0.48);

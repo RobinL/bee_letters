@@ -439,47 +439,34 @@ export default class Game extends Phaser.Scene {
     }
 
     addItemGlow(item) {
-        // Create a soft white glow circle behind the item
-        const glowSize = Math.max(item.displayWidth, item.displayHeight) * 1.3;
-        const glow = this.add.graphics();
-
-        // Draw a radial gradient-like glow using concentric circles
-        const centerX = 0;
-        const centerY = 0;
-        const layers = 8;
-
-        for (let i = layers; i >= 0; i--) {
-            const ratio = i / layers;
-            const radius = (glowSize / 2) * (0.5 + ratio * 0.5);
-            const alpha = (1 - ratio) * 0.4; // Fade out towards edges
-
-            glow.fillStyle(0xffffff, alpha);
-            glow.fillCircle(centerX, centerY, radius);
+        // One soft wash for the whole pack. Keep its bright centre under
+        // the picture even when the pulse is at its quietest.
+        const key = 'picture-glow';
+        if (!this.textures.exists(key)) {
+            const paper = this.textures.createCanvas(key, 224, 224);
+            const ctx = paper.context;
+            const wash = ctx.createRadialGradient(112, 112, 0, 112, 112, 112);
+            wash.addColorStop(0, '#fffffff7');
+            wash.addColorStop(0.39, '#fffef4ed');
+            wash.addColorStop(0.58, '#fffef7be');
+            wash.addColorStop(0.78, '#fffff954');
+            wash.addColorStop(1, '#fff9de00');
+            ctx.fillStyle = wash;
+            ctx.fillRect(0, 0, 224, 224);
+            paper.refresh();
         }
-
-        // Position glow behind item
-        glow.setPosition(item.x, item.y);
-        glow.setDepth(item.depth - 1);
-
-        // Store reference on item for cleanup and position sync
+        const glow = this.add.image(item.x, item.y, key).setDepth(item.depth - 1);
         item.glowEffect = glow;
-
-        // Pulse from 0 up to a little larger than the sprite (capped at ~2x the sprite size)
-        const maxGlowScale = Math.min(
-            2,
-            (Math.max(item.displayWidth, item.displayHeight) * 2) / glowSize
-        );
+        glow.setAlpha(0.72);
         if (this.landscape.reducedMotion) {
-            glow.setScale(1.18).setAlpha(0.66);
             return;
         }
-        glow.setScale(0);
+        glow.setScale(0.83);
         this.tweens.add({
             targets: glow,
-            scaleX: { from: 0.3, to: maxGlowScale },
-            scaleY: { from: 0.3, to: maxGlowScale },
-            alpha: 0.7,
-            duration: 1800,
+            scaleX: 1.08, scaleY: 1.08,
+            alpha: 0.91,
+            duration: 1610 + item.x % 547,
             yoyo: true,
             repeat: -1,
             ease: 'Sine.easeInOut'
