@@ -1,32 +1,55 @@
 # Vegetable patch
 
+![A harvest of apples, peas, sweetcorn, grapes and summer vegetables](../assets/images/patch/preview.webp)
+
 ## Implementation and verification plan
 
-1. Start a game with the vegetable patch and return to the map picker.
-2. Fit the new planting beds to the painting. Check that five pictures fit inside the clearing at phone and desktop sizes.
-3. Schedule sowing and growth by correct answer. Test the shortest and longest sound combinations, missed answers and repeatable seeds.
-4. Paint shoots, true leaves, flowers and edible parts as separate layers. Check the roots below the soil, the climbers against their supports, and the transition from flowers to fruit.
-5. Add seed flights, watering, a breeze and visiting insects. Try rapid matches and check reduced motion at the start of a new round.
-6. Reveal the trug after the last picture. Pick mature vegetables and leave while the harvest is in flight. Check a fresh round starts empty.
-7. Run `node --test` and `npm run build`. Play through a round by dragging the pictures in the browser.
+1. Cut out the watercolours, matching the original Garden. Check each painted stem meets its attachment point.
+2. Fit five pictures, the pots and the planting beds to the greenhouse scene. Check screen sizes in both orientations.
+3. Design a repeatable growth sequence for each crop. Inspect the seedling, blossom, developing fruit and plant left after picking.
+4. Group plants by habit and spacing. Check crop diversity, accessible fruit, separation of pictures and a clear greenhouse door over many seeds.
+5. Schedule planting, watering and ripening on correct matches. Check short and full rounds, missed answers, rapid play and saved games.
+6. Follow individual picks from the plant to the basket. Gather the rest, browse the harvest and try leaving mid-flight.
+7. Run `npm test`, `npm run build` and `npm run test:phone`. Check the offline build, reduced motion and real pointer input.
 
 ## Playing a round
 
-Select **Veg patch**, choose three sounds and start. Drag a picture to a flower or tap the picture and its flower to sow seeds or water a growing crop. An incorrect match sends the picture home. After the last answer, a carrot shows how picking works. Tap a plant to collect one vegetable from it, or tap the basket to gather the rest.
+Select **Veg patch**, choose three sounds and start. Drag a picture to a flower or tap the picture and its flower to sow or water a crop. An incorrect match sends the picture home.
+
+After the last answer, a root vegetable lifts out of the ground and lands in the basket. Tap individual fruits, pods or vegetables to pick them. A packet shows the name and picture of each variety. Tap the basket to gather the rest, then tap it again to browse the harvest. On a tall phone, three packets fit in the empty picture tray. Tap either neighbour to bring it to the centre.
 
 ## What changes between rounds
 
-`planPatch(total, seed)` in `layout.js` takes the number of distinct pictures and an unsigned 32-bit seed. It places the supports, chooses neighbouring crops and flowering herbs, and reserves five spaces on the lawn. Harvest dates depend on when each crop was sown and how quickly it matures. The planner gives every answer a new sowing or a crop reaching maturity, plus changes to plants already in the ground.
+`patchDeck` in `layout.js` deals four planting plans in a different order each cycle. On replay, it compares twenty possible gardens and favours crops and varieties the child has seen less recently. A resumed round keeps its original seed.
+
+| Plan | Where to look |
+| --- | --- |
+| Orchard | Look on both sides of the greenhouse for trained trees or a grapevine. Raspberries and blueberries fill the gaps. |
+| Salad | Find peas and cucumbers on the nets, then look for tomatoes, peppers and courgettes. |
+| Summer | Tall sweetcorn and climbing plants rise above pumpkins and watermelons. |
+| Allotment | Look for purple carrots if carrots were planted. Two different squash or melon vines share the front corners. |
+
+`planPatch(total, seed)` takes the number of distinct pictures and an unsigned 32-bit seed. It lays out the supports, pots, crops and flowering herbs. The five picture positions leave space for the largest toys. In `rows.js`, five to seven groups share the front bed according to the spread of each mature crop. The plan is the same for either game length.
+
+`calendar.js` keeps neighbours together where possible. Early answers start crops and later ones bring at least one to maturity. Each plant's timeline takes account of when it went in and how quickly its crop develops. Perennial fruit trees start with dormant branches. Potatoes start from a seed tuber, and berries arrive as young plants.
 
 The crop painters build the stems, leaf angles, flower positions, picking points and ripening times once from each plant’s own seed. They draw only while a plant is changing. The animation moves between stages earned through play. Waiting alone never advances to the next stage. Short rounds compress the timeline, and fast matching continues from the current drawing. Reduced motion paints each earned stage immediately.
 
 ## What to look for
 
-- The first pair of seed leaves gives way to true leaves. A cutaway shows fine roots and the swelling carrot, beetroot or radish. Lettuce and cabbage develop layered hearts.
+- Follow the fine roots in the cutaway. Carrots, parsnips, beetroot and radishes thicken around the primary root. Potatoes form at the tips of underground stems. Onions swell above a fan of roots.
+- Lettuce and cabbage hearts sit among wrapper leaves. The edible heads of broccoli and cauliflower are at different heights. Look for young leaves inside the coloured stalks of rainbow chard.
+- Apples grow on horizontal arms, pears on upright arms and plums on a fan. Watch for the first blossom to open in each cluster. Grapes hang in bunches from new shoots.
+- Strawberries send out runners, raspberries grow on canes and blueberries ripen in clusters. On a single branch you can see a flower, a blushing berry and ripe fruit at the same time.
+- Sweetcorn tassels appear above the leaves, with silk at the tips of the ears lower down. One or two ears open to show the kernels for picking.
 - [Peas](https://www.rhs.org.uk/plants/106216/pisum-sativum/details) grip a net with tendrils. [Scarlet runners](https://hort.extension.wisc.edu/articles/scarlet-runner-bean-phaseolus-coccineus/) twine around bamboo and open red flowers before the long pods develop.
 - [Tomato](https://plants.ces.ncsu.edu/plants/solanum-lycopersicum/), [sweet pepper](https://plants.ces.ncsu.edu/plants/capsicum-annuum-grossum-group/) and [aubergine](https://plants.ces.ncsu.edu/plants/solanum-melongena/) carry different leaves and flowers. The same stems then support the fruit.
 - [Pumpkins](https://www.rhs.org.uk/problems/courgette-marrow-pumpkin-and-squash) send out long runners. Early male flowers are followed by female flowers with a small green swelling behind each one. Younger fruit can still be green when the first pumpkin turns orange.
 
 This is an illustrated sequence, with sizes, spacing and timing adjusted for a child’s screen. Insects follow the available blossoms and leaves. They are visitors, so a player never needs to wait for a pollinator.
+
+## Checking a change
+
+Run `node --test src/patch/*.test.js` for the patch alone. The tests follow the canvas transforms to compare each ripe fruit with the location used for tapping and lifting. They also check growth, pruning and harvest across different seeds. After a production build, `npm run test:phone` resumes an almost finished patch, makes the final match, gathers the crop and opens the packets from the close view.
 
 See the [painting prompts](../assets/images/patch/prompts.md) for the original reference and sprite sheets.

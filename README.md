@@ -8,7 +8,7 @@ Drag a picture onto a matching flower or shell. You can also tap a picture and t
 | --- | --- | --- |
 | Garden | On the lawn | Creepers and flowers followed by a pond, a blossom tree, an orchard or a windmill |
 | Coral reef | Inside bubbles | Swimming fish, growing coral and a large visitor at the end |
-| Veg patch | Between the beds | Vegetables ripen for picking. Tap the basket to gather the harvest |
+| Veg patch | Between the beds | Pick fruit and vegetables, gather the rest in the basket and browse the illustrated packets |
 | Jungle · Amazon river | Drifting logs | Eggs hatch in a woven nest above the water |
 | Jungle · Forest creek | Flowering lily pads | Tadpoles grow legs and hop between leaves |
 | Jungle · Deep canopy | Hanging baskets | A caterpillar pupates and butterflies emerge |
@@ -19,6 +19,10 @@ Drag a picture onto a matching flower or shell. You can also tap a picture and t
 - The arrow returns to the picker. If you reload a tab during play, choose **Continue** to resume your last match.
 - After the last match, zoom in, save a postcard or press **Play again** to grow a new landscape.
 - On a phone, play upright with a picture tray or turn sideways to find pictures within the scene. The game follows the device’s reduced motion setting when a round starts.
+
+## Harvest a vegetable patch
+
+After the final match, watch a root vegetable lift out of the soil. Tap a ripe fruit, a pod or a vegetable to see its name. Tap the basket to gather everything, then tap again to see what grew. **Play again** rotates through four [planting plans](src/patch/README.md) with different crops, fruit trees and climbing plants.
 
 ## Explore a finished jungle
 

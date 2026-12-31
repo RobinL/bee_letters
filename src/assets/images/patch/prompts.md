@@ -1,6 +1,6 @@
 # Watercolours for the vegetable patch
 
-The built-in image generator used [the original garden](../background/garden.webp) as the painting reference. The scene uses the background and panel at canvas resolution, and the six transparent sheets as individual WebP cutouts. The menu thumbnail comes from the finished game.
+The built-in image generator used [the original garden](../background/garden.webp) as the painting reference. The scene uses the background and panel at canvas resolution. Individual WebP cutouts from the transparent sheets supply leaves, flowers, fruit and props. The menu thumbnail shows a partially picked allotment from the finished game (seed 4291).
 
 ## allotment
 
