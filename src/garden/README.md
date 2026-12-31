@@ -13,8 +13,10 @@ The garden belongs to one round. A new round starts bare with a new seed. The pl
 7. Reward the last answer with a pond on the newly vacant lawn. Check each bank design, including the frog's route from its rock to the lily pad. Leave during growth and check that the next round starts bare.
 8. Separate stems and hanging flower clusters at their attachment points. Watch a gust pass across the beds and check that roots stay planted and clusters swing from their branches.
 9. Move the pointer from one side to the other and brush the flowers. Check that the foreground shifts more than the pond, the letters stay fixed and the view settles after touch release.
-10. Start a round with reduced motion enabled. Check that the finished garden stays still when the pointer moves.
-11. Run `node --test` and `npm run build`. Play a whole round with drag and drop and check that the completed garden stays visible.
+10. Wait after the first answer. Watch the stem extend, the leaves unfurl and the individual petals open. Make a few quick matches and check that growth overlaps without holding up the next picture.
+11. Watch for the first bird landing on the feeder and its replacement after a pause. Check that the seed flights leave gaps and the dragonfly arrives only when there is water.
+12. Start a round with reduced motion enabled. Check that the finished garden stays still when the pointer moves.
+13. Run `node --test` and `npm run build`. Play a whole round with drag and drop and check that the completed garden stays visible.
 
 ## How the garden varies
 
@@ -22,10 +24,14 @@ The garden belongs to one round. A new round starts bare with a new seed. The pl
 
 Each patch has a separate seed. `botany.js` traces stems as quadratic curves. Every point has an arrival time so shoots, leaves and blooms can unfold in sequence. `rayFlowers.js` projects individual painted petals at different angles. `wildflowers.js` builds spires, hearts and lace from small florets. `climber.js` trains vines over branches and arches, and `trees.js` grows wood, foliage, blossom and fruit. `meadow.js` adds grass and distant greenery.
 
-To reproduce a layout in tests, call `planGarden(numberOfPictures, gardenRandom(seed))`. The matched letter flowers and the flight paths of the insects have their own variation.
+`rosettes.js` opens individual rays on daisies, sunflowers and copies of the matched flower. The copy keeps the letter flower's petal order and colours. `pendants.js` grows columbines and fuchsias on hooked stems. The planner considers the height of nearby flowers when it fits fern fronds and a dandelion clock into the foreground.
+
+To reproduce a layout in tests, call `planGarden(numberOfPictures, gardenRandom(seed))`. The matched letter flowers, feeder visits and insect flights have their own variation.
 
 ## How the garden moves
 
 `Garden.js` measures each stem or cluster once, then paints it into a cropped Phaser texture. Only growing plants need repainting. Once a plant matures, `breeze.js` rotates its layers around their roots or branches. Nearby plants share gusts, with a spring at each pivot to vary the response by species and length.
 
-The pond and its banks share the same parallax distance. The foreground moves farther, while the shed, fence, pictures and letters stay fixed. The game reads the reduced motion preference at the start of each round and paints whole patches immediately when enabled.
+The pond and its banks share the same parallax distance. The nearest plants move up to 3.2 pixels from centre, while the shed, fence, pictures and letters stay fixed. The game reads the reduced motion preference at the start of each round and paints whole patches immediately when enabled.
+
+The first correct answer opens the feeder. One bird visits at a time, with five species taking turns. One seed drifts above the fence at a time. A bee, a butterfly and a dragonfly take turns flying between perches, while a ladybird walks across a bloom. The dragonfly stays near the pond.

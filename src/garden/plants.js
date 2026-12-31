@@ -5,34 +5,25 @@ import { grove, meadow } from './meadow.js';
 import { gardenRandom } from './planting.js';
 import { makeTree } from './trees.js';
 import { makeWeb } from './web.js';
+import { dandelion, fern } from './groundCover.js';
 
-// Capture the incoming bloom before the orbit starts consuming its petal list.
-// One tiny painting can then be reused for a whole spray, even during rapid matches.
+// Save the layout before the bee starts consuming its petal list. Measurements
+// are fractions of the final diameter, shared by big blooms and tiny copies.
 export function copyBloom(textures, { style, upcoming }) {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 108;
-    const ctx = canvas.getContext('2d');
-    ctx.translate(54, 54);
-    const diameter = 104;
-    for (const slot of [...upcoming].sort((a, b) => a.ring - b.ring)) {
-        const image = textures.get(slot.texture).getSourceImage();
+    const petals = upcoming.map(({ texture, ring, angle }) => {
+        const image = textures.get(texture).getSourceImage();
         const aspect = image.width / image.height;
-        const { root, height } = petalSize(style, diameter, slot.ring, aspect, 1);
-        ctx.save();
-        ctx.rotate(slot.angle + Math.PI / 2);
-        ctx.drawImage(image, -height * aspect / 2, -root - height, height * aspect, height);
-        ctx.restore();
-    }
+        const { root, height } = petalSize(style, 1, ring, aspect, 1);
+        return { image, angle, ring, root, height, width: height * aspect };
+    });
     const centre = textures.get(centreTexture(style)).getSourceImage();
-    const size = diameter * style.centre;
-    ctx.drawImage(centre, -size / 2, -size / 2, size, size);
-    return canvas;
+    return { petals, centre, disk: style.centre };
 }
 
-// Plants inside the pots, a window box and a new occupant of the birdhouse.
+// Plants inside the pots and a window box.
 // The attachment points are the painted rims in cottage.webp.
 function plantShed(brush, species) {
-    const { stamp, pick, head, leaf, range } = brush;
+    const { head, leaf, range } = brush;
     flowerGroup(brush, species, 31, 51, -36, -24);
     flowerGroup(brush, 'echo', 41, 62, 78, -26);
     for (let i = 0; i < 8; i++) {
@@ -40,7 +31,6 @@ function plantShed(brush, species) {
         leaf('sprig', { x, y: -73, at: i * 0.04 }, range(13, 25), range(-0.7, 0.7));
         head(i % 3 ? 'rose' : 'daisy', { x, y: range(-92, -82), at: 0.39 + i * 0.043 }, range(7, 13));
     }
-    stamp(pick(['robin', 'bluetit']), { x: -160, y: -172, at: 0.77 }, 32, { flip: true, duration: 0.22 });
 }
 
 function undergrowth(brush, patch) {
@@ -59,6 +49,8 @@ function undergrowth(brush, patch) {
         stamp('sage', { x: 68 - patch.x, y: 768 - patch.y + 35 }, 160, { width: 207 });
         return;
     }
+    if (patch.detail === 'fern') return fern(brush, patch.shift, h);
+    if (patch.detail === 'clock') return dandelion(brush, patch.shift, h);
     const type = pick(['fern', 'round', 'sword', 'sprig', 'wheat']);
     for (let i = 0; i < 9; i++) {
         const x = range(-span / 2, span / 2);
@@ -114,7 +106,7 @@ function shadow(ctx, radius) {
 export function makePatch(patch, art, bloom, animated) {
     const { kind, x, y, height, width, species, insect } = patch;
     const random = gardenRandom(patch.seed);
-    const brush = makeBrush(random, key => key === 'echo' ? bloom : art(key), patch.tint);
+    const brush = makeBrush(random, art, patch.tint, bloom);
     const { stamp, range } = brush;
     let perch = { x: 0, y: -height * 0.72 };
     let tree, web;

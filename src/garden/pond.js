@@ -20,8 +20,8 @@ function plantBanks(scene, garden, random, reducedMotion, accent, frogSide) {
             else garden.add(image);
             if (!reducedMotion) {
                 image.setScale(0);
-                scene.tweens.add({ targets: image, delay: 760 + i * 80,
-                    duration: 720, scale, ease: 'Sine.easeOut' });
+                scene.tweens.add({ targets: image, delay: 1350 + i * 135,
+                    duration: 1610, scale, ease: 'Sine.easeInOut' });
             }
         }
     }
@@ -60,7 +60,7 @@ function addFrog(scene, garden, side, reducedMotion) {
             }
         });
     }
-    scene.time.delayedCall(3400, hop);
+    scene.time.delayedCall(5900, hop);
 }
 
 // Pairs of short brush strokes on the open water, behind the ducks. Reuse
@@ -130,7 +130,7 @@ export function revealPond(scene, offsetX, reducedMotion, random, accent, pool, 
     paddle(0);
     if (reducedMotion) return garden;
     garden.setAlpha(0).setScale(0.82 * scale);
-    scene.tweens.add({ targets: garden, delay: 350, duration: 1250, alpha: 1, scale, ease: 'Sine.easeOut' });
+    scene.tweens.add({ targets: garden, delay: 520, duration: 2550, alpha: 1, scale, ease: 'Sine.easeInOut' });
     scene.tweens.addCounter({ from: 0, to: 1, duration: 19500, repeat: -1, onUpdate: tween => paddle(tween.getValue()) });
     return garden;
 }

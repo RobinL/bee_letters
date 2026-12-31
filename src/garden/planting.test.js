@@ -104,6 +104,20 @@ test('the four pond layouts fit their banks and arch supports stay on land', () 
     assert.deepEqual(designs, new Set(['arbour', 'cove', 'orchard', 'meadow']));
 });
 
+test('seed heads and ferns get separate spaces in the foreground, clear of the web', () => {
+    for (const seed of seeds) {
+        const details = plan(17, seed).flat().filter(p => p.detail);
+        assert.deepEqual(details.map(p => p.detail).sort(), ['clock', 'fern', 'fern']);
+        for (const p of details) {
+            assert.equal(p.bed, 'near');
+            assert.ok(!p.web && Math.abs(p.shift) < p.width / 2);
+            for (const q of details) {
+                if (p !== q) assert.ok(Math.abs(p.x + p.shift - q.x - q.shift) > 134);
+            }
+        }
+    }
+});
+
 test('all tree, vine and flower families appear across different seeds', () => {
     const all = seeds.flatMap(seed => plan(24, seed).flat());
     const species = kinds => new Set(all.filter(p => kinds.includes(p.kind)).map(p => p.species));
@@ -112,5 +126,5 @@ test('all tree, vine and flower families appear across different seeds', () => {
         new Set(['honey', 'wisteria', 'rose', 'grape', 'clematis', 'sweetPea']));
     assert.deepEqual(species(['flowers']), new Set(['sunflower', 'poppy', 'tulip', 'iris', 'bluebell', 'daisy',
         'foxglove', 'rose', 'allium', 'echo', 'lupin', 'delphinium', 'queenAnne', 'bleedingHeart',
-        'cosmos', 'dahlia', 'coneflower']));
+        'cosmos', 'dahlia', 'coneflower', 'columbine', 'fuchsia']));
 });

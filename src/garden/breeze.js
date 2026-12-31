@@ -4,27 +4,29 @@ const clamp = n => Math.max(-1, Math.min(1, n));
 
 // How far the camera appears to travel across each plane, in game pixels.
 // Pots and distant foliage have exact attachment points in the background.
-const travel = { distance: 0, back: 1, bank: 2.5, front: 7, near: 11 };
+const travel = { distance: 0, back: 0.6, bank: 1.25, front: 2.4, near: 3.2 };
 
 function parallax({ kind, bed, y }) {
     if (kind === 'pots') return 0;
-    if (kind === 'bough') return 6;
-    if (bed === 'side') return 1 + 6 * (y / GARDEN_HEIGHT) ** 2;
+    if (kind === 'bough') return 2;
+    if (bed === 'side') return travel.back + (travel.front - travel.back) * (y / GARDEN_HEIGHT) ** 2;
     return travel[bed];
 }
 
 // A long cane lags behind the gust. A short flower springs back sooner.
 // Pendants turn in the opposite direction around their upper attachment.
 function flex(patch, length) {
-    if (length < 0) return patch.species === 'grape' ? -0.044 : -0.091;
-    if (patch.kind === 'tree') return patch.species === 'willow' ? 0.022 : 0.014;
-    if (patch.kind === 'bough') return 0.009;
-    if (patch.kind === 'climber') return 0.012;
-    if (patch.kind === 'understory') return patch.web ? 0 : 0.024;
-    if (patch.kind === 'meadow' || patch.kind === 'drift') return 0.036;
+    if (length < 0) return patch.species === 'grape' ? -0.032 : -0.065;
+    if (patch.kind === 'tree') return patch.species === 'willow' ? 0.016 : 0.01;
+    if (patch.kind === 'bough') return 0.006;
+    if (patch.kind === 'climber') return 0.009;
+    if (patch.kind === 'meadow' || patch.kind === 'drift') return 0.017;
     if (patch.kind !== 'flowers') return 0;
     const stiff = ['sunflower', 'rose', 'dahlia'].includes(patch.species);
-    return (stiff ? 0.039 : 0.062) * Math.min(1, length / 132);
+    // Cap travel at the tip. A tall flower right in front of the player
+    // should never sweep across its neighbours during a drag.
+    const limit = patch.bed === 'front' ? 4.5 : 6.5;
+    return Math.min(stiff ? 0.024 : 0.038, limit / length) * Math.min(1, length / 110);
 }
 
 export class Breeze {
@@ -43,9 +45,10 @@ export class Breeze {
     // The three waves travel across the whole garden. Nearby stalks catch
     // the same gust, with smaller ripples passing through between gusts.
     wind(x, y) {
-        const t = this.time;
+        const t = this.time * 0.69;
         const phase = this.phase;
-        const swell = 0.74 + 0.26 * Math.sin(0.57 * t - 0.002 * x + phase);
+        const swell = 0.57 + 0.29 * Math.sin(0.57 * t - 0.002 * x + phase)
+            + 0.14 * Math.sin(0.91 * t - 0.003 * x);
         return swell * (0.68 * Math.sin(1.32 * t - 0.0058 * x + 0.0027 * y + phase)
             + 0.32 * Math.sin(2.13 * t - 0.009 * x - 0.004 * y)
             + 0.14 * Math.sin(3.76 * t - 0.022 * x + 0.011 * y + phase));
@@ -78,12 +81,12 @@ export class Breeze {
         const y = pointer.y;
         const aimX = active ? clamp(x * 2 / GARDEN_WIDTH - 1) : 0;
         const aimY = active ? clamp(y * 2 / GARDEN_HEIGHT - 1) : 0;
-        const ease = 1 - Math.exp(-3.8 * dt);
+        const ease = 1 - Math.exp(-2.7 * dt);
         this.lookX += (aimX - this.lookX) * ease;
         this.lookY += (aimY - this.lookY) * ease;
         for (const plane of this.planes) {
             plane.dx = -plane.distance * this.lookX;
-            plane.dy = -plane.distance * this.lookY * 0.42;
+            plane.dy = -plane.distance * this.lookY * 0.28;
             plane.object.setPosition(plane.x + plane.dx, plane.y + plane.dy);
         }
 
@@ -94,8 +97,8 @@ export class Breeze {
         this.cursorX = active ? x : null;
         for (const stem of this.stems) {
             const reach = active ? Math.max(0, 1 - ((x - stem.x) ** 2 + (y - stem.y) ** 2) / 150 ** 2) : 0;
-            const flutter = 0.14 * Math.sin(this.time * 3.1 + stem.phase);
-            const force = this.wind(stem.x, stem.y) + flutter + 0.84 * this.push * reach;
+            const flutter = 0.065 * Math.sin(this.time * 2.1 + stem.phase);
+            const force = this.wind(stem.x, stem.y) + flutter + 0.53 * this.push * reach;
             const target = stem.bend * clamp(force);
             const spring = stem.speed * (target - stem.object.rotation);
             stem.velocity += dt * stem.speed * (spring - 1.4 * stem.velocity);

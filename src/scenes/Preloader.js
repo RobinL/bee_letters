@@ -9,7 +9,7 @@ import flowerBg from '../assets/images/background/flower_background.png';
 
 const gardenArt = import.meta.glob([
     '../assets/images/garden/*.webp',
-    '!../assets/images/garden/{ground,shed,greenhouse,gate,birdhouse,trunk}.webp'
+    '!../assets/images/garden/{ground,shed,greenhouse,gate,birdhouse,trunk,bluetit,robin}.webp'
 ], {
     eager: true,
     import: 'default'

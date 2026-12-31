@@ -1,6 +1,7 @@
+import { paintSeeds, seedDrift, seedFrames } from './seeds.js';
+
 const ATLAS = 'garden-wildlife';
 const INK = '#453c33';
-const ARRIVALS = [0.10, 0.28, 0.48, 0.70, 0.92];
 const WINGS = [
     ['#89c8e1', '#c5e7f3'],
     ['#efaa51', '#ffe991'],
@@ -12,7 +13,7 @@ const WINGS = [
 // centre of its frame, so a flutter only needs to move two small images.
 function paintAtlas(textures) {
     const size = 128;
-    const atlas = textures.createCanvas(ATLAS, size * (3 + WINGS.length), size);
+    const atlas = textures.createCanvas(ATLAS, size * (6 + WINGS.length + seedFrames), size);
     const ctx = atlas.context;
     let slot = 0;
     function frame(name) {
@@ -55,6 +56,37 @@ function paintAtlas(textures) {
     pen('M0 0C-8 -1 -23 -14 -14 -19C-5 -24 1 -6 0 0', '#f8fcf4df', '#736c59');
     pen('M-2 -3Q-4 -8 -11 -14M-6 -9l-1 -5', null, '#a3bdba', 0.8);
 
+    frame('ladybird');
+    pen('M-7 -6l-5 -2 -1 -3M-9 0l-6 1M-8 5l-4 3 1 3M-3 -10l-3 -5', null, INK, 1.6);
+    pen('M7 -6l5 -2 1 -3M9 0l6 1M8 5l4 3 -1 3M3 -10l3 -5', null, INK, 1.6);
+    spot(0, -8, 5.6);
+    spot(-3, -10, 1.5, '#fff5cc');
+    spot(3, -10, 1.5, '#fff5cc');
+    pen('M0 -8C-13 -10 -14 12 0 12C14 12 13 -10 0 -8', '#e4492b');
+    pen('M0 -8L0 12', null, '#722e28');
+    spot(0, -6, 2.4);
+    for (const side of [-1, 1]) {
+        spot(5 * side, -3, 1.9);
+        spot(7 * side, 3, 1.8);
+        spot(3 * side, 7, 2);
+    }
+    pen('M-7 0Q-7 -4 -4 -6', null, '#ffe0aa', 1.5);
+
+    frame('dragonfly');
+    pen('M-2 4Q-3 17 0 28Q3 17 2 4', '#469baa');
+    for (let i = 9; i < 26; i += 4) pen(`M-1.6 ${i}h3.2`, null, '#274656', 1.4);
+    pen('M0 -7C-6 -7 -5 6 0 8C5 6 6 -7 0 -7', '#258a89');
+    pen('M-2 0L-1 -4M-1 4L-1 6', null, '#bee695', 1.5);
+    for (const side of [-1, 1]) {
+        spot(side * 2.8, -8, 3.9);
+        spot(side * 2.8, -8, 3, '#579e89');
+        spot(side * 2.8 - 1, -9, 1.3, '#fefaca');
+    }
+    frame('dragonfly-wing');
+    pen('M0 2C9 1 24 -17 29 -10Q32 -3 0 2M0 3Q26 -1 27 7Q26 14 0 3', '#f3ffffac', '#567879');
+    pen('M5 1L28 -9M7 4L25 7M19 -5L22 -3M16 5L20 3', null, '#78a8a8', 0.8);
+    pen('M24 -11L27 -11M22 3L24 4', null, '#a9643b', 1.6);
+
     frame('butterfly');
     pen('M0 -5Q-3 -17 -9 -19M0 -5Q4 -18 9 -19', null);
     spot(-9, -19, 1.4);
@@ -80,6 +112,7 @@ function paintAtlas(textures) {
         spot(14, 9, 1.3);
         spot(12, -9, 1.4, '#ffffffae');
     });
+    paintSeeds(frame, pen, spot);
     // Fine, broken flecks of light and shade on the painted areas only.
     ctx.resetTransform();
     ctx.globalCompositeOperation = 'source-atop';
@@ -90,44 +123,16 @@ function paintAtlas(textures) {
     atlas.refresh();
 }
 
-// A tiny pair of dandelion seeds drifts over the fence, even while the
-// garden is bare. Keep their flight well above the picture area.
-function dandelions(scene, offsetX, breeze) {
-    const seeds = [0, 1].map(i => {
-        const seed = scene.add.graphics().setDepth(-2).setAlpha(0);
-        seed.lineStyle(1.25, 0x735332, 0.8).lineBetween(0, 0, 0, 10);
-        seed.fillStyle(0x905333).fillEllipse(0, 12, 3.4, 6);
-        for (let j = -6; j <= 6; j++) {
-            const x = Math.sin(j * 0.235) * 12, y = -Math.cos(j * 0.19) * 9;
-            seed.lineStyle(1, 0xfffcec, 0.85).lineBetween(0, 0, x, y);
-            seed.fillStyle(0xfffcec, 0.88).fillCircle(x, y, 1.2);
-        }
-        return seed.setScale(1 - i * 0.24);
-    });
-    return () => {
-        const t = breeze.time;
-        for (const [i, seed] of seeds.entries()) {
-            const age = (t + i * 1.5) % 22;
-            if (age > 14) {
-                seed.setVisible(false);
-                continue;
-            }
-            const x = 49 + age * 47 + i * 17;
-            const y = 103 + 4 * age - 33 * i + 23 * Math.sin(age * 0.69 + i + breeze.phase);
-            const gust = breeze.wind(x, y);
-            seed.setVisible(true).setPosition(offsetX + x + 16 * gust - 4 * breeze.lookX, y)
-                .setRotation(0.42 + 0.45 * gust + 0.24 * Math.sin(1.85 * age))
-                .setAlpha(0.8 * Math.min(1, age / 2, (14 - age) / 3));
-        }
-    };
-}
-
 export function createWildlife(scene, offsetX, width, height, random, reducedMotion, breeze) {
     const visitors = [];
     const perches = [];
-    const driftSeeds = reducedMotion ? null : dandelions(scene, offsetX, breeze);
-    const colours = Math.floor(random() * WINGS.length);
     const choose = list => list[Math.floor(random() * list.length)];
+    const pollinators = random() < 0.5 ? ['bee', 'butterfly'] : ['butterfly', 'bee'];
+    let nextFlight = 0;
+    paintAtlas(scene.textures);
+    const image = name => scene.add.image(0, 0, ATLAS, name);
+    const seed = reducedMotion ? null : image('dandelion').setDepth(-2).setAlpha(0);
+    const driftSeeds = seed && seedDrift(seed, offsetX, breeze, random);
     const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
     const clear = point => visitors.every(v => distance(v.to, point) > 90);
 
@@ -137,7 +142,7 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
         const cherry = patch.species === 'cherry';
         const family = cherry || patch.species === 'rose' ? 'cosmos'
             : patch.species === 'wisteria' ? 'flax' : 'daisy';
-        const pieces = Array.from({ length: 9 }, () => {
+        const pieces = Array.from({ length: 5 }, () => {
             const x = cherry ? patch.x + (random() - 0.5) * patch.height * 0.58 : 35 + random() * (patch.width - 35);
             const y = cherry ? patch.y - patch.height * (0.6 + random() * 0.26) : 21 + random() * 37;
             const sprite = scene.add.image(offsetX + x, y, 'bloom-' + family + '-petal-' + choose([1, 2, 3]));
@@ -145,7 +150,7 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
             return { sprite, x, y, delay: random() * 0.38, phase: random() * 6.28 };
         });
         scene.tweens.addCounter({
-            from: 0, to: 1, duration: 3900,
+            from: 0, to: 1, duration: 4800,
             onUpdate(tween) {
                 for (const { sprite, x, y, delay, phase } of pieces) {
                     const t = Math.max(0, Math.min(1, (tween.getValue() - delay) / 0.62));
@@ -164,34 +169,49 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
         // Keep flights along one border at a time, clear of the draggable pictures.
         x = Math.max(46, Math.min(x, width - 46));
         y = Math.max(62, Math.min(y - 18, height - 43));
-        const side = y < 192 ? 'top' : y > height - 168 ? 'bottom'
+        const side = patch.bed === 'bank' ? 'bank' : y < 192 ? 'top' : y > height - 168 ? 'bottom'
             : x < 105 ? 'left' : x > width - 105 ? 'right' : null;
         if (!side) return;
         if (x > width - 350) y = Math.max(90, y);
         const to = { x, y, side, plane };
         perches.push(to);
-        const index = visitors.length;
-        if (index === ARRIVALS.length || progress < ARRIVALS[index] || !clear(to)) return;
+        if (!clear(to)) return;
 
-        if (!index) paintAtlas(scene.textures);
-        const bee = index % 2 === 1;
-        const wing = bee ? 'bee-wing' : 'wing' + ((colours + index / 2) % WINGS.length);
-        const image = name => scene.add.image(0, 0, ATLAS, name);
-        const back = image(wing);
-        const front = image(wing);
-        const body = image(bee ? 'bee' : 'butterfly');
-        const group = scene.add.container(offsetX + x, y, bee ? [back, body, front] : [back, front, body]);
-        group.setDepth(-1).setScale((0.37 + random() * 0.14) * (side === 'top' ? 0.8 : 1));
-        if (bee) {
-            back.setPosition(-2, -3).setRotation(0.8);
-            front.setPosition(-2, -2);
+        // A single visitor of each kind. Reserve the new pond for the
+        // dragonfly and give the ladybird a real flower to walk on.
+        const seen = kind => visitors.some(v => v.kind === kind);
+        let kind;
+        if (side === 'bank') kind = 'dragonfly';
+        else if (progress >= 0.53 && patch.kind === 'flowers' && !seen('ladybird')) kind = 'ladybird';
+        else if (progress >= 0.10 && !seen(pollinators[0])) kind = pollinators[0];
+        else if (progress >= 0.31) kind = pollinators[1];
+        if (!kind || seen(kind)) return;
+
+        const body = image(kind);
+        const group = scene.add.container(offsetX + x, y, [body]).setDepth(-1);
+        const scale = (0.35 + random() * 0.09) * (side === 'top' ? 0.82 : 1);
+        group.setScale(kind === 'ladybird' ? scale * 0.86 : scale);
+        let back, front;
+        if (kind === 'ladybird') {
+            group.y += 18;
         } else {
-            back.setFlipX(true);
+            const wing = kind === 'butterfly' ? 'wing' + Math.floor(random() * WINGS.length) : kind + '-wing';
+            back = image(wing);
+            front = image(wing);
+            group.addAt(back, 0);
+            if (kind === 'bee') {
+                back.setPosition(-2, -3).setRotation(0.8);
+                front.setPosition(-2, -2);
+                group.add(front);
+            } else {
+                back.setFlipX(true);
+                group.addAt(front, 1);
+            }
         }
         group.setRotation(random() * 0.6 - 0.3);
         if (!reducedMotion) group.setAlpha(0);
-        visitors.push({ group, back, front, bee, from: to, to, age: 0, elapsed: 0,
-            phase: random() * 6.28, flight: 0, pause: 900 + random() * 1700 });
+        visitors.push({ group, back, front, kind, from: to, to, age: 0, elapsed: 0,
+            phase: random() * 6.28, flight: 0, pause: 2600 + random() * 3600 });
     }
 
     // Follow a perch as its stem bends, fading the influence of the old
@@ -208,40 +228,62 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
         for (const v of visitors) {
             v.elapsed += delta;
             v.age += delta;
-            if (v.elapsed >= v.flight + v.pause) {
-                const nearby = perches.filter(p => p.side === v.to.side && distance(v.to, p) < 580 && clear(p));
+            const time = v.age / 1000 + v.phase;
+            v.group.setAlpha(Math.min(1, v.age / 1200));
+            if (v.kind === 'ladybird') {
+                // Take a few tiny steps along the bloom, then rest.
+                const step = Math.tanh(3 * Math.sin(time * 0.49));
+                v.group.setPosition(offsetX + perchX(v.to) + 4 * step, v.to.y + v.to.plane.dy + 18 - step * 2);
+                v.group.rotation = 0.65 + step * 0.4 + 0.12 * Math.sin(17 * time) * (1 - step * step);
+                continue;
+            }
+
+            const bee = v.kind === 'bee', dragonfly = v.kind === 'dragonfly';
+            if (v.elapsed >= v.flight + v.pause && breeze.time >= nextFlight) {
+                const nearby = perches.filter(p => p.side === v.to.side && distance(v.to, p) < 440 && clear(p));
                 v.from = v.to;
                 if (nearby.length) v.to = choose(nearby);
                 v.elapsed = 0;
-                v.pause = 1800 + random() * 2700;
-                v.flight = distance(v.from, v.to) * (v.bee ? 8 : 11);
-                if (v.bee && v.flight) v.group.scaleX = Math.sign(v.to.x - v.from.x || 1) * v.group.scaleY;
+                v.pause = 4200 + random() * 5100;
+                v.flight = distance(v.from, v.to) * (dragonfly ? 7 : bee ? 10 : 14);
+                if (v.flight) {
+                    // Only one insect crosses the garden at once.
+                    nextFlight = breeze.time + v.flight / 1000 + 1.2 + random() * 2.2;
+                    if (bee) v.group.scaleX = Math.sign(v.to.x - v.from.x || 1) * v.group.scaleY;
+                }
             }
             const t = v.flight ? Math.min(1, v.elapsed / v.flight) : 1;
             const arc = Math.sin(t * Math.PI);
             const blend = 0.5 - 0.5 * Math.cos(t * Math.PI);
-            const time = v.age / 1000 + v.phase;
-            const x = perchX(v.from) * (1 - blend) + perchX(v.to) * blend + 5 * Math.sin(3 * time);
-            const lift = v.to.side === 'bottom' ? 15 : 24;
+            const x = perchX(v.from) * (1 - blend) + perchX(v.to) * blend + (1.4 + 3 * arc) * Math.sin(2.7 * time);
+            const lift = dragonfly ? 36 : v.to.side === 'bottom' ? 12 : 20;
             // Dip gently below the volume and back controls on the upper right.
             const ceiling = Math.min(87, 87 + (x - width + 350) * 0.4);
             const y = Math.max(ceiling, (v.from.y + v.from.plane.dy) * (1 - blend)
-                + (v.to.y + v.to.plane.dy) * blend - arc * lift + 4 * Math.cos(time * (v.bee ? 6 : 4)));
-            v.group.setPosition(offsetX + x, y).setAlpha(Math.min(1, v.age / 600));
-            v.group.rotation = 0.18 * Math.sin(3 * time) + (v.bee ? -0.15 : 0.58 * arc * Math.sign(v.to.x - v.from.x));
-            if (v.bee) {
-                const beat = Math.cos(42 * time);
+                + (v.to.y + v.to.plane.dy) * blend - arc * lift + (1.5 + 2 * arc) * Math.cos(time * (bee ? 5 : 3)));
+            v.group.setPosition(offsetX + x, y);
+            const direction = Math.sign(v.to.x - v.from.x);
+            if (dragonfly) {
+                v.group.rotation = 0.3 * Math.sin(time) + 1.36 * arc * direction;
+                const beat = (0.07 + 0.2 * arc) * Math.sin(39 * time);
+                v.front.rotation = beat;
+                v.back.rotation = -beat;
+            } else if (bee) {
+                v.group.rotation = -0.15 + 0.12 * Math.sin(3 * time);
+                const beat = Math.cos(42 * time) * (0.48 + 0.52 * arc);
                 v.front.rotation = 0.38 * beat;
                 v.back.rotation = 0.8 + 0.22 * beat;
             } else {
-                v.back.scaleX = v.front.scaleX = 0.80 + 0.18 * Math.sin(4 * time) - arc * (0.26 + 0.25 * Math.sin(18 * time));
+                v.group.rotation = 0.12 * Math.sin(2 * time) + 0.58 * arc * direction;
+                v.back.scaleX = v.front.scaleX = 0.80 + 0.14 * Math.sin(2.6 * time) - arc * (0.26 + 0.25 * Math.sin(18 * time));
             }
         }
     }
 
     function destroy() {
         for (const v of visitors) v.group.destroy();
-        if (visitors.length) scene.textures.remove(ATLAS);
+        seed?.destroy();
+        scene.textures.remove(ATLAS);
         visitors.length = perches.length = 0;
     }
     return { visit, update, destroy };

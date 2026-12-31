@@ -3,6 +3,7 @@ import { copyBloom, makePatch } from './plants.js';
 import { createWildlife } from './wildlife.js';
 import { revealPond } from './pond.js';
 import { Breeze } from './breeze.js';
+import { createBirds } from './birds.js';
 
 // Measure each painted silhouette once at quarter scale. A flower stem and
 // a whole tree can share the same patch, but need very different sizes of
@@ -47,7 +48,7 @@ function carryPetal(scene, flower, x, y) {
     const atX = t => start + (x - start) * t;
     const atY = t => flower.y + (y - flower.y) * t - Math.sin(Math.PI * t) * lift;
     scene.tweens.addCounter({
-        from: 0, to: 1, duration: 810, ease: 'Sine.easeInOut',
+        from: 0, to: 1, duration: 960, ease: 'Sine.easeInOut',
         onUpdate(tween) {
             const t = tween.getValue();
             petal.setPosition(atX(t), atY(t)).setRotation(t * 7);
@@ -89,6 +90,7 @@ export default class Garden {
         // Flights must never advance the random stream used for future plants.
         this.wildlife = createWildlife(scene, offsetX, GARDEN_WIDTH, GARDEN_HEIGHT,
             gardenRandom(seed ^ 0x7f71b9cd), this.reducedMotion, this.breeze);
+        this.birds = createBirds(scene, offsetX, gardenRandom(seed ^ 0x5b183ca3), this.reducedMotion);
     }
 
     grow(flower) {
@@ -100,7 +102,10 @@ export default class Garden {
             carryPetal(this.scene, flower, this.offsetX + x, Math.min(y, GARDEN_HEIGHT - 30));
         }
         patches.forEach((patch, i) => {
-            this.plant(patch, bloom, progress, 580 + i * (patch.bed === 'bank' ? 87 : 145));
+            // Lead with the patch the petal landed on. The rest of the bed
+            // follows in a ripple, even if the next answer arrives quickly.
+            const lag = patch.bed === 'bank' ? 195 : 360;
+            this.plant(patch, bloom, progress, 820 + i * lag);
         });
         if (progress === 1) {
             const { seed, accent, pool } = patches[0];
@@ -142,7 +147,8 @@ export default class Garden {
         if (this.reducedMotion) {
             render(1);
         } else {
-            const duration = ['tree', 'climber', 'bough', 'arch'].includes(kind) || patch.web ? 2040 : 1470;
+            const woody = ['tree', 'climber', 'bough', 'arch'].includes(kind);
+            const duration = (woody || patch.web ? 3920 : 2420) + 6 * patch.height + 360 * patch.seed / 2 ** 32;
             this.growing.push({ render, elapsed: -delay, duration, nextFrame: 0 });
         }
     }
@@ -184,11 +190,13 @@ export default class Garden {
             if (t === 1) this.growing.splice(i, 1);
         }
         this.wildlife.update(delta);
+        if (this.answered) this.birds.update(delta);
     }
 
     destroy() {
         this.breeze = null;
         this.wildlife.destroy();
+        this.birds.destroy();
         this.growing.length = 0;
         this.textures.forEach(key => this.scene.textures.remove(key));
     }

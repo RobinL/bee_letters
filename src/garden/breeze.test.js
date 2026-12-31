@@ -19,12 +19,12 @@ test('the nearest leaves move furthest and touch release returns every plane to 
     const pots = breeze.plane(object(), { bed: 'back', kind: 'pots' });
     Object.assign(pointer.activePointer, { x: 1792, y: 768, wasTouch: true, isDown: true });
     advance(breeze, pointer, 90);
-    assert.ok(near.dx < -10 && near.dx >= -11);
+    assert.ok(near.dx < -3 && near.dx >= -3.2);
     assert.ok(near.dy < pond.dy && near.dx < pond.dx && pond.dx < 0);
     assert.equal(pots.object.x, 800);
     assert.equal(pots.object.y, 430);
     pointer.activePointer.isDown = false;
-    advance(breeze, pointer, 150);
+    advance(breeze, pointer, 210);
     for (const plane of [near, pond]) {
         assert.ok(Math.abs(plane.object.x - 800) < 0.001);
         assert.ok(Math.abs(plane.object.y - 430) < 0.001);
@@ -58,10 +58,27 @@ test('brushing a flower only disturbs nearby stems and the effect fades', () => 
     advance(breeze, pointer, 60);
     pointer.activePointer.x += 110;
     advance(breeze, pointer, 11);
-    assert.ok(near.rotation > far.rotation + 0.01);
+    assert.ok(near.rotation > far.rotation + 0.002);
     pointer.isOver = false;
     advance(breeze, pointer, 120);
     assert.ok(Math.abs(near.rotation - far.rotation) < 0.0001);
+});
+
+test('even the tallest front stems stay within five pixels and low ground cover stays rooted', () => {
+    const breeze = new Breeze(448, 741);
+    const pointer = input();
+    const bloom = { rotation: 0 }, leaves = { rotation: 0 };
+    const tall = { ...patch, height: 235, bed: 'front' };
+    breeze.hinge(bloom, tall);
+    breeze.hinge(leaves, { ...tall, kind: 'understory', bed: 'near' });
+    let peak = 0;
+    for (let i = 0; i < 1800; i++) {
+        pointer.activePointer.x = 1120 + 160 * Math.sin(i / 23);
+        breeze.update(1000 / 60, pointer);
+        peak = Math.max(peak, Math.abs(Math.sin(bloom.rotation) * tall.height));
+    }
+    assert.ok(peak > 1 && peak < 5);
+    assert.equal(leaves.rotation, 0);
 });
 
 test('each joint keeps its own brush strokes and leaves the undergrowth separate', () => {
