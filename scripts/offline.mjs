@@ -47,10 +47,11 @@ for (const [letter, names] of Object.entries({ ...itemVoices, alphabet: standalo
     include(`assets/voice/mp3/${letter}.mp3`);
 }
 
+const notices = readFileSync('public/third-party-notices.txt', 'utf8');
 const html = readFileSync('index.html', 'utf8')
     .replace(/<link [^>]*>/g, '')
     .replace(/<script(?! type="module")[^>]*>[\s\S]*?<\/script>/g, '')
-    .replace('</head>', () => '<style>' + css + '</style></head>')
+    .replace('</head>', () => '<style>' + css + '</style>\n<script type="text/plain" id="licences">\n' + notices + '</script>\n</head>')
     .replace('<script type="module" src="/src/main.js"></script>', () =>
         '<script type="module">window.beeRecordings=' + JSON.stringify(sounds) + ';\n'
         + js.replace(/<\/script/gi, '<\\/script') + '</script>');
