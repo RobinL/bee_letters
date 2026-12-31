@@ -113,7 +113,7 @@ export default defineConfig(({ mode, command }) => {
                             }
                         },
                         {
-                            urlPattern: /\/assets\/voice\/[^/]+\/[^/]+\.webm$/,
+                            urlPattern: /\/assets\/voice(?:-mp3)?\/[^/]+\/[^/]+\.(?:webm|mp3)$/,
                             handler: 'NetworkFirst',
                             options: { rangeRequests: true }
                         },

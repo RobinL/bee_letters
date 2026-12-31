@@ -8,6 +8,12 @@ import { stopMusic } from '../music.js';
 import flowerBg from '../assets/images/background/flower_background.png';
 
 const status = document.getElementById('loading-status');
+// Phaser probes WebM/Vorbis. Check the codec used by our recordings directly.
+const supportsOpus = Boolean(document.createElement('audio').canPlayType('audio/webm; codecs="opus"'));
+
+function voiceUrl(path) {
+    return supportsOpus ? `assets/voice/${path}.webm` : `assets/voice-mp3/${path}.mp3`;
+}
 
 function roundAssets(letters) {
     const images = new Map(), voices = new Map();
@@ -15,12 +21,12 @@ function roundAssets(letters) {
         const url = getItemImageUrl(letter, name);
         if (url) images.set(key, url);
         if (LETTER_ITEM_VOICES[letter]?.includes(name)) {
-            voices.set(`voice_${key}`, `assets/voice/${letter}/${name}.webm`);
+            voices.set(`voice_${key}`, voiceUrl(`${letter}/${name}`));
         }
     }
     for (const sound of letters) {
         if (STANDALONE_VOICES.includes(sound)) {
-            voices.set(`voice_letter_${sound}`, `assets/voice/alphabet/${sound}.webm`);
+            voices.set(`voice_letter_${sound}`, voiceUrl(`alphabet/${sound}`));
         }
     }
     return { images, voices };
@@ -48,14 +54,10 @@ export default class Preloader extends Phaser.Scene {
         loadGardenArt(this.load);
         if (!this.textures.exists('flower_bg')) this.load.image('flower_bg', flowerBg);
 
-        // Phaser checks WebM/Vorbis. These recordings are WebM/Opus,
-        // which some mobile browsers can play without Vorbis support.
         const audio = this.game.device.audio;
-        if (!audio.webm && document.createElement('audio').canPlayType('audio/webm; codecs="opus"')) {
-            audio.webm = true;
-        }
+        if (supportsOpus) audio.webm = true;
         const current = roundAssets(letters);
-        if (!audio.webm) current.voices.clear();
+        if (!supportsOpus && !audio.mp3) current.voices.clear();
         loadRoundAssets(this.load, this.previous, current);
         this.previous = current;
     }
