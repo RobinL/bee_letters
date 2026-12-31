@@ -1,5 +1,5 @@
 import { gardenRandom } from './planting.js';
-import { painting } from './painting.js';
+import { painting, releasePainting } from './painting.js';
 import { hatch } from './finales/nest.js';
 import { makeBlossom } from './finales/blossom.js';
 import { makeOrchard } from './finales/orchard.js';
@@ -106,10 +106,13 @@ export function revealEnding(garden, kind, seed, requested) {
     const group = scene.add.container(offsetX, 0).setDepth(-4.35);
     breeze?.plane(group, { bed: 'bank' });
     const left = 128, top = 32;
-    const texture = canvas(garden, 'garden-ending', 1008, 576, garden.paintScale);
-    const ctx = texture.context;
-    ctx.translate(-left, -top);
-    const image = scene.add.image(left, top, texture.key).setScale(1 / garden.paintScale).setOrigin(0);
+    // The finale spans most close views. Finish it once at 1512 × 864 so
+    // panning can reuse the same bark, flowers and foliage at every zoom.
+    // Growing frames keep the smaller texture and its incremental tree layers.
+    const finalScale = 1.5;
+    const scale = garden.reducedMotion || garden.instant ? finalScale : garden.paintScale;
+    let texture = canvas(garden, 'garden-ending', 1008, 576, scale);
+    const image = scene.add.image(left, top, texture.key).setScale(1 / scale).setOrigin(0);
     group.add(image);
     const live = !garden.reducedMotion;
     const chicks = live && nest ? hatch(garden, group, nest) : null;
@@ -120,19 +123,21 @@ export function revealEnding(garden, kind, seed, requested) {
     let progress = 0;
     garden.animate(t => {
         progress = t;
-        ctx.clearRect(left, top, texture.width, texture.height);
+        if (t === 1 && scale !== finalScale) {
+            // Keep one backing store and the same key in garden.textures.
+            releasePainting(scene.textures, texture.key);
+            texture = painting(scene.textures, texture.key, texture.width, texture.height, finalScale);
+            image.setTexture(texture.key).setScale(1 / finalScale).setOrigin(0);
+        }
+        const ctx = texture.context;
+        ctx.clearRect(0, 0, texture.width, texture.height);
         ctx.save();
+        ctx.translate(-left, -top);
         ctx.imageSmoothingQuality = t < 1 ? 'low' : 'high';
         paint(ctx, t, t === 1 && movable);
         ctx.restore();
         texture.refresh();
         if (t === 1) {
-            // Recreate the same seeded finale only on demand. Never replay
-            // the harvest, nest or visiting animals when the camera moves.
-            scene.detail?.track(image, pen => {
-                pen.translate(-left, -top);
-                designEnding(scene.textures, kind, seed, garden.place.light, variant).paint(pen, 1, movable);
-            })(true);
             // Keep the live parts and the finished image. The many little
             // source canvases for bark, flowers and grain can now be freed.
             paint = null;
