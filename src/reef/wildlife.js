@@ -6,6 +6,7 @@ import { randomStream } from './random.js';
 import { createMigrations, passage } from './migrations.js';
 import { createShoals } from './shoals.js';
 import { dangerAt } from './escape.js';
+import { cleaningStation } from './cleaning.js';
 import { planResidents } from './residents.js';
 import { releasePainting } from '../garden/painting.js';
 
@@ -40,9 +41,10 @@ export function nearestAnimal(animals, x, y, radius = 0) {
     return winner ? sighting(winner) : null;
 }
 
-export function createWildlife(scene, offsetX, seed, reducedMotion, plan) {
+export function createWildlife(scene, offsetX, seed, reducedMotion, plan, invertebrates) {
     const random = randomStream(seed);
     const homes = planResidents(plan, seed);
+    const station = reducedMotion ? null : cleaningStation(plan, homes);
     const rigs = new Map();
     const residents = [];
     const animals = [];
@@ -128,14 +130,17 @@ export function createWildlife(scene, offsetX, seed, reducedMotion, plan) {
         // clownfish stays close to home. Grazers take short bites off the
         // rocks, lifting their noses between visits.
         const clown = kind === 'clown';
+        const client = station?.client === home;
         const grazer = kind === 'parrot' || kind === 'tang';
         const refugeX = Math.max(size / 2, Math.min(WIDTH - size / 2, patch.x));
         const refugeY = Math.min(717, patch.y - patch.height * 0.34);
         let age = instant && !reducedMotion ? 1 : 0, hide = 0;
         function swim(dt, pointer) {
             age += dt;
-            const startled = (pointer && Math.hypot(pointer.x - x, pointer.y - y) < 85)
-                || migrations.visitors.some(v => v.alpha > 0.1 && dangerAt(x, y, v) > 0.2);
+            const ax = client ? x + (station.x - x) * station.mix : x;
+            const ay = client ? y + (station.y - y) * station.mix : y;
+            const startled = (pointer && Math.hypot(pointer.x - ax, pointer.y - ay) < 85)
+                || migrations.visitors.some(v => v.alpha > 0.1 && dangerAt(ax, ay, v) > 0.2);
             if (startled) hide += (1 - hide) * (1 - Math.exp(-dt * 8));
             else hide *= Math.exp(-dt * (clown ? 1.2 : 1.9));
             const t = phase + pace * age;
@@ -144,6 +149,18 @@ export function createWildlife(scene, offsetX, seed, reducedMotion, plan) {
             const px = x + (side ? 12 : clown ? 21 : 42) * Math.sin(t);
             const py = y + (side ? 22 : 9) * Math.sin(1.6 * t) + 4 * Math.sin(3 * t) + 13 * bite;
             const pitch = (side ? 0.24 : 0.1) * Math.cos(t * 1.6) + 0.42 * bite + 0.33 * hide;
+            if (client && invertebrates?.shrimp) {
+                const shrimp = invertebrates.shrimp;
+                shrimp.visit = station.step(dt, shrimp.ready, startled || hide > 0.3);
+                const { mix, face, lift, sway } = station;
+                if (mix > 0) {
+                    const arc = 4 * mix * (1 - mix);
+                    pose(px + (station.x - px) * mix, py + (station.y - py) * mix - 42 * arc + sway,
+                        size, heading + (face - heading) * Math.min(1, 3 * mix),
+                        heading * pitch * (1 - mix) - 0.24 * face * lift, age * 5.2 + phase, 1);
+                    return;
+                }
+            }
             pose(px + (refugeX - px) * hide, py + (refugeY - py) * hide,
                 size * (1 - hide * 0.22), heading, heading * pitch, age * 6.5 + phase + 1.6 * hide,
                 reducedMotion ? 1 : Math.min(1, age * 1.6) * (1 - 0.45 * hide), hide > 0.73);

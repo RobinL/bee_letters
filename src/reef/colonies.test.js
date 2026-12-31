@@ -64,10 +64,10 @@ function residents(reducedMotion, activePointer) {
     const reef = {
         reducedMotion, paintScale: 1, offsetX: 448,
         canvas: () => ({ texture: { add() {} } }),
-        scene: { input: { activePointer }, add: { image: () => ({
+        scene: { input: { activePointer }, add: { ellipse() { return this.image(); }, image: () => ({
             setOrigin() { return this; }, setDepth() { return this; }, setFrame() { return this; },
             setVisible() { return this; }, setScale() { return this; }, setFlipX() { return this; },
-            setPosition() { return this; }
+            setPosition() { return this; }, setRotation() { return this; }, setAlpha() { return this; }
         }) } }
     };
     const animals = createInvertebrates(reef);

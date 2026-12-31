@@ -115,15 +115,6 @@ export function cleaner(reef, patch) {
         for (let i = 0; i < 8; i++) {
             ctx.save();
             ctx.translate(i % 4 * w + 44, Math.floor(i / 4) * h + 46);
-            ctx.save();
-            ctx.translate(0, 16);
-            ctx.scale(1, 0.16);
-            const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 32);
-            shade.addColorStop(0, '#67352770');
-            shade.addColorStop(1, '#67352700');
-            ctx.fillStyle = shade;
-            ctx.fillRect(-32, -32, 64, 64);
-            ctx.restore();
             drawShrimp(ctx, i * Math.PI / 4);
             ctx.restore();
         }
@@ -133,6 +124,7 @@ export function cleaner(reef, patch) {
     }
     const sprite = reef.scene.add.image(0, 0, key, 'pose0').setDepth(-4.7)
         .setOrigin(44 / w, 46 / h).setScale(0.86 / scale).setFlipX(side < 0);
+    const shadow = reef.scene.add.ellipse(0, 0, 48, 7, 0x613025, 0.2).setDepth(-4.71);
     let t = 0, wait = 0, reach = reef.reducedMotion ? 1 : 0;
     const animal = {
         species: 'shrimp',
@@ -154,10 +146,17 @@ export function cleaner(reef, patch) {
                 reach = Math.min(1, reach + delta / 1550);
             }
             const step = reach * reach * (3 - 2 * reach);
-            const beat = 9 * t + Math.sin(t * 2.5) + step * 16;
-            this.x = patch.x + side * step * (92 + 17 * Math.sin(1.2 * t) + 6 * Math.sin(t * 2.61));
-            this.y = patch.y - 18 + Math.sin(beat) * 0.65 - 2 * Math.sin(t * 1.24);
+            const { mix = 0, lift = 0, sway = 0 } = this.visit ?? {};
+            const beat = 9 * t + Math.sin(t * 2.5) + step * 16 + 2 * sway;
+            const wander = 17 * Math.sin(1.2 * t) + 6 * Math.sin(t * 2.61);
+            this.x = patch.x + side * step * (92 + wander * (1 - mix) + 5 * lift + 3 * sway);
+            this.y = patch.y - 18 + Math.sin(beat) * 0.65 - 2 * Math.sin(t * 1.24) - 29 * lift;
             this.visible = reach > 0.65;
+            this.ready = reach === 1 && wait <= 0;
+            shadow.setPosition(reef.offsetX + this.x, patch.y - 5).setAlpha(reach * (1 - lift * 0.78));
+            const depth = lift > 0 ? -2.5 : -4.7;
+            if (sprite.depth !== depth) sprite.setDepth(depth);
+            sprite.setRotation(-side * (0.56 * lift + 0.09 * sway));
             sprite.setVisible(reach > 0).setPosition(reef.offsetX + this.x, this.y)
                 .setFrame('pose' + (Math.floor(beat * 4 / Math.PI) % 8));
         }

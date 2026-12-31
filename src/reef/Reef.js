@@ -52,7 +52,7 @@ export default class Reef {
         this.canvas('reef-bubble', 152, 152, paintBubble);
         this.worms = createInvertebrates(this);
         for (const p of this.plan.opening) this.settle(p);
-        this.wildlife = createWildlife(scene, offsetX, seed ^ 0xab82, this.reducedMotion, this.plan);
+        this.wildlife = createWildlife(scene, offsetX, seed ^ 0xab82, this.reducedMotion, this.plan, this.worms);
         this.food = plankton(this);
         this.guide = fieldGuide(this);
         this.ending = this.guide;

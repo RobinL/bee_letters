@@ -75,6 +75,7 @@ function opening(worm, delta, pointer) {
 
 export function createInvertebrates(reef) {
     const residents = [];
+    let shrimp;
     function settle(patch) {
         if (patch.worm == null) return;
         const { scene, reducedMotion, offsetX } = reef;
@@ -108,7 +109,10 @@ export function createInvertebrates(reef) {
             }
         });
         // The same mound hosts the cleaner even after a fast replay.
-        if (patch.cleaner) residents.push(cleaner(reef, patch));
+        if (patch.cleaner) {
+            shrimp = cleaner(reef, patch);
+            residents.push(shrimp);
+        }
     }
     function update(delta, pointer) {
         if (reef.reducedMotion) return;
@@ -118,7 +122,7 @@ export function createInvertebrates(reef) {
         if (mouse && !mouse.wasTouch && !mouse.isDown) pointer = null;
         for (const animal of residents) animal.update(delta, pointer);
     }
-    return { settle, update, residents };
+    return { settle, update, residents, get shrimp() { return shrimp; } };
 }
 
 // The tube stays on the host coral even when the plumes are tucked away.
