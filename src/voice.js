@@ -1,5 +1,10 @@
 import banks from './generated/voiceBanks.json' with { type: 'json' };
 
+// The optional single-file build includes the recordings in the page.
+export function recording(path) {
+    return import.meta.env?.MODE === 'offline' ? window.beeRecordings[path] : path;
+}
+
 // Use the same codec decision as Phaser's loader. On older tablets each
 // selected sound needs just one MP3 of words plus the shared alphabet.
 export function voiceClip(scene, letter, name) {

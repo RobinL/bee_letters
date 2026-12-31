@@ -8,7 +8,7 @@ import bee2 from '../assets/images/bees/bee_2.png';
 import flowerBg from '../assets/images/background/flower_background.png';
 import { showLoading } from './loading.js';
 import { loadMap, selectedMap } from '../maps.js';
-import { voiceClip } from '../voice.js';
+import { recording, voiceClip } from '../voice.js';
 
 const toAssetUrl = (mod) => {
     if (typeof mod === 'string') return mod;
@@ -68,7 +68,7 @@ export default class Preloader extends Phaser.Scene {
             if (this.activeLetters.includes(sound)) queueVoice(sound);
         });
         for (const [key, url] of voices) {
-            if (!this.cache.audio.exists(key)) this.load.audio(key, url);
+            if (!this.cache.audio.exists(key)) this.load.audio(key, recording(url));
         }
 
         // Load bee sprites
@@ -80,7 +80,7 @@ export default class Preloader extends Phaser.Scene {
         this.load.image('flower_bg', STATIC_IMAGE_URLS.flower_bg);
 
         // Load background music
-        this.load.audio('music', 'assets/music/music.mp3');
+        this.load.audio('music', recording('assets/music/music.mp3'));
     }
 
     create() {

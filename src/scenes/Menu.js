@@ -3,7 +3,7 @@ import { AVAILABLE_SOUNDS, STANDALONE_VOICES } from '../config.js';
 import { maps, loadMap, selectedMap } from '../maps.js';
 import { showLoading } from './loading.js';
 import { cardWidth, cardHeight, cardY, drawPicker } from './pickerArt.js';
-import { createVoice, voiceClip } from '../voice.js';
+import { createVoice, recording, voiceClip } from '../voice.js';
 import bee from '../assets/images/bees/bee_2.png';
 
 export default class Menu extends Phaser.Scene {
@@ -125,7 +125,7 @@ export default class Menu extends Phaser.Scene {
             this.voice.speak(letter);
             return;
         }
-        this.load.audio(clip.key, clip.url);
+        this.load.audio(clip.key, recording(clip.url));
         if (!this.load.isLoading()) this.load.start();
     }
 
