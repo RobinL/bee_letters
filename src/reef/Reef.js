@@ -14,6 +14,7 @@ import { specimen } from './specimens.js';
 import { fieldGuide } from './guide.js';
 import { reefDeck, waterFor, waters } from './waters.js';
 import { createInvertebrates } from './worms.js';
+import { settleClam } from './clam.js';
 import { randomStream } from './random.js';
 
 export default class Reef {
@@ -204,6 +205,10 @@ export default class Reef {
     // Soft colonies bend their cached painting in the current. Only
     // growing colonies need to repaint the texture.
     settle(patch, delay = 0, onComplete) {
+        if (patch.species === 'clam') {
+            this.clam = settleClam(this, patch, delay, onComplete);
+            return;
+        }
         const { x, y, width, height } = patch;
         const key = 'reef-colony-' + this.textures.length;
         const w = Math.ceil(width) + 24;
@@ -267,7 +272,7 @@ export default class Reef {
             this.welcome = false;
             this.guide.welcome(this.plan.guest);
         }
-        if (this.reducedMotion) return;
+        if (this.reducedMotion) return this.clam?.update(growthDelta);
         this.guide.update(delta);
         this.food.update(delta);
         this.seconds += delta / 1000;
@@ -292,6 +297,7 @@ export default class Reef {
         const compact = this.paintScale < 1;
         advanceGrowth(this.growing, growthDelta, delta, 1000 / (compact ? 24 : 30), compact ? 6 : 9);
         const finger = active ? { x: px - this.offsetX, y: py } : undefined;
+        this.clam?.update(growthDelta, finger);
         this.worms.update(delta, finger);
         this.wildlife.update(delta, finger);
     }

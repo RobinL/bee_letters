@@ -239,6 +239,25 @@ export function planReef(total, seed) {
             + group.length * 68);
         answers[cost.indexOf(Math.min(...cost))].push(patch);
     }
+    // Leave the entire scalloped shell in reach, including when the
+    // clam is right on the left bank. Give an adjacent worm mound room
+    // before reserving the cleaner's route on its opposite side.
+    const clam = rewards.find(p => p.species === 'clam');
+    if (clam) {
+        clam.x = Math.max(clam.x, 64);
+        clam.height = 81;
+        for (const p of [...rewards, ...opening, ...fringe]) {
+            if (p === clam) continue;
+            const dx = p.x - clam.x;
+            const separation = (clam.width + p.width) / 2 + 2;
+            if (Math.abs(dx) >= separation) continue;
+            if (p.worm != null) p.x = clam.x + Math.sign(dx) * separation;
+            else if (p.y > 729) {
+                p.y = 710 + 26 * Math.abs(dx) / separation;
+                p.height = Math.min(p.height, 140);
+            }
+        }
+    }
     // Keep a sandy clearing beside one of the mounds. The four animals
     // keep their spots. The shrimp walks towards the other neighbour,
     // backed by shorter corals with their feet set further up the beach.
