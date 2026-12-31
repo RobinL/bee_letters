@@ -1,6 +1,7 @@
 import { makeCoral } from './coral.js';
 import { makeTidepool } from './tidepool.js';
 import { paintShelf, sand } from './rocks.js';
+import { makeSeaFan } from './seaFan.js';
 import { makePorites } from './polyps.js';
 import { WIDTH, HEIGHT } from './layout.js';
 
@@ -10,7 +11,8 @@ export function makeColony(patch, art) {
     // While the pearl is travelling, the growth scheduler has time to
     // prepare one colony at a time. Restored and still paintings can go
     // straight to full size without building any animated growth masks.
-    const build = tidepool.has(patch.species) ? makeTidepool
+    const lace = patch.species === 'fan' && (patch.width > 168 || patch.seed % 4 === 0);
+    const build = lace ? makeSeaFan : tidepool.has(patch.species) ? makeTidepool
         : patch.species === 'porites' ? makePorites : makeCoral;
     let paint;
     function render(ctx, t) {
@@ -27,7 +29,7 @@ export function makeColony(patch, art) {
     }
     render.prepare = () => {
         paint ??= build(patch, art, true);
-        return true;
+        return paint.prepare?.() ?? true;
     };
     return render;
 }
