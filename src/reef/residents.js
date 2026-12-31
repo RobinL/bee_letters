@@ -22,6 +22,16 @@ export function planResidents(plan, seed) {
     const first = Math.floor(random() * families.length);
     const sites = plan.opening.filter(p => !unsuitable.has(p.species)).map(territory);
     const homes = new Map();
+    const patches = plan.opening.concat(...plan.answers);
+    const station = patches.find(p => p.cleaner);
+    // A family belongs at the exposed tips. Avoid a canopy covered by
+    // another colony, and keep the shrimp's inspection spot clear.
+    const hosts = new Set(patches.filter(p => {
+        if (p.species !== 'anemone') return false;
+        if (station && p.y > 700 && Math.abs(station.x + station.cleaner * 119 - p.x) < 80) return false;
+        return !patches.some(q => q !== p && q.y >= p.y && Math.abs(q.x - p.x) < q.width * 0.48
+            && q.y - q.height < p.y - p.height + 14);
+    }));
     let family = 0, horse = seed % 3 === 0, clown = true;
     const total = plan.answers.length;
     for (const [index, group] of plan.answers.entries()) {
@@ -32,10 +42,11 @@ export function planResidents(plan, seed) {
             let room = 510;
             for (const other of homes.values()) room = Math.min(room, Math.hypot(other.x - site.x, other.y - site.y));
             if (room < 170) continue;
-            const host = clown && site.patch.species === 'anemone';
+            const host = clown && hosts.has(site.patch);
             const fresh = group.includes(site.patch);
             // Prefer a mix of low and high ledges over a line near the sand.
-            const rank = room + (host ? 630 : 0) + (fresh ? 320 : 0) + (horse && site.side ? 90 : 0) + random() * 60;
+            const rank = room + (host ? 630 + site.patch.height * 2 : 0)
+                + (fresh ? 320 : 0) + (horse && site.side ? 90 : 0) + random() * 60;
             if (rank > score) {
                 best = site;
                 score = rank;
@@ -43,7 +54,7 @@ export function planResidents(plan, seed) {
         }
         if (!best) continue;
         let kind;
-        if (best.patch.species === 'anemone' && clown) {
+        if (hosts.has(best.patch) && clown) {
             kind = 'clown';
             clown = false;
         } else if (horse && best.side && homes.size) {
