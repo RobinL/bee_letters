@@ -1,3 +1,4 @@
+import { cuttlefish } from './cuttlefish.js';
 import { octopus } from './octopus.js';
 import { artKey } from './art.js';
 import { makeRig, swimmer } from './fish.js';
@@ -187,8 +188,9 @@ export function createWildlife(scene, offsetX, seed, reducedMotion, plan, invert
     function finish(kind, instant) {
         plan.finale.forEach(shelter);
         const direction = random() < 0.5 ? 1 : -1;
-        if (kind === 'octopus') {
-            guest = octopus(scene, offsetX, seed, plan.channel, direction, reducedMotion);
+        if (kind === 'octopus' || kind === 'cuttlefish') {
+            const createGuest = kind === 'octopus' ? octopus : cuttlefish;
+            guest = createGuest(scene, offsetX, seed, plan.channel, direction, reducedMotion);
             animals.push(guest);
             if (close) guest.detail(true);
         } else {

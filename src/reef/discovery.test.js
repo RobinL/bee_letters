@@ -27,7 +27,7 @@ test('reef replays and resumed games visit each water and vary the guest', () =>
             formations.add(design);
         }
     }
-    assert.equal(guests.size, 4);
+    assert.equal(guests.size, 5);
     assert.equal(formations.size, 4);
 });
 

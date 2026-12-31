@@ -202,7 +202,9 @@ export function planReef(total, seed) {
         order.push(patch);
         last = patch;
     }
-    const guest = pick(['turtle', 'manta', 'whaleShark', 'octopus']);
+    // Keep the old routes intact when a cuttlefish does not visit.
+    const visitor = pick(['turtle', 'manta', 'whaleShark', 'octopus']);
+    const guest = seed % 5 === 1 ? 'cuttlefish' : visitor;
     const jellies = random() < 0.53 ? {
         x: high ? 191 : WIDTH - 187,
         arrival: Math.ceil(total * range(0.29, 0.64))

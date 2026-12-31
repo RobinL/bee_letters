@@ -11,6 +11,7 @@ export const fieldNotes = {
     eagleRay: ['eagle ray', 'Find the long thin tail trailing behind its wings.'],
     manta: ['manta ray', 'A manta filters tiny animals from the water.'],
     turtle: ['sea turtle', 'Watch the front flippers. They work like wings.'],
+    cuttlefish: ['cuttlefish', 'Look for the W in its eye. Watch the colours race across its skin.'],
     octopus: ['octopus', 'Can you spot the suckers on its eight arms?'],
     whaleShark: ['whale shark', 'The biggest fish in the sea eats tiny plankton.'],
     jelly: ['jellyfish', 'Its bell squeezes water out to push it along.'],
@@ -252,7 +253,10 @@ export function fieldGuide(reef) {
             reef.wildlife.sightings(reef.drift).find(a => a.key === reef.plan.guest),
         stop: close,
         get following() { return following; },
-        down(x, y) { starting = find(x, y); },
+        down(x, y) {
+            starting = find(x, y);
+            reef.clam?.startle(x - offsetX, y);
+        },
         tap(x, y) {
             following = false;
             const subject = starting ?? find(x, y);
