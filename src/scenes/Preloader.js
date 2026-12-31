@@ -25,6 +25,8 @@ const STATIC_IMAGE_URLS = {
 export default class Preloader extends Phaser.Scene {
     constructor() {
         super('Preloader');
+        this.pictures = new Set();
+        this.voices = new Set();
     }
 
     preload() {
@@ -51,8 +53,11 @@ export default class Preloader extends Phaser.Scene {
         // Persist chosen letters so the Game scene can reuse them
         this.registry.set('activeLetters', this.activeLetters);
 
-        BLOOM_TEXTURES.forEach(({ key, url }) => this.load.image(key, url));
+        for (const { key, url } of BLOOM_TEXTURES) {
+            if (!this.textures.exists(key)) this.load.image(key, url);
+        }
 
+        const pictures = new Set();
         const voices = new Map();
         const queueVoice = (letter, name) => {
             const clip = voiceClip(this, letter, name);
@@ -60,27 +65,36 @@ export default class Preloader extends Phaser.Scene {
         };
         getRoundPictures(this.activeLetters).forEach(({ letter, name, key }) => {
             const itemUrl = ITEM_IMAGE_MAP[letter]?.[name];
-            if (itemUrl) this.load.image(key, itemUrl);
+            pictures.add(key);
+            if (itemUrl && !this.textures.exists(key)) this.load.image(key, itemUrl);
             if (LETTER_ITEM_VOICES[letter]?.includes(name)) queueVoice(letter, name);
         });
 
         STANDALONE_VOICES.forEach(sound => {
             if (this.activeLetters.includes(sound)) queueVoice(sound);
         });
+        // Phaser keeps decoded audio and image textures across scene
+        // changes. Reuse shared words and release the previous set before
+        // the next one loads. Again goes directly to Game with this set.
+        for (const key of this.pictures) {
+            if (!pictures.has(key) && this.textures.exists(key)) this.textures.remove(key);
+        }
+        for (const key of this.voices) {
+            if (!voices.has(key)) this.cache.audio.remove(key);
+        }
+        this.pictures = pictures;
+        this.voices = new Set(voices.keys());
         for (const [key, url] of voices) {
             if (!this.cache.audio.exists(key)) this.load.audio(key, recording(url));
         }
 
-        // Load bee sprites
-        this.load.image('bee_1', STATIC_IMAGE_URLS.bee_1);
-        if (!this.textures.exists('bee_2')) this.load.image('bee_2', STATIC_IMAGE_URLS.bee_2);
-
+        for (const [key, url] of Object.entries(STATIC_IMAGE_URLS)) {
+            if (!this.textures.exists(key)) this.load.image(key, url);
+        }
         loadMap(this, map);
-        // Load flower column background
-        this.load.image('flower_bg', STATIC_IMAGE_URLS.flower_bg);
-
-        // Load background music
-        this.load.audio('music', recording('assets/music/music.mp3'));
+        if (!this.cache.audio.exists('music')) {
+            this.load.audio('music', recording('assets/music/music.mp3'));
+        }
     }
 
     create() {
