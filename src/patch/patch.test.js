@@ -45,6 +45,27 @@ test('replays cycle through every planting and favour unfamiliar crops, includin
     }
 });
 
+test('each dozen rounds pairs every plan with every setting and prioritises undiscovered varieties', () => {
+    for (const seed of seeds.slice(0, 10)) {
+        const resume = seed % 2 === 0 ? seed : null;
+        const deal = patchDeck(gardenRandom(seed), resume);
+        let previous;
+        for (let cycle = 0; cycle < 2; cycle++) {
+            const pairs = new Set(), foods = new Set();
+            for (let i = 0; i < 12; i++) {
+                const id = !cycle && !i && resume != null ? resume : deal();
+                const { setting, planting, plots } = planPatch(9, id);
+                pairs.add(setting + '/' + planting);
+                for (const p of plots) if (!p.companion) foods.add(p.cultivar);
+                assert.notEqual(planting, previous);
+                previous = planting;
+            }
+            assert.equal(pairs.size, 12);
+            assert.ok(foods.size >= 46);
+        }
+    }
+});
+
 test('every sound combination has a sowing or a harvest on every answer', () => {
     for (const total of sizes) {
         for (const seed of seeds) {

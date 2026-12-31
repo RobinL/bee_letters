@@ -31,9 +31,9 @@ After the last answer, a root vegetable lifts out of the ground and lands in the
 
 ## What changes between rounds
 
-`patchDeck` in `layout.js` deals four planting plans in a different order each cycle. On replay, it compares twenty possible gardens and favours crops and varieties the child has seen less recently. A resumed round keeps its original seed.
+`patchDeck` in `layout.js` shuffles the four planting plans and the three settings. Over twelve consecutive rounds each plan visits each setting once. On replay, it compares twenty possible gardens, favouring missing varieties and crops that have not grown recently. The sequence starts over after twelve rounds or on reload. A resumed round keeps its original seed.
 
-The original greenhouse, the rose-covered potting shed and the seaside boathouse each appear once in three successive games. The setting selects the windowsill and the companion flower mix. The taller flowers use the same stem and petal painters as Garden. The four planting plans vary independently of these three backdrops. There are 48 named foods across all plantings and colour varieties.
+The original greenhouse, the rose-covered potting shed and the seaside boathouse each appear once in three successive games. The setting selects the windowsill and the companion flower mix. The taller flowers use the same stem and petal painters as Garden. There are 48 named foods across all plantings and colour varieties.
 
 | Plan | Where to look |
 | --- | --- |

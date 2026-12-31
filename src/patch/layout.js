@@ -171,18 +171,25 @@ function beds(seed) {
 }
 
 // Deal each garden once per cycle. For replays, compare a handful of
-// possible plantings before growing any stems or loading art. Prefer a
-// crop the child hasn't yet seen to another variety of a familiar one.
+// possible plantings before growing any stems or loading art. Favour
+// less recent crops and named varieties still missing from this cycle.
 // Only the chosen seed is needed to reproduce this round after a reload.
 const settings = ['allotment', 'potting-shed', 'boathouse'];
 const settingFor = seed => settings[Math.floor(seed / plantings.length) % settings.length];
 
 export function patchDeck(random, savedSeed) {
     const recent = [];
-    let available = [...plantings];
+    // A shuffled four-plan sequence walks through all three views before
+    // the same pairing can repeat. Shuffle again after all twelve gardens.
+    const order = [];
+    const seen = new Set();
+    const cycle = plantings.length * settings.length;
+    let round = 0;
     function remember(seed, garden) {
         const { plots, palette } = garden;
-        available = available.filter(p => p !== palette);
+        if (order.length < plantings.length) order.push(palette);
+        for (const p of plots) seen.add(p.cultivar);
+        round++;
         recent.unshift({ palette, setting: settingFor(seed), species: new Set(plots.map(p => p.species)),
             varieties: new Set(plots.map(p => p.cultivar)) });
         if (recent.length > 3) recent.pop();
@@ -190,15 +197,21 @@ export function patchDeck(random, savedSeed) {
     }
     if (savedSeed != null) remember(savedSeed, beds(savedSeed));
     return () => {
-        if (!available.length) available = [...plantings];
-        const options = available.filter(p => p !== recent[0]?.palette);
-        const palette = options[Math.floor(random() * options.length)];
+        if (round === cycle) {
+            order.length = 0;
+            round = 0;
+            seen.clear();
+        }
+        let palette = order[round % plantings.length];
+        if (!palette) {
+            const options = plantings.filter(p => !order.includes(p) && p !== recent[0]?.palette);
+            palette = options[Math.floor(random() * options.length)];
+        }
         const index = plantings.indexOf(palette);
         // Reserve the next view before comparing crops. Four planting
         // plans and three locations allow twelve different combinations.
         const views = settings.filter(key => !recent.slice(0, 2).some(r => r.setting === key));
         const view = settings.indexOf(views[Math.floor(random() * views.length)]);
-        const cycle = plantings.length * settings.length;
         let best;
         const trials = recent.length ? 20 : 1;
         for (let i = 0; i < trials; i++) {
@@ -211,6 +224,7 @@ export function patchDeck(random, savedSeed) {
             }
             for (const key of new Set(garden.plots.map(p => p.cultivar))) {
                 if (!recent.some(p => p.varieties.has(key))) score++;
+                if (!seen.has(key)) score += 9;
             }
             if (!best || score > best.score) best = { score, seed, garden };
         }
