@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f9f4df">
+    <link rel="icon" href="%BASE_URL%pwa-192x192.png">
+    <title>Garden tour · Bee Letters</title>
+    <link rel="stylesheet" href="/src/demo/tour.css">
+</head>
+<body>
+<main>
+    <header>
+        <a class="brand" href="../" aria-label="Play Bee Letters">
+            <img src="/src/assets/images/bees/bee_1.png" alt=""> Bee Letters
+        </a>
+        <h1>Garden tour</h1>
+        <button id="shuffle" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c6 0 8 12 14 12h2m-4 4 4-4-4-4M3 18h2c2.4 0 4.1-1.9 5.5-4m3-4C15 7.5 16.5 6 19 6h2m-4-4 4 4-4 4"/></svg>
+            New garden
+        </button>
+    </header>
+    <div class="garden">
+        <div id="stage" role="img" aria-label="An animated cottage garden growing across a lawn">
+            <div id="loading" role="status">Planting seeds…</div>
+        </div>
+        <div class="rail">
+            <div class="chapters" role="group" aria-label="Watch a single stage">
+                <button disabled data-chapter="borders"><canvas></canvas><span>Flower beds</span></button>
+                <div class="rule">Endings</div>
+                <button disabled data-chapter="blossom"><canvas></canvas><span>Cherry tree</span></button>
+                <button disabled data-chapter="orchard"><canvas></canvas><span>Orchard</span></button>
+                <button disabled data-chapter="pond"><canvas></canvas><span>Duck pond</span></button>
+                <button disabled data-chapter="windmill"><canvas></canvas><span>Windmill</span></button>
+            </div>
+            <label class="isolate">
+                <input type="checkbox" id="isolate" disabled>
+                <span></span> Ending only
+            </label>
+            <div class="playback">
+                <button id="toggle" disabled aria-label="Pause" title="Pause">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path class="pause" d="M9 5v14m6-14v14"/>
+                        <path class="play" d="M6 4.9Q6 3.5 7.5 4.3l12 6.9q1.25.8 0 1.6l-12 6.9Q6 20.5 6 19.1Z"/>
+                    </svg>
+                </button>
+                <button id="all" disabled title="Replay from the first seed">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 1 2 5.5M4 5v7h6"/></svg>
+                    Play all
+                </button>
+            </div>
+        </div>
+    </div>
+    <div id="status" role="status" aria-live="polite"></div>
+</main>
+<script type="module" src="/src/demo/tour.js"></script>
+</body>
+</html>

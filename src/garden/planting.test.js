@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import manifest from '../generated/letterManifest.json' with { type: 'json' };
-import { GARDEN_HEIGHT, GARDEN_WIDTH, gardenRandom, planGarden } from './planting.js';
+import { ENDINGS, GARDEN_HEIGHT, GARDEN_WIDTH, endingDeck, gardenRandom, planGarden } from './planting.js';
 import { makeBrush, flowerGroup } from './botany.js';
 
 // Mixed sound rounds can share pictures. Count each word only once, as in getRoundPictures.
@@ -124,7 +124,7 @@ test('fence bays and guest clearings accommodate the mature plants', () => {
 test('the four pond layouts fit their banks and arch supports stay on land', () => {
     const designs = new Set();
     for (const seed of seeds) {
-        const answers = plan(24, seed);
+        const answers = planGarden(24, gardenRandom(seed), 'pond');
         const last = answers.at(-1);
         const guest = answers.flat().find(p => p.kind === 'visitor');
         const { x, y, size, design } = last[0].pool;
@@ -140,6 +140,35 @@ test('the four pond layouts fit their banks and arch supports stay on land', () 
         }
     }
     assert.deepEqual(designs, new Set(['arbour', 'cove', 'orchard', 'meadow']));
+});
+
+test('each group of four rounds shows all endings with no consecutive repeats', () => {
+    const next = endingDeck(gardenRandom(142));
+    let last;
+    for (let i = 0; i < 100; i++) {
+        const run = Array.from({ length: 4 }, next);
+        assert.notEqual(run[0], last);
+        assert.deepEqual(new Set(run), new Set(['pond', 'orchard', 'windmill', 'blossom']));
+        last = run.at(-1);
+    }
+});
+
+test('switching the finale preserves the entire border and only the pond gets a bank', () => {
+    for (const seed of seeds) {
+        let borders;
+        for (const ending of ENDINGS) {
+            const answers = planGarden(30, gardenRandom(seed), ending);
+            const last = answers.at(-1)[0];
+            assert.equal(last.ending, ending);
+            assert.equal(!!last.pool, ending === 'pond');
+            assert.equal(answers.at(-1).some(p => p.bed === 'bank'), ending === 'pond');
+            assert.ok(answers.slice(0, -1).flat().every(p => !p.ending && p.bed !== 'bank'));
+            const patches = answers.map(group => group.filter(p => p.bed !== 'bank')
+                .map(({ ending, pool, ...patch }) => patch));
+            borders ??= patches;
+            assert.deepEqual(patches, borders);
+        }
+    }
 });
 
 test('seed heads and ferns get separate spaces in the foreground, clear of the web', () => {

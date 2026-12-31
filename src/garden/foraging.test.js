@@ -24,6 +24,10 @@ test('flower choice favours fresh blooms, avoids occupied sites and stays off th
     assert.equal(chooseFlower(places, active, () => 0.67, null, true), bank);
     assert.equal(chooseFlower([home, taken, bank], active, () => 0.3, home), undefined);
     assert.equal(site(600, 380).side, undefined);
+    const centre = site(600, 380, 'finale');
+    assert.equal(chooseFlower([centre], [], () => 0.4), centre);
+    assert.equal(chooseFlower([centre], [], () => 0.4, null, true), undefined);
+    assert.equal(chooseFlower([bank], [], () => 0.4), undefined);
     assert.equal(site(1190, 78).side, undefined);
 });
 

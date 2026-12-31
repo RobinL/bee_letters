@@ -28,6 +28,24 @@ export function steppingStones({ x, y, size, design, side }, random) {
     });
 }
 
+// On dry land the path forks away from the shed. A short spur reaches
+// beneath the cherry. Leave the eastern edge of the orchard and wheat clear.
+export function gardenPath(ending, random) {
+    const tree = ending === 'blossom';
+    const x = 1018 + random() * 36;
+    const end = tree ? 811 + random() * 57 : 1105 + random() * 33;
+    const count = tree ? 8 : 10;
+    return Array.from({ length: count }, (_, i) => {
+        const t = i / (count - 1);
+        const bend = Math.sin(t * Math.PI) * (tree ? 42 : 55);
+        return {
+            x: x + (end - x) * t + bend + (i % 2 ? 5 : -5),
+            y: 266 + t * (tree ? 215 : 314) + random() * 4,
+            radius: 16 + random() * 4 + t * 5
+        };
+    });
+}
+
 // Smooth the corners of a ring of uneven points, with a second lip just
 // below the sunlit face. Little flecks break up the wash like the pond rocks.
 function flagstone(ctx, { x, y, radius }, random) {
@@ -77,9 +95,9 @@ function flagstone(ctx, { x, y, radius }, random) {
 
 // Low colonies radiate out from a few parent plants. Each finds its own
 // patch of grass by the path or pond, with fewer flowers at the margins.
-export function finishLawn(scene, offsetX, pool, seed, reducedMotion) {
+export function finishLawn(scene, offsetX, pool, seed, reducedMotion, ending) {
     const random = gardenRandom(seed ^ 0x4acc7e1);
-    const stones = steppingStones(pool, random);
+    const stones = pool ? steppingStones(pool, random) : gardenPath(ending, random);
     const key = 'garden-lawn';
     const texture = scene.textures.createCanvas(key, 1220, 480);
     const ctx = texture.context;
@@ -96,7 +114,7 @@ export function finishLawn(scene, offsetX, pool, seed, reducedMotion) {
             const dx = spread * r * Math.cos(angle);
             const px = x + dx, py = y + dx * slope + 0.33 * spread * r * Math.sin(angle);
             if (px < 88 || px > 1240 || py < 231 || py > 647) continue;
-            if (Math.hypot((px - pool.x) / 304, (py - pool.y) / 111) < pool.size) continue;
+            if (pool && Math.hypot((px - pool.x) / 304, (py - pool.y) / 111) < pool.size) continue;
             if (stones.some(s => Math.hypot(px - s.x, (py - s.y) * 2) < s.radius)) continue;
             tufts.push({ x: px, y: py, size: (0.9 + random() * 0.55 - 0.55 * r) * (0.64 + py / 1120),
                 flower, colour });
@@ -107,11 +125,22 @@ export function finishLawn(scene, offsetX, pool, seed, reducedMotion) {
         colony(stone.x + sign * stone.radius, stone.y + 6, 27, 5);
         flagstone(ctx, stone, random);
     }
-    const { x, y, size } = pool;
-    for (const side of [-1, 1]) {
-        for (let i = 0; i < 4; i++) {
-            const a = (i + random()) * Math.PI / 4;
-            colony(x + side * size * 355 * Math.cos(a), y + size * 145 * Math.sin(a), 55, 14);
+    if (pool) {
+        const { x, y, size } = pool;
+        for (const side of [-1, 1]) {
+            for (let i = 0; i < 4; i++) {
+                const a = (i + random()) * Math.PI / 4;
+                colony(x + side * size * 355 * Math.cos(a), y + size * 145 * Math.sin(a), 55, 14);
+            }
+        }
+    } else {
+        const reach = ending === 'blossom' ? 219 : 410;
+        for (const side of [-1, 1]) {
+            for (let i = 0; i < 6; i++) {
+                const a = (0.12 + i / 6) * Math.PI / 2;
+                colony(633 + side * (reach * Math.cos(a) + random() * 43),
+                    409 + 138 * Math.sin(a) + random() * 18, 59, 12 + i);
+            }
         }
     }
     for (let i = 0; i < 5; i++) {

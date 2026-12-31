@@ -125,17 +125,18 @@ export function startBloom(flower, startAngle, flowers) {
     return bloom;
 }
 
-function arrangePetals(style) {
-    const rotation = Phaser.Math.FloatBetween(0, FULL_TURN);
-    const dominant = Phaser.Math.Between(1, 3);
+export function arrangePetals(style, random = Math.random) {
+    const rotation = random() * FULL_TURN;
+    const pick = () => 1 + Math.floor(random() * 3);
+    const dominant = pick();
     return style.rings.flatMap((count, ring) => {
         const palette = style.palette?.[ring];
         return Array.from({ length: count }, (_, index) => {
             const variant = palette
                 ? palette[index % palette.length]
-                : `${style.name}-petal-${Math.random() < 0.65 ? dominant : Phaser.Math.Between(1, 3)}`;
+                : `${style.name}-petal-${random() < 0.65 ? dominant : pick()}`;
             return {
-                angle: rotation + FULL_TURN * (index + ring * 0.5) / count + Phaser.Math.FloatBetween(-0.04, 0.04),
+                angle: rotation + FULL_TURN * (index + ring * 0.5) / count + random() * 0.08 - 0.04,
                 ring,
                 texture: `bloom-${variant}`
             };

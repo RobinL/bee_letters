@@ -14,7 +14,7 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
 
     // A brief shower as the bough reaches full flower. Keep the drift over
     // the fence, well above the pictures even on a small screen.
-    function shedBlossom(patch) {
+    function shedBlossom(patch, group) {
         const cherry = patch.species === 'cherry';
         const family = cherry || patch.species === 'rose' ? 'cosmos'
             : patch.species === 'wisteria' ? 'flax' : 'daisy';
@@ -33,28 +33,29 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
                     const wave = Math.sin(phase + t * 8);
                     const drift = 41 + 26 * breeze.wind(x, y);
                     sprite.setPosition(offsetX + x + drift * t + 16 * wave, y + 128 * t);
-                    sprite.setRotation(phase + t * 5 + wave).setAlpha(0.85 * Math.sin(t * Math.PI));
+                    sprite.setVisible(group.visible).setRotation(phase + t * 5 + wave).setAlpha(0.85 * Math.sin(t * Math.PI));
                 }
             },
             onComplete: () => pieces.forEach(({ sprite }) => sprite.destroy())
         });
     }
 
-    function visit(flowers, earned, patch, group, stalks, newBranch) {
+    function visit(flowers, earned, patch, group, stalks, newBranch, instant) {
         progress = Math.max(progress, earned);
-        if (!reducedMotion && (patch.kind === 'bough' || patch.species === 'cherry')) shedBlossom(patch);
+        if (!instant && !reducedMotion && (patch.kind === 'bough' || patch.species === 'cherry')) shedBlossom(patch, group);
         for (const { x, y, stem } of flowers) {
             const side = border(patch.x + x, patch.y + y, width, height, patch.bed);
             if (!side) continue;
-            sites.push({ x: patch.x + x, y: patch.y + y, side, visits: 0, fresh: !!newBranch,
+            sites.push({ x: patch.x + x, y: patch.y + y, side, visits: 0, fresh: !!newBranch || side === 'finale',
                 anchor: { x, y, group, stalk: newBranch ?? stalks[stem] } });
         }
-        if (reducedMotion) welcome();
+        if (reducedMotion || patch.bed === 'finale') welcome();
     }
 
     function liftOff(v, to, entering = false) {
         v.from = v.to;
         v.to = to;
+        v.group.setVisible(to.anchor.group.visible);
         v.elapsed = 0;
         v.entering = entering;
         v.previous = v.direction;
@@ -95,9 +96,14 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
             const bank = chooseFlower(sites, visitors, random, null, true);
             if (bank) return arrive('dragonfly', bank);
         }
-        const limit = progress < 0.24 ? 1 : progress < 0.6 ? 2 : 3;
-        if (visitors.filter(v => v.kind !== 'ladybird' && v.kind !== 'dragonfly').length >= limit) return;
-        const place = chooseFlower(sites, visitors, random);
+        // The pond has a dragonfly. The other endings have a visitor of
+        // their own, free to explore the newly vacated middle of the lawn.
+        const centre = sites.filter(p => p.side === 'finale');
+        const limit = progress < 0.24 ? 1 : progress < 0.6 ? 2 : centre.length ? 4 : 3;
+        const fliers = visitors.filter(v => v.kind !== 'ladybird' && v.kind !== 'dragonfly');
+        if (fliers.length >= limit) return;
+        const useCentre = centre.length && !fliers.some(v => v.to.side === 'finale');
+        const place = chooseFlower(useCentre ? centre : sites, visitors, random);
         if (place) arrive(nextKind(visitors), place);
     }
 
@@ -158,5 +164,8 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
         scene.textures.remove(ATLAS);
         visitors.length = sites.length = 0;
     }
-    return { visit, update, destroy };
+    function showVisitors() {
+        for (const v of visitors) v.group.setVisible(v.to.anchor.group.visible);
+    }
+    return { visit, update, destroy, showVisitors };
 }

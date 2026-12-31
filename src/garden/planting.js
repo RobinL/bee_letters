@@ -2,6 +2,20 @@
 // including the two edges of the winding path beside the shed.
 export const GARDEN_WIDTH = 1344;
 export const GARDEN_HEIGHT = 768;
+export const ENDINGS = ['blossom', 'orchard', 'pond', 'windmill'];
+
+// Deal each of the four once. Across the shuffle, keep the last scene
+// from becoming the very next one the child grows.
+export function endingDeck(random) {
+    let remaining = [], last;
+    return () => {
+        if (!remaining.length) remaining = [...ENDINGS];
+        const choices = remaining.filter(ending => ending !== last);
+        last = choices[Math.floor(random() * choices.length)];
+        remaining.splice(remaining.indexOf(last), 1);
+        return last;
+    };
+}
 
 export function gardenRandom(seed) {
     let state = seed;
@@ -164,7 +178,7 @@ function trainFence(crowns, species, add, range) {
     return [first, right, ...others];
 }
 
-export function planGarden(total, random) {
+export function planGarden(total, random, ending) {
     if (!total) return [];
     const pick = list => list[Math.floor(random() * list.length)];
     const range = (lo, hi) => lo + random() * (hi - lo);
@@ -344,7 +358,13 @@ export function planGarden(total, random) {
         answers[index].splice(index === 0 ? 1 : 0, 0, patch);
     });
     planRevisits(answers, gardenRandom(answers[0][0].seed ^ 0x9b56ace1));
-    plantPool(answers.at(-1), add, pick, range, { lead, second, third, specimen, vine, companion, guestLeft });
+    // Decide after planting the borders so the tour can change just the
+    // centre of the scene without re-rolling a single flower or animal.
+    const last = answers.at(-1);
+    last[0].ending = ending ?? pick(ENDINGS);
+    if (last[0].ending === 'pond') {
+        plantPool(last, add, pick, range, { lead, second, third, specimen, vine, companion, guestLeft });
+    }
     return answers;
 }
 

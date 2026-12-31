@@ -10,6 +10,7 @@ import {
 } from '../config.js';
 import { getRoundPictures } from '../phonicsRound.js';
 import Garden from '../garden/Garden.js';
+import { endingDeck } from '../garden/planting.js';
 import { chooseOpeningBlooms, createBloom, paintBloomPetals, startBloom } from '../flowerBloom.js';
 
 const ORBIT_PICTURE_DIAGONAL = 40;
@@ -21,6 +22,7 @@ export default class Game extends Phaser.Scene {
         this.activeOrbiters = []; // Track orbiting pictures
         this.backHoldTimer = null;
         this.backHoldTriggered = false;
+        this.nextEnding = endingDeck(Math.random);
     }
 
     create() {
@@ -45,7 +47,9 @@ export default class Game extends Phaser.Scene {
         this.sidebarWidth = width * SIDEBAR_RATIO;
 
         const pictures = getRoundPictures(this.activeLetters);
-        this.garden = new Garden(this, this.sidebarWidth, pictures.length);
+        // Leaving an unfinished game shouldn't cost a turn in the rotation.
+        this.ending ??= this.nextEnding();
+        this.garden = new Garden(this, this.sidebarWidth, pictures.length, { ending: this.ending });
 
         // Add flower background on the left side (flower area)
         this.createFlowerBackground(this.sidebarWidth, height);
@@ -528,6 +532,7 @@ export default class Game extends Phaser.Scene {
 
         if (noActiveItems && noRemainingPool) {
             this.gameComplete = true;
+            this.ending = null;
             this.showCompletionMessage();
         }
     }
@@ -578,9 +583,11 @@ export default class Game extends Phaser.Scene {
 
     showCompletionMessage() {
         this.instructionText.setVisible(false);
-        const x = (this.sidebarWidth + this.cameras.main.width) / 2;
-        const message = this.add.text(x, 277, 'You grew a garden!', {
-            fontSize: '40px',
+        // Use the open sky between the hanging bough and the bird feeder.
+        // Leave the lawn clear even when the whole ending appears at once.
+        const x = this.sidebarWidth + 0.39 * (this.cameras.main.width - this.sidebarWidth);
+        const message = this.add.text(x, 37, 'You grew a garden!', {
+            fontSize: '34px',
             fontFamily: 'Andika, Arial, sans-serif',
             fill: '#47512c',
             stroke: '#fff8df',

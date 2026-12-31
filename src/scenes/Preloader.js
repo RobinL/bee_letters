@@ -1,19 +1,11 @@
 import Phaser from 'phaser';
 import { AVAILABLE_SOUNDS, LETTER_ITEMS, LETTER_ITEM_VOICES, STANDALONE_VOICES } from '../config.js';
 import { getRoundPictures } from '../phonicsRound.js';
-import { BLOOM_TEXTURES } from '../flowerBloom.js';
+import { loadGardenArt } from '../garden/assets.js';
 import { ITEM_IMAGE_MAP } from '../assets/itemAssets.js';
 import bee1 from '../assets/images/bees/bee_1.png';
 import bee2 from '../assets/images/bees/bee_2.png';
 import flowerBg from '../assets/images/background/flower_background.png';
-
-const gardenArt = import.meta.glob([
-    '../assets/images/garden/*.webp',
-    '!../assets/images/garden/{ground,shed,greenhouse,gate,birdhouse,trunk,bluetit,robin}.webp'
-], {
-    eager: true,
-    import: 'default'
-});
 
 const toAssetUrl = (mod) => {
     if (typeof mod === 'string') return mod;
@@ -63,7 +55,7 @@ export default class Preloader extends Phaser.Scene {
         // Persist chosen letters so the Game scene can reuse them
         this.registry.set('activeLetters', this.activeLetters);
 
-        BLOOM_TEXTURES.forEach(({ key, url }) => this.load.image(key, url));
+        loadGardenArt(this.load);
 
         getRoundPictures(this.activeLetters).forEach(({ letter, name, key }) => {
             const itemUrl = ITEM_IMAGE_MAP[letter]?.[name];
@@ -83,10 +75,6 @@ export default class Preloader extends Phaser.Scene {
         this.load.image('bee_1', STATIC_IMAGE_URLS.bee_1);
         this.load.image('bee_2', STATIC_IMAGE_URLS.bee_2);
 
-        for (const [path, url] of Object.entries(gardenArt)) {
-            const name = path.split('/').at(-1).replace('.webp', '');
-            this.load.image(`garden-${name}`, url);
-        }
         // Load flower column background
         this.load.image('flower_bg', STATIC_IMAGE_URLS.flower_bg);
 

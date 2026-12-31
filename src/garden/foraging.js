@@ -17,6 +17,7 @@ export function border(x, y, width, height, bed) {
     if (x < 36 || x > width - 36 || y < 57 || y > height - 32) return;
     if (x > width - 355 && y < 109) return;
     if (bed === 'bank') return 'bank';
+    if (bed === 'finale') return 'finale';
     if (y < 218) return 'top';
     if (y > height - 216) return 'bottom';
     if (x < 116) return 'left';
