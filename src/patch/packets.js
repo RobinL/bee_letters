@@ -1,3 +1,4 @@
+import { createLens } from './lens.js';
 import { gardenRandom } from '../garden/planting.js';
 
 // These are the foods in the child's basket, including the colour
@@ -87,7 +88,7 @@ export function createPackets(patch) {
     const paper = patch.art('envelope');
     // Start with the same root that demonstrates picking.
     let index = entries.findIndex(fruit => fruit.leaf);
-    let open = false, cards;
+    let open = false, cards, lens;
     function render(animate) {
         const { tweens } = patch.scene;
         for (const { image } of layers) {
@@ -125,20 +126,34 @@ export function createPackets(patch) {
         cards = positions.cards;
         render(false);
     }
-    function show(entry) {
+    function show(entry, plant) {
         index = entry ? entries.findIndex(fruit => fruit.key === entry.key) : (index + 1) % entries.length;
+        if (patch.remaining === 0) {
+            patch.scene.explorer?.reset();
+            lens ??= createLens(patch, side);
+            lens.show(plant ?? [...patch.plants.values()].find(p => p.crop.harvest === entries[index]));
+            patch.hint = 'Tap the glass to watch it grow';
+            patch.scene.showHint();
+        }
         open = true;
         render(true);
     }
     resize(patch.scene.layout);
     return {
         show, resize,
+        update(delta) { lens?.update(delta); },
         hide() {
             if (!open) return;
+            if (lens) {
+                lens.hide();
+                patch.hint = 'Tap the basket to see what grew';
+                patch.scene.showHint();
+            }
             open = false;
             if (cards.length === 1) render(false);
         },
         tap(px, py) {
+            if (lens?.tap(px, py)) return true;
             const i = cards.findIndex(({ x, y, scale }, j) => layers[j]?.image.visible &&
                 Math.abs(x - px) < 106 * scale && Math.abs(y - py) < 128 * scale);
             if (i < 0) return false;

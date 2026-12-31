@@ -183,7 +183,6 @@ export default class VegetablePatch extends Landscape {
         if (basket && !this.remaining) {
             // On phones the packets sit in the empty picture tray, outside
             // the magnified view. Keep close-up picking until review starts.
-            this.scene.explorer?.reset();
             this.packets.show();
             return true;
         }
@@ -191,14 +190,14 @@ export default class VegetablePatch extends Landscape {
             this.gather();
             return true;
         }
-        const target = pickingTarget(this.plants.values(), x, y);
+        const target = pickingTarget(this.plants.values(), x, y, !this.remaining);
         if (!target) {
             this.packets.hide();
             return false;
         }
         this.example = null;
-        this.pick(target.plant, target.fruit);
-        this.packets.show(target.fruit);
+        if (this.remaining) this.pick(target.plant, target.fruit);
+        this.packets.show(target.fruit, target.plant);
         return true;
     }
 
@@ -265,6 +264,7 @@ export default class VegetablePatch extends Landscape {
         }
         this.visitors.update(delta, flowers, foliage);
         this.harvest?.update(delta);
+        this.packets?.update(growthDelta);
     }
 
     destroy() {

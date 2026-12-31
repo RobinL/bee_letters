@@ -17,11 +17,11 @@ export function liftPoint({ plot, image }, fruit) {
         x: plot.x + x * c - y * s, y: plot.y + x * s + y * c };
 }
 
-export function pickingTarget(plants, x, y) {
+export function pickingTarget(plants, x, y, review = false) {
     let target, best = Infinity;
     for (const plant of plants) {
         const { plot, image, points, picked } = plant;
-        if (!points.length || picked?.size === points.length) continue;
+        if (!points.length || (!review && picked?.size === points.length)) continue;
         const c = Math.cos(image.rotation), s = Math.sin(image.rotation);
         const u = (x - plot.x) * c + (y - plot.y) * s;
         const v = (y - plot.y) * c - (x - plot.x) * s;
@@ -29,7 +29,7 @@ export function pickingTarget(plants, x, y) {
         // when a small hand misses. A hit on a fruit always takes priority.
         const stem = Math.hypot(u, Math.max(0, v, -plot.height - v));
         for (const { item, width } of points) {
-            if (picked?.has(item)) continue;
+            if (!review && picked?.has(item)) continue;
             const dx = u - item.x, dy = v - item.y;
             const a = Math.cos(item.angle), b = Math.sin(item.angle);
             const hit = Math.hypot((dx * a + dy * b) / (width / 2 + 7),

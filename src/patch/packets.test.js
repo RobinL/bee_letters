@@ -4,6 +4,9 @@ import { playLayout } from '../playLayout.js';
 import { planPatch } from './layout.js';
 import { makeCrop } from './crops.js';
 import { packetLayout, packetName, packetsFor } from './packets.js';
+import { lensView } from './lens.js';
+import { pickingPoints, pickingTarget, liftPoint } from './picking.js';
+import { stamps } from './recordPaint.js';
 
 test('one named packet for each variety that grew in this round', () => {
     const names = new Set();
@@ -44,4 +47,33 @@ test('the harvest fits between the end message and garland or beside the basket'
             }
         }
     }
+});
+
+test('the glass keeps every variety in view and replays picked plants without restoring them', () => {
+    const art = key => ({ key, width: 56, height: 76 });
+    const keys = new Set();
+    for (let seed = 0; seed < 72; seed++) {
+        for (const plot of planPatch(9, seed).plots) {
+            if (plot.companion) continue;
+            const crop = makeCrop(plot, art);
+            const points = crop.picks ?? [crop.harvest];
+            const { scale, ground } = lensView(plot);
+            for (const { x, y, key } of points) {
+                keys.add(key);
+                assert.ok(Math.hypot(x * scale, y * scale + ground) < 138, key + ' seed ' + seed);
+            }
+            if (seed > 4) continue;
+            const picked = new Set(points);
+            const plant = { plot, crop, points: pickingPoints(crop, art), image: { rotation: 0 }, picked };
+            const { x, y } = liftPoint(plant, crop.harvest);
+            assert.equal(pickingTarget([plant], x, y), undefined);
+            assert.equal(pickingTarget([plant], x, y, true).plant, plant);
+            const mature = stamps(crop, 1);
+            const bare = stamps(crop, 1, picked);
+            for (const t of [0.24, 0.6, 0.8]) stamps(crop, t);
+            assert.deepEqual(stamps(crop, 1), mature);
+            assert.deepEqual(stamps(crop, 1, picked), bare);
+        }
+    }
+    assert.equal(keys.size, 43);
 });
