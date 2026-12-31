@@ -1,5 +1,7 @@
 import { wildflowers } from './wildflowers.js';
 import { rayFlowers } from './rayFlowers.js';
+import { pendants } from './pendants.js';
+import { rosette } from './rosettes.js';
 
 // Preserve pencil lines and paper grain when shifting the hue of a petal or canopy.
 export function colourWash(image, colour, strength, wash, width = image.width, height = image.height) {
@@ -34,8 +36,8 @@ const colours = {
 };
 
 // Every point on a shoot carries its arrival time. Side branches, leaves and
-// flowers start there, even when the whole plant grows in just a second.
-export function makeBrush(random, art, tint) {
+// flowers start there only after the growing tip has reached the joint.
+export function makeBrush(random, art, tint, echo) {
     const strokes = [];
     const pivots = [];
     const tinted = new Map();
@@ -62,11 +64,12 @@ export function makeBrush(random, art, tint) {
             ctx.moveTo(from.x, from.y);
             ctx.quadraticCurveTo(from.x + (bend.x - from.x) * p, from.y + (bend.y - from.y) * p, x, y);
             ctx.strokeStyle = woody ? '#60452f' : '#4f6239';
-            ctx.lineWidth = width;
+            const thickness = width * (0.5 + 0.5 * Math.sqrt(p));
+            ctx.lineWidth = thickness;
             ctx.stroke();
             if (width > 1.8) {
                 ctx.strokeStyle = woody ? '#a77548' : '#9ba65a';
-                ctx.lineWidth = width * 0.49;
+                ctx.lineWidth = thickness * 0.49;
                 ctx.stroke();
             }
         });
@@ -80,7 +83,7 @@ export function makeBrush(random, art, tint) {
         const image = tinted.get(key) ?? art(key);
         const { at = 0, x, y } = point;
         const { width = height * image.width / image.height, angle = 0, flip = random() < 0.5,
-            anchorX = 0.5, anchorY = 1, duration = 0.28, unfold = 0 } = options;
+            anchorX = 0.5, anchorY = 1, duration = 0.28, unfold = 0, folded = false } = options;
         const end = Math.min(1, at + duration);
         strokes.push((ctx, t) => {
             if (t <= at) return;
@@ -89,7 +92,9 @@ export function makeBrush(random, art, tint) {
             ctx.save();
             ctx.translate(x, y);
             ctx.rotate(angle - unfold * (1 - p));
-            ctx.scale(flip ? -scale : scale, scale);
+            // A rolled leaf or a closed bud lengthens before it spreads.
+            const spread = folded ? scale * (0.22 + 0.78 * p * (2 - p)) : scale;
+            ctx.scale(flip ? -spread : spread, scale);
             ctx.drawImage(image, -width * anchorX, -height * anchorY, width, height);
             ctx.restore();
         });
@@ -97,13 +102,16 @@ export function makeBrush(random, art, tint) {
 
     function leaf(type, point, height, angle) {
         if (type === 'round') height *= 0.56;
-        stamp('leaf-' + type, point, height, { angle, unfold: angle * 0.7, duration: 0.21 });
+        stamp('leaf-' + type, point, height, { angle, unfold: angle * 0.7, folded: true, duration: 0.26 });
     }
 
     function head(type, point, size, angle = 0) {
-        const key = type === 'echo' ? type : 'head-' + type;
-        stamp(key, point, size, { angle, anchorY: type === 'tulip' ? 0.94 : 0.66,
-            unfold: range(-0.42, 0.42), duration: 0.24 });
+        if (type === 'echo' || type === 'sunflower' || (type === 'daisy' && size >= 17)) {
+            strokes.push(rosette(type, point, size, angle, art, echo, range));
+            return;
+        }
+        stamp('head-' + type, point, size, { angle, anchorY: type === 'tulip' ? 0.94 : 0.66,
+            unfold: range(-0.42, 0.42), folded: true, duration: 0.35 });
     }
 
     function paint(ctx, t, lines = strokes) {
@@ -135,7 +143,7 @@ export function makeBrush(random, art, tint) {
 // Lengths are relative to a mature stem. Basal leaves fan out from the crown
 // on bulbs, while taller species have leaves spaced along their stems.
 const forms = {
-    sunflower: { leaf: 'heart', size: 0.29, width: 0.028 },
+    sunflower: { leaf: 'heart', size: 0.35, width: 0.028 },
     poppy:     { leaf: 'oak',   size: 0.23, width: 0.014 },
     tulip:     { leaf: 'lance', size: 0.31, width: 0.028, basal: true },
     iris:      { leaf: 'sword', size: 0.27, width: 0.022, basal: true },
@@ -144,7 +152,7 @@ const forms = {
     foxglove:  { leaf: 'lance', size: 0.18, width: 0.023 },
     daisy:     { leaf: 'fern',  size: 0.19, width: 0.011 },
     rose:      { leaf: 'sprig', size: 0.26, width: 0.023 },
-    echo:      { leaf: 'rose',  size: 0.28, width: 0.021 }
+    echo:      { leaf: 'rose',  size: 0.34, width: 0.021 }
 };
 
 function hangingBells(brush, base, tip, height, size, sign) {
@@ -187,6 +195,9 @@ function branches(brush, cane, type, height, size, sign) {
 }
 
 export function flowerGroup(brush, type, width, height, x = 0, y = 0) {
+    if (type === 'columbine' || type === 'fuchsia') {
+        return pendants(brush, type, width, height, x, y);
+    }
     if (['lupin', 'queenAnne', 'delphinium', 'bleedingHeart'].includes(type)) {
         return wildflowers(brush, type, width, height, x, y);
     }

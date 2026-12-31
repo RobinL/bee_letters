@@ -29,42 +29,42 @@ function interpolate(points, x) {
 // in little pockets. A second, independent choice shapes the skyline.
 const gardens = [
     {
-        flowers: ['sunflower', 'poppy', 'queenAnne', 'daisy', 'coneflower', 'cosmos'],
+        flowers: ['sunflower', 'poppy', 'queenAnne', 'daisy', 'coneflower', 'cosmos', 'columbine'],
         ground: ['grass', 'primrose', 'lime'], accents: ['buttercup', 'daisy', 'poppy'],
         trees: ['apple', 'pear', 'rowan'], vines: ['honey', 'grape'], guests: ['rabbit', 'fox']
     },
     {
-        flowers: ['bluebell', 'delphinium', 'queenAnne', 'iris', 'foxglove', 'bleedingHeart'],
+        flowers: ['bluebell', 'delphinium', 'queenAnne', 'iris', 'foxglove', 'bleedingHeart', 'columbine'],
         ground: ['fern', 'sage', 'oak'], accents: ['bluebell', 'lavender', 'daisy'],
         trees: ['willow', 'rowan', 'magnolia'], vines: ['wisteria', 'clematis'], guests: ['hedgehog', 'badger']
     },
     {
-        flowers: ['rose', 'dahlia', 'foxglove', 'cosmos', 'bleedingHeart', 'queenAnne'],
+        flowers: ['rose', 'dahlia', 'foxglove', 'cosmos', 'bleedingHeart', 'queenAnne', 'fuchsia'],
         ground: ['hawthorn', 'oak', 'sage'], accents: ['lavender', 'tulip', 'daisy'],
         trees: ['cherry', 'apple', 'magnolia'], vines: ['rose', 'sweetPea'], guests: ['squirrel', 'rabbit']
     },
     {
-        flowers: ['iris', 'allium', 'lupin', 'poppy', 'delphinium', 'sunflower'],
+        flowers: ['iris', 'allium', 'lupin', 'poppy', 'delphinium', 'sunflower', 'columbine'],
         ground: ['iris', 'primrose', 'sage'], accents: ['bluebell', 'buttercup', 'tulip'],
         trees: ['pear', 'willow', 'cypress'], vines: ['wisteria', 'grape'], guests: ['fox', 'squirrel']
     },
     {
-        flowers: ['tulip', 'bleedingHeart', 'bluebell', 'daisy', 'allium', 'iris'],
+        flowers: ['tulip', 'bleedingHeart', 'bluebell', 'daisy', 'allium', 'iris', 'columbine'],
         ground: ['lime', 'fern', 'hawthorn'], accents: ['tulip', 'bluebell', 'buttercup'],
         trees: ['cherry', 'pear', 'magnolia'], vines: ['sweetPea', 'rose'], guests: ['badger', 'hedgehog']
     },
     {
-        flowers: ['coneflower', 'dahlia', 'lupin', 'poppy', 'sunflower', 'allium'],
+        flowers: ['coneflower', 'dahlia', 'lupin', 'poppy', 'sunflower', 'allium', 'fuchsia'],
         ground: ['grass', 'iris', 'oak'], accents: ['lavender', 'buttercup', 'poppy'],
         trees: ['cypress', 'rowan', 'apple'], vines: ['grape', 'honey'], guests: ['squirrel', 'fox']
     },
     {
-        flowers: ['cosmos', 'queenAnne', 'delphinium', 'daisy', 'bluebell', 'foxglove'],
+        flowers: ['cosmos', 'queenAnne', 'delphinium', 'daisy', 'bluebell', 'foxglove', 'columbine'],
         ground: ['fern', 'grass', 'sage'], accents: ['lavender', 'daisy', 'bluebell'],
         trees: ['willow', 'magnolia', 'cypress'], vines: ['clematis', 'sweetPea'], guests: ['hedgehog', 'rabbit']
     },
     {
-        flowers: ['lupin', 'dahlia', 'bleedingHeart', 'rose', 'tulip', 'coneflower'],
+        flowers: ['lupin', 'dahlia', 'bleedingHeart', 'rose', 'tulip', 'coneflower', 'fuchsia'],
         ground: ['hawthorn', 'primrose', 'fern'], accents: ['daisy', 'poppy', 'tulip'],
         trees: ['cherry', 'rowan', 'pear'], vines: ['rose', 'clematis'], guests: ['badger', 'fox']
     }
@@ -89,6 +89,38 @@ function divide(start, end, count, range) {
         x += width;
         return { x: x - width / 2, width };
     });
+}
+
+// Look through the foreground towards the flower heads. Leave room for
+// the lower buds too, and put finer silhouettes in the gaps between clumps.
+function groundCover(patches) {
+    const flowers = patches.filter(p => p.bed === 'front');
+    const fringe = patches.filter(p => p.bed === 'near' && !p.web);
+    for (const p of fringe) {
+        for (const f of flowers) {
+            if (Math.abs(f.x - p.x) < (p.width + f.width) * 0.46) {
+                const clearance = p.y - f.y + f.height * 0.56;
+                p.height = Math.min(p.height, Math.max(62, clearance / 1.3));
+            }
+        }
+    }
+    const planted = [];
+    for (const detail of ['clock', 'fern', 'fern']) {
+        let best = null;
+        for (const p of fringe) {
+            if (p.detail) continue;
+            for (const dx of [-0.26, 0, 0.26]) {
+                const x = p.x + p.width * dx;
+                const gap = Math.min(...flowers.map(f => Math.abs(x - f.x) - f.width * 0.27));
+                const spread = Math.min(x, GARDEN_WIDTH - x, ...planted.map(px => Math.abs(x - px) / 2));
+                const score = gap + Math.min(125, spread) + 0.45 * p.height;
+                if (!best || score > best.score) best = { p, x, score };
+            }
+        }
+        best.p.detail = detail;
+        best.p.shift = best.x - best.p.x;
+        planted.push(best.x);
+    }
 }
 
 export function planGarden(total, random) {
@@ -206,6 +238,7 @@ export function planGarden(total, random) {
         const p = add('near', 'understory', x, range(780, 799), range(69, 110), width, pick(style.flowers));
         if (x === near[0].x) p.web = random() < 0.59;
     }
+    groundCover(patches);
 
     // Two staggered runs of plants down the sides. Give the visiting animal
     // a clearing on the lawn-facing edge away from the hive and mushrooms.
