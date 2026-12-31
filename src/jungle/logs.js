@@ -1,4 +1,5 @@
 import { Reflection } from './reflections.js';
+import { plantLogs, mountShoot, shootAt } from './logShoots.js';
 import { gardenRandom } from '../garden/planting.js';
 
 // Alternate two depths of water. Give each log its own current, but reserve
@@ -22,6 +23,7 @@ export function planLogs(seed) {
             flip: i === 4 || (i > 0 && random() < 0.5)
         });
     }
+    plantLogs(logs, seed);
     return logs;
 }
 
@@ -293,6 +295,10 @@ export class FloatingLog extends FloatingPlatform {
         this.bark = new Reflection(scene, this.group, texture, 4);
         this.foam = scene.add.graphics();
         this.group.add([this.below, this.trunk, this.contact, this.foam]);
+        if (plan.shoot) {
+            this.shoot = mountShoot(scene, this.group, plan.shoot);
+            this.group.addAt(this.shoot, 2);
+        }
     }
 
     update(dt) {
@@ -302,6 +308,14 @@ export class FloatingLog extends FloatingPlatform {
         const dy = Math.max(350 - y, this.draft) + departure ** 2 * (line + 12);
         group.setPosition(this.offsetX + x, y).setAlpha(1 - departure ** 2);
         trunk.setPosition(0, dy).setRotation(angle);
+        if (this.shoot) {
+            const plant = shootAt(plan.shoot, time, angle, this.splash);
+            this.shoot.setPosition(plant.x, dy + plant.y).setRotation(plant.rotation);
+            if (departure) {
+                const visible = this.shoot.displayOriginY + (line - this.shoot.y) / this.shoot.scaleY;
+                this.shoot.setCrop(0, 0, this.shoot.width, Math.max(0, Math.min(this.shoot.height, visible)));
+            }
+        }
         const waterline = Math.max(0, Math.min(trunk.height, trunk.displayOriginY + (line - dy) / trunk.scaleY));
         if (this.cut !== waterline) {
             trunk.setCrop(0, 0, trunk.width, waterline);
