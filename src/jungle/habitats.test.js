@@ -6,6 +6,7 @@ import { planClimber } from './climbers.js';
 import { forestPlan } from './forest.js';
 import { planAir, moteAt } from './glade.js';
 import { planRafts } from './rafts.js';
+import { planColony } from './backwater.js';
 import { planNursery, hatchlingAt, leapAt, nurserySpace } from './tadpoles.js';
 import { planFlight, circuit, crawl, portraitAge, roostSites } from './butterflies.js';
 import { drift } from './petals.js';
@@ -93,6 +94,21 @@ test('creeks have wetland mammals and a shallow-water crossing', () => {
         assert.ok(family.every(member => !member.jump));
     }
     assert.deepEqual(seen, new Set(['turtle', 'caiman']));
+});
+
+test('frogbit spreads on short runners and stops at the edges of each pocket', () => {
+    for (const seed of seeds) {
+        const leaves = planColony(seed);
+        for (const [i, p] of leaves.entries()) {
+            assert.ok(Math.abs(p.x) + p.radius <= 86 && Math.abs(p.y) + p.radius <= 43);
+            if (!i) continue;
+            assert.ok(leaves.slice(0, i).includes(p.root));
+            assert.ok(Math.abs(Math.hypot(p.x - p.root.x, p.y - p.root.y) - p.radius - p.root.radius) < 1e-6);
+            for (const q of leaves.slice(0, i)) {
+                assert.ok(Math.hypot(p.x - q.x, p.y - q.y) >= 0.9 * (p.radius + q.radius));
+            }
+        }
+    }
 });
 
 test('eggs, tadpoles and froglets stay out of the drifting picture lanes', () => {

@@ -1,4 +1,6 @@
 import { addSwimmers, planSwimmers } from './swimmers.js';
+import { gardenRandom } from '../garden/planting.js';
+import { createBackwater } from './backwater.js';
 import { addVictoria } from './victoria.js';
 
 // The painted falls meet the river at (676, 178). Keep all glints faint, so
@@ -178,8 +180,11 @@ function createTetras(scene, offsetX, ink, start) {
     return { disturb, visit, update, destroy };
 }
 
-export function createRiver(scene, offsetX, random, reducedMotion, background = 'river') {
+export function createRiver(landscape) {
+    const { scene, offsetX, seed, reducedMotion, background } = landscape;
+    const random = gardenRandom(seed ^ 0x94514f34);
     const creek = background === 'creek';
+    const backwater = creek && createBackwater(landscape);
     const pick = values => values[Math.floor(random() * values.length)];
     const glints = Array.from({ length: 19 }, (_, i) => ({
         x: 200 + random() * 944, y: 204 + i * 20, phase: random() * 6.28, width: 10 + random() * 24
@@ -304,7 +309,8 @@ export function createRiver(scene, offsetX, random, reducedMotion, background = 
         for (const animate of animations) animate(elapsed);
     }
 
-    function update(delta) {
+    function update(delta, dusk) {
+        if (backwater) backwater(time, dusk, swell);
         if (reducedMotion) return;
         time += delta / 1000;
         surface(ink.clear(), glints, time, creek);

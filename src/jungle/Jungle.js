@@ -86,8 +86,7 @@ export default class Jungle extends Landscape {
         const createStory = { river: createNest, canopy: createButterflies, creek: createNursery }[background];
         this.story = createStory(scene, offsetX, this.seed, plan, this.reducedMotion);
         this.shower = createShower(scene, offsetX, this.seed, plan, this.reducedMotion, background);
-        this.clearing = forest ? createGlade(this) :
-            createRiver(scene, offsetX, gardenRandom(this.seed ^ 0x94514f34), this.reducedMotion, background);
+        this.clearing = forest ? createGlade(this) : createRiver(this);
         if (background === 'creek') this.dragonfly = createDragonfly(scene, offsetX, this.seed, this.reducedMotion, plan);
         if (!this.reducedMotion) {
             this.petals = createPetalFall(scene, offsetX, this.seed, this.clearing, forest);
