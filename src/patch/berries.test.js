@@ -32,6 +32,14 @@ test('each soft fruit has an emerging leaf, open blossoms and a later crop from 
     }
 });
 
+test('the same space can yield different numbers of blossoms and ripe berries', () => {
+    for (const species of berryKinds) {
+        const crops = Array.from({ length: 32 }, (_, seed) => make({ species, seed, width: 160, height: 140 }));
+        assert.ok(new Set(crops.map(crop => crop.flowers.length)).size > 1);
+        assert.ok(new Set(crops.map(crop => crop.picks.length)).size > 1);
+    }
+});
+
 test('each ripe berry can be picked separately without losing a neighbour or an unripe berry', () => {
     const matches = (image, pick) => image.key === pick.key && ['x', 'y', 'height', 'angle'].every(
         k => Math.abs(image[k] - pick[k]) < 1e-6);

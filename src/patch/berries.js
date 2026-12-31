@@ -210,7 +210,7 @@ function strawberry(crop) {
         if (early || brush.random() < 0.73) {
             const lift = h * range(early ? -0.26 : 0.17, 0.63);
             hang(crop, axis(0.83), x + dir * range(29, 36) * scale, y - lift, h * 0.73,
-                early ? range(0.659, 0.724) : range(0.736, 0.8));
+                early ? range(0.603, 0.724) : range(0.736, 0.8));
         }
         hang(crop, axis(0.63), x * range(0.55, 1.28), y - h * range(0.96, 1.14), h * 0.62, 0.83, true);
     }
@@ -254,7 +254,7 @@ function raspberry(crop) {
                 const inner = [spur(0.54), x, y];
                 const outer = [spur(1), x + a * 0.16 * width, y - h * lift];
                 hang(crop, ...(outside ? outer : inner), h, opens);
-                hang(crop, ...(outside ? inner : outer), h * 0.86, opens + 0.079);
+                hang(crop, ...(outside ? inner : outer), h * 0.86, opens + range(0.074, 0.112));
                 if (brush.random() < 0.65) {
                     const cy = y + (i === 4 ? -0.4 : 0.31) * h;
                     hang(crop, spur(0.63), x - a * 0.126 * width, cy, h * 0.68, opens + 0.118);
