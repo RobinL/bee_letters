@@ -102,6 +102,8 @@ export function createRoundControls(scene, music) {
         adjusting = null;
         cancel();
     };
+    // A touch can leave the canvas without leaving the Phaser zone first.
+    scene.input.on('gameout', blur);
     window.addEventListener('blur', blur);
     function update() {
         if (!timer) return;

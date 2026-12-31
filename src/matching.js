@@ -72,15 +72,16 @@ export function createMatching(scene, radius) {
         const item = scene.items.find(i => i.sprite === sprite);
         if (!item) return;
         sprite.setDepth(0);
+        // Phaser also ends a drag when the OS cancels a touch. Don't turn
+        // that interruption into a match or strand a picture off the board.
+        if (pointer.wasCanceled) return moveHome(item);
         const flower = dropTarget(scene.flowers, radius, sprite, pointer);
         if (flower) {
             if (item.targets.includes(flower.letter)) scene.onCorrectMatch(sprite, flower, item);
             else missed(item, flower);
-        } else if (!sprite.moved && pointer.getDistance() <= 18) {
-            moveHome(item);
-            select(sprite.wasPicked ? null : item);
         } else {
-            sprite.platform?.land();
+            moveHome(item);
+            if (!sprite.moved && pointer.getDistance() <= 18) select(sprite.wasPicked ? null : item);
         }
     });
 
