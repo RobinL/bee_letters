@@ -7,8 +7,21 @@ import { registerSW } from 'virtual:pwa-register';
 
 registerSW({ immediate: true });
 
+// Updating many growing canvas textures through a software WebGL driver
+// can stall the entire game, including drag input. Keep hardware WebGL
+// where available and draw directly to Canvas on software renderers.
+function renderer() {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl', { failIfMajorPerformanceCaveat: true });
+    if (!gl) return Phaser.CANVAS;
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '';
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return /SwiftShader|llvmpipe|Software Rasterizer/i.test(name) ? Phaser.CANVAS : Phaser.AUTO;
+}
+
 const config = {
-    type: Phaser.AUTO,
+    type: renderer(),
     parent: 'game-container',
     width: 1792,
     height: 768,
