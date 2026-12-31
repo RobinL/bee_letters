@@ -3,6 +3,7 @@ import { rayFlowers } from './rayFlowers.js';
 import { pendants } from './pendants.js';
 import { rosette } from './rosettes.js';
 import { cottageFlowers } from './cottageFlowers.js';
+import { repeatSpray } from './repeatFlowers.js';
 
 // Preserve pencil lines and paper grain when shifting the hue of a petal or canopy.
 export function colourWash(image, colour, strength, wash, width = image.width, height = image.height) {
@@ -41,6 +42,11 @@ const colours = {
 export function makeBrush(random, art, tint, echo) {
     const strokes = [];
     const pivots = [];
+    // Record the actual pivot at design time. A hanging flower and the
+    // cane beside it can be moving in opposite directions at landing.
+    const flowers = [], buds = [];
+    const nectar = ({ x, y }) => flowers.push({ x, y, stem: pivots.length - 1 });
+    const later = grow => buds.push({ grow, stem: pivots.length - 1 });
     const tinted = new Map();
     const range = (a, b) => a + (b - a) * random();
     const pick = values => values[Math.floor(random() * values.length)];
@@ -107,6 +113,7 @@ export function makeBrush(random, art, tint, echo) {
     }
 
     function head(type, point, size, angle = 0) {
+        if (size >= 12) nectar(point);
         if (type === 'echo' || type === 'sunflower' || (type === 'daisy' && size >= 17)) {
             strokes.push(rosette(type, point, size, angle, art, echo, range));
             return;
@@ -138,7 +145,8 @@ export function makeBrush(random, art, tint, echo) {
     // Custom strokes share the same draw order and clock as the painted parts.
     // Sample all variation while designing the plant, never while drawing it.
     const custom = draw => strokes.push(draw);
-    return { shoot, stamp, leaf, head, paint, pivot, takeStems, custom, range, pick, random, tint };
+    return { shoot, stamp, leaf, head, paint, pivot, takeStems, custom, range, pick, random, tint,
+        flowers, buds, nectar, later };
 }
 
 // Lengths are relative to a mature stem. Basal leaves fan out from the crown
@@ -165,6 +173,7 @@ function hangingBells(brush, base, tip, height, size, sign) {
     for (let i = 0; i < 5; i++) {
         const p = arc(i * 0.22 + 0.09);
         const stem = shoot(p, { x: p.x + 3, y: p.y + 1 }, { x: p.x + sign * 3, y: p.y + range(4, 11) }, 1.4, 0.06);
+        if (i === 1) brush.nectar({ x: stem(1).x + sign * size * 0.48, y: stem(1).y + size * 0.82 });
         stamp('head-bluebell', stem(1), size * (1.22 - i * 0.1),
             { anchorY: 0.05, anchorX: 0.1, flip: sign < 0, angle: sign * range(0.16, 0.54) });
     }
@@ -172,6 +181,7 @@ function hangingBells(brush, base, tip, height, size, sign) {
 
 function foxglove(brush, cane, size) {
     const { stamp, leaf, range } = brush;
+    brush.nectar(cane(0.72));
     for (let i = 0; i < 12; i++) {
         const p = cane(0.37 + i * 0.055);
         const sign = i % 2 ? 1 : -1;
@@ -195,7 +205,52 @@ function branches(brush, cane, type, height, size, sign) {
     }
 }
 
+function floweringCane(brush, species, width, height, x, y) {
+    const rose = species === 'dogRose';
+    const base = { x, y };
+    const sign = brush.pick([1, -1]);
+    const lean = sign * Math.min(width * 0.2, 19);
+    brush.pivot(base, height);
+    const cane = brush.shoot(base, { x: x - lean, y: y - height * 0.35 },
+        { x: x + lean, y: y - height * 0.54 }, rose ? 4 : 2.7, 0.35, rose);
+    for (let i = 0; i < 6; i++) {
+        brush.leaf(rose ? 'sprig' : 'lance', cane(0.15 + i * 0.15),
+            brush.range(22, 39), (i % 2 ? 1 : -1) * brush.range(0.58, 1.29));
+    }
+    const tip = { x: x + lean * 0.72, y: y - height + 15 };
+    repeatSpray(brush, species, cane(1), tip).forEach(brush.nectar);
+    // These little resting buds mark the forks where side branches
+    // will emerge. Their growth clocks start on later matches.
+    for (const side of [-sign, sign]) {
+        const joint = cane(side === sign ? 0.69 : 0.9);
+        brush.leaf('lance', joint, 13, side * 0.72);
+        const root = { x: joint.x, y: joint.y };
+        const end = { x: x + side * Math.min(54, width * 0.43),
+            y: y - height * (side === sign ? 0.61 : 0.71) };
+        brush.later(next => repeatSpray(next, species, root, end).forEach(next.nectar));
+    }
+    return tip;
+}
+
+function sideShoot(brush, type, point, height, diameter, side) {
+    const base = { x: point.x, y: point.y };
+    const length = Math.min(77, height * 0.42);
+    const tip = { x: point.x + side * length * 0.68, y: point.y - length * 0.69 };
+    brush.leaf('lance', point, 14, side * 0.57);
+    brush.later(next => {
+        const fork = next.shoot(base, { x: tip.x, y: base.y - length * 0.18 }, tip,
+            Math.max(1.5, height * 0.014), 0.53);
+        for (const sign of [side, -side]) {
+            next.leaf(forms[type].leaf, fork(sign === side ? 0.38 : 0.61), length * 0.42, sign * 1.1);
+        }
+        next.head(type, fork(1), diameter * 0.81, side * 0.24);
+    });
+}
+
 export function flowerGroup(brush, type, width, height, x = 0, y = 0) {
+    if (type === 'dogRose' || type === 'cornflower') {
+        return floweringCane(brush, type, width, height, x, y);
+    }
     if (type === 'hollyhock' || type === 'fritillary') {
         return cottageFlowers(brush, type, width, height, x, y);
     }
@@ -243,6 +298,9 @@ export function flowerGroup(brush, type, width, height, x = 0, y = 0) {
         }
         const bend = { x: (tip.x + base.x) / 2 + range(-0.16, 0.16) * h, y: y - h * 0.47 };
         const cane = shoot(base, bend, tip, Math.max(1.25, h * form.width), range(0.48, 0.59));
+        if (i === tall && ['echo', 'rose', 'sunflower', 'daisy', 'poppy'].includes(type)) {
+            sideShoot(brush, type, cane(0.62), h, d, sign);
+        }
         if (!form.basal) {
             const n = type === 'foxglove' ? 5 : pick([4, 5, 6, 7]);
             for (let j = 0; j < n; j++) {

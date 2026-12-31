@@ -73,6 +73,11 @@ export class Breeze {
         });
     }
 
+    follow(parent, branch) {
+        const stem = this.stems.find(stem => stem.object === parent);
+        if (stem) (stem.branches ??= []).push(branch);
+    }
+
     update(delta, input) {
         const dt = Math.min(delta, 50) / 1000;
         if (dt <= 0) return;
@@ -112,6 +117,9 @@ export class Breeze {
             const spring = stem.speed * (target - stem.object.rotation);
             stem.velocity += dt * stem.speed * (spring - 1.4 * stem.velocity);
             stem.object.rotation += stem.velocity * dt;
+            if (stem.branches) {
+                for (const branch of stem.branches) branch.rotation = stem.object.rotation;
+            }
         }
     }
 }

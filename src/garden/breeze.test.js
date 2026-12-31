@@ -47,6 +47,19 @@ test('the same gust bends upright and hanging stems downwind, with less travel i
     assert.ok(Math.abs(previous - bloom.rotation) < 0.01);
 });
 
+test('a later branch stays attached to its moving parent through each gust', () => {
+    const breeze = new Breeze(448, 55);
+    const parent = { rotation: 0 }, flower = { rotation: 0 };
+    breeze.hinge(parent, patch);
+    advance(breeze, input(), 180);
+    assert.notEqual(parent.rotation, 0);
+    breeze.follow(parent, flower);
+    for (let i = 0; i < 360; i++) {
+        breeze.update(1000 / 60, input());
+        assert.equal(parent.rotation, flower.rotation);
+    }
+});
+
 test('brushing a flower only disturbs nearby stems and the effect fades', () => {
     const breeze = new Breeze(448, 17);
     const pointer = input();

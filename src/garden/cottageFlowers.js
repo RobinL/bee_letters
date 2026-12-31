@@ -24,6 +24,7 @@ function hollyhock(brush, base, tip, h, size, family) {
         const joint = shoot(node, { x: end.x, y: node.y }, end, Math.max(1, d * 0.06), 0.075)(1);
         leaf('heart', node, d * range(0.51, 0.7), side * range(1.15, 1.79));
         perch = joint;
+        if (i === 1 || i === count - 1) brush.nectar(joint);
         const tilt = range(-0.28, 0.28);
         for (let p = -2; p <= 2; p++) {
             const angle = tilt + p * 2 * Math.PI / 5;
@@ -95,6 +96,7 @@ function fritillary(brush, base, tip, h, size, petal) {
     const joint = shoot(crown(1), { x: tip.x, y: tip.y + size * 0.24 },
         { x: tip.x, y: tip.y + size * 0.34 }, 1.2, 0.035)(1);
     const tilt = -side * range(0.07, 0.36);
+    brush.nectar({ x: joint.x - Math.sin(tilt) * size, y: joint.y + size * 0.85 });
     custom((ctx, t) => {
         if (t <= joint.at) return;
         const age = Math.min(1, (t - joint.at) / (1 - joint.at));

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import manifest from '../generated/letterManifest.json' with { type: 'json' };
 import { GARDEN_HEIGHT, GARDEN_WIDTH, gardenRandom, planGarden } from './planting.js';
+import { makeBrush, flowerGroup } from './botany.js';
 
 // Mixed sound rounds can share pictures. Count each word only once, as in getRoundPictures.
 const groups = Object.values(manifest.items);
@@ -34,6 +35,43 @@ test('the first answer echoes the matched flower and every answer earns a main f
             }
         }
     }
+});
+
+test('later answers open real buds on established stems, at most one plant per answer', () => {
+    const art = () => ({ width: 32, height: 32 });
+    const bloom = { petals: [], centre: art(), disk: 0.25 };
+    const repeated = new Set();
+    for (const seed of seeds) {
+        for (const total of [1, 2, 3, 12, 25, 64]) {
+            const answers = plan(total, seed);
+            const returns = new Set();
+            if (total > 1) assert.deepEqual(answers[0][0].again, [Math.min(3, total)]);
+            for (const [i, group] of answers.entries()) {
+                for (const p of group.filter(p => p.again)) {
+                    if (p.again.length > 1) repeated.add(p.species);
+                    let previous = i + 1;
+                    for (const answer of p.again) {
+                        assert.ok(answer > previous && answer <= total && !returns.has(answer));
+                        returns.add(answer);
+                        previous = answer;
+                    }
+                    if (p.kind === 'creeper') continue;
+                    const brush = makeBrush(gardenRandom(p.seed), art, 0, bloom);
+                    flowerGroup(brush, p.species, p.width, p.height);
+                    const stems = brush.takeStems();
+                    for (const [index, answer] of p.again.entries()) {
+                        const { stem, grow } = brush.buds[index];
+                        const next = makeBrush(gardenRandom(answer), art, 0, bloom);
+                        grow(next);
+                        assert.ok(stems[stem]);
+                        assert.ok(next.flowers.length && next.flowers.every(p => Number.isFinite(p.x + p.y)));
+                    }
+                }
+            }
+            if (total >= 12) assert.ok(returns.size >= 4);
+        }
+    }
+    assert.deepEqual(repeated, new Set(['cornflower', 'dogRose']));
 });
 
 test('other rounds do not change a seeded layout or its individual patch seeds', () => {
@@ -126,7 +164,8 @@ test('all tree, vine and flower families appear across different seeds', () => {
         new Set(['honey', 'wisteria', 'rose', 'grape', 'clematis', 'sweetPea']));
     assert.deepEqual(species(['flowers']), new Set(['sunflower', 'poppy', 'tulip', 'iris', 'bluebell', 'daisy',
         'foxglove', 'rose', 'allium', 'echo', 'lupin', 'delphinium', 'queenAnne', 'bleedingHeart',
-        'cosmos', 'dahlia', 'coneflower', 'columbine', 'fuchsia', 'hollyhock', 'fritillary']));
+        'cosmos', 'dahlia', 'coneflower', 'columbine', 'fuchsia', 'hollyhock', 'fritillary',
+        'cornflower', 'dogRose']));
 });
 
 test('vines get the fence first and train along their own stretch of boards', () => {

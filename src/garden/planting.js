@@ -343,8 +343,44 @@ export function planGarden(total, random) {
         const index = Math.floor(total * 0.2 * i / (creepers.length - 1));
         answers[index].splice(index === 0 ? 1 : 0, 0, patch);
     });
+    planRevisits(answers, gardenRandom(answers[0][0].seed ^ 0x9b56ace1));
     plantPool(answers.at(-1), add, pick, range, { lead, second, third, specimen, vine, companion, guestLeft });
     return answers;
+}
+
+// Reserve the early, broadest clumps for plants that flower in several
+// flushes. Store the exact answers on each plant so timing, motion settings
+// and the arrival of a pollinator can't change what the child grows.
+function planRevisits(answers, random) {
+    const beds = answers.flat().filter(p => p.bed === 'front' && p.x < 1054 && p.height >= 120 && p.species !== 'echo');
+    const varieties = random() < 0.5 ? ['dogRose', 'cornflower'] : ['cornflower', 'dogRose'];
+    const first = beds[0];
+    const second = beds.find(p => Math.abs(p.x - first.x) > 175) ?? beds[1];
+    for (const [i, bed] of [first, second].entries()) {
+        if (!bed) continue;
+        bed.species = varieties[i];
+        delete bed.spray;
+    }
+
+    const waiting = [];
+    let next = Math.min(3, answers.length);
+    for (const [i, patches] of answers.entries()) {
+        const answer = i + 1;
+        if (answer >= next && waiting.length) {
+            const plant = waiting.shift();
+            (plant.again ??= []).push(answer);
+            if (varieties.includes(plant.species) && plant.again.length === 1) waiting.push(plant);
+            next = answer + (random() < 0.55 ? 2 : 3);
+        }
+        for (const p of patches) {
+            // Leave the first return for the player's own flower.
+            if (p === first || p === second) waiting.splice(waiting[0]?.species === 'echo' ? 1 : 0, 0, p);
+            else if (p.kind === 'creeper' || (p.kind === 'flowers' && p.height > 100 &&
+                ['echo', 'rose', 'sunflower', 'daisy', 'poppy', 'cosmos', 'dahlia', 'coneflower'].includes(p.species))) {
+                waiting.push(p);
+            }
+        }
+    }
 }
 
 // The whole lawn becomes available once the last picture leaves. A tall tree

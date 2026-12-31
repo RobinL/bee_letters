@@ -82,6 +82,8 @@ export default class Garden {
         this.answered = 0;
         this.textures = [];
         this.growing = [];
+        this.revisits = new Map();
+        this.time = 0;
         this.breeze = this.reducedMotion ? null : new Breeze(offsetX, seed);
         const sample = document.createElement('canvas');
         sample.width = 136;
@@ -98,6 +100,8 @@ export default class Garden {
         const patches = this.plan[this.answered++];
         const progress = this.answered / this.plan.length;
         const bloom = copyBloom(this.scene.textures, flower.bloom);
+        this.revisits.get(this.answered)?.(progress);
+        this.revisits.delete(this.answered);
         if (!this.reducedMotion) {
             const { x, y } = patches[0].kind === 'bough' ? { x: 86, y: 45 } : patches[0];
             carryPetal(this.scene, flower, this.offsetX + x, Math.min(y, GARDEN_HEIGHT - 30));
@@ -120,12 +124,12 @@ export default class Garden {
         const { scene, offsetX } = this;
         const { x, y, kind } = patch;
         const art = name => scene.textures.get(name.startsWith('bloom-') ? name : `garden-${name}`).getSourceImage();
-        const { paint, perch, stems } = makePatch(patch, art, bloom, !this.reducedMotion);
+        const { paint, flowers, stems, buds } = makePatch(patch, art, bloom, !this.reducedMotion);
         const feature = ['hive', 'toadstool', 'pots', 'bough'].includes(kind);
         // The far lip tucks behind the water, the near lip overlaps it.
         const depth = kind === 'visitor' ? -3.95 : kind === 'creeper' ? -4.82 : -5 + y / GARDEN_HEIGHT;
         const group = scene.add.container(offsetX + x, y).setDepth(feature ? -3.9 : depth);
-        const plane = this.breeze?.plane(group, patch);
+        this.breeze?.plane(group, patch);
         if (!stems.length || kind === 'bough' || kind === 'climber') this.breeze?.hinge(group, patch);
 
         // Separate the tall stems from the shorter companions. Trusses hang
@@ -133,27 +137,42 @@ export default class Garden {
         const base = { x: 0, y: 0, paint };
         const aboveLeaves = stems[0]?.length < 0 || kind === 'understory';
         const parts = aboveLeaves ? [base, ...stems] : [...stems, base];
-        let tallest = 0;
+        const stalks = [];
         const layers = parts.map(part => {
             const layer = this.layer(group, part, kind === 'bough');
-            if (part !== base) this.breeze.hinge(layer.image, patch, part);
-            if (part.length > tallest) {
-                plane.stalk = layer.image;
-                tallest = part.length;
+            if (part !== base) {
+                stalks.push(layer.image);
+                this.breeze.hinge(layer.image, patch, part);
             }
             return layer;
         });
         const render = t => {
             for (const layer of layers) layer.render(t);
-            if (t === 1 && kind !== 'grove') this.wildlife.visit(perch.x, perch.y, progress, patch, plane);
+            if (t === 1) this.wildlife.visit(flowers, progress, patch, group, stalks);
         };
-        if (this.reducedMotion) {
-            render(1);
-        } else {
-            const woody = ['tree', 'climber', 'bough', 'arch', 'creeper'].includes(kind);
-            const duration = (woody || patch.web ? 3920 : 2420) + 6 * patch.height + 360 * patch.seed / 2 ** 32;
-            this.growing.push({ render, elapsed: -delay, duration, nextFrame: 0 });
+        const woody = ['tree', 'climber', 'bough', 'arch', 'creeper'].includes(kind);
+        const duration = (woody || patch.web ? 3920 : 2420) + 6 * patch.height + 360 * patch.seed / 2 ** 32;
+        let ready = this.animate(render, delay, duration);
+        for (const bud of buds) {
+            // Add only the new spray. Its sibling image shares the exact
+            // pivot and angle of the parent, even when brushed by a finger.
+            this.revisits.set(bud.answer, earned => {
+                const parent = stalks[bud.stem];
+                const part = { x: parent?.x ?? 0, y: parent?.y ?? 0, paint: bud.paint };
+                const layer = this.layer(group, part, false);
+                if (parent) this.breeze.follow(parent, layer.image);
+                ready = this.animate(t => {
+                    layer.render(t);
+                    if (t === 1) this.wildlife.visit(bud.flowers, earned, patch, group, [], layer.image);
+                }, Math.max(450, ready + 150 - this.time), 2810);
+            });
         }
+    }
+
+    animate(render, delay, duration) {
+        if (this.reducedMotion) render(1);
+        else this.growing.push({ render, elapsed: -delay, duration, nextFrame: 0 });
+        return this.time + delay + duration;
     }
 
     // Each part stays on its own pivot. Only growth uploads pixels. After
@@ -182,6 +201,7 @@ export default class Garden {
     }
 
     update(delta) {
+        this.time += delta;
         this.breeze?.update(delta, this.scene.input);
         for (let i = this.growing.length - 1; i >= 0; i--) {
             const patch = this.growing[i];
@@ -201,6 +221,7 @@ export default class Garden {
         this.wildlife.destroy();
         this.birds.destroy();
         this.growing.length = 0;
+        this.revisits.clear();
         this.textures.forEach(key => this.scene.textures.remove(key));
     }
 }

@@ -112,26 +112,23 @@ export function makePatch(patch, art, bloom, animated) {
     const random = gardenRandom(patch.seed);
     const brush = makeBrush(random, art, patch.tint, bloom);
     const { stamp, range } = brush;
-    let perch = { x: 0, y: -height * 0.72 };
     let tree, web;
     let stems = [];
     const grounded = kind !== 'bough' && kind !== 'pots' && kind !== 'grove';
     if (kind === 'creeper') {
-        perch = growCreeper(brush, patch);
+        growCreeper(brush, patch);
         if (animated) stems = brush.takeStems();
     } else if (kind === 'bough') {
         growBough(brush, patch);
         if (animated) stems = brush.takeStems();
-        perch = { x: width / 2, y: 118 };
     } else if (kind === 'pots') {
         plantShed(brush, species);
-        perch = { x: -36, y: -68 };
     } else if (kind === 'understory') {
         undergrowth(brush, patch);
         if (animated && patch.detail) stems = brush.takeStems();
         if (patch.web) web = makeWeb(random, 138, 116);
     } else if (kind === 'drift') {
-        perch = flowerGroup(brush, species, width, height);
+        flowerGroup(brush, species, width, height);
     } else if (kind === 'meadow') {
         meadow(brush, width, height);
     } else if (kind === 'grove') {
@@ -146,7 +143,7 @@ export function makePatch(patch, art, bloom, animated) {
         if (kind === 'tree') tree = makeTree(random, art, height, species);
         if (kind === 'climber') growClimber(brush, patch);
         if (kind === 'arch') growArch(brush, patch);
-        if (kind === 'flowers') perch = flowerGroup(brush, species, width, height);
+        if (kind === 'flowers') flowerGroup(brush, species, width, height);
         if (animated) {
             if (tree) {
                 stems.push({ x: 0, y: 0, length: height, paint: tree });
@@ -155,8 +152,12 @@ export function makePatch(patch, art, bloom, animated) {
                 stems = brush.takeStems();
             }
         }
+        const mainFlowers = brush.flowers.length;
         companions(brush, patch);
         if (patch.skirt) meadow(brush, width * 1.16, 39, 10);
+        // Small companion plants share the ground layer, not the stem
+        // pivots of the taller flowers that insects can visit.
+        brush.flowers.length = mainFlowers;
         if (kind === 'hive' || kind === 'toadstool') {
             stamp(kind, { x: 0, y: 3, at: 0.24 }, kind === 'hive' ? 88 : 69, { duration: 0.61 });
         }
@@ -167,7 +168,13 @@ export function makePatch(patch, art, bloom, animated) {
     }
     return {
         stems,
-        perch: { x: x + perch.x, y: y + perch.y },
+        flowers: brush.flowers,
+        buds: (patch.again ?? []).map((answer, i) => {
+            const { grow, stem } = brush.buds[i];
+            const next = makeBrush(gardenRandom(patch.seed ^ (answer * 0x45d9f3b)), art, patch.tint, bloom);
+            grow(next);
+            return { answer, stem, paint: next.paint, flowers: next.flowers };
+        }),
         paint(ctx, t) {
             if (grounded) shadow(ctx, (kind === 'creeper' ? 32 : Math.min(width * 0.8, 106)) * Math.min(1, t * 2));
             tree?.(ctx, t);

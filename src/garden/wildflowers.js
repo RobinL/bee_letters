@@ -125,6 +125,7 @@ function spike(brush, images, cane, height, lupin) {
         const fork = shoot(joint, { x: joint.x + dx, y: joint.y },
             { x: joint.x + dx, y: joint.y - d * 0.16 }, 1.25, 0.05);
         const angle = lupin ? -side * 0.48 : range(-0.65, 0.65);
+        if (i === Math.floor(n * 0.55)) brush.nectar(fork(1));
         unfold(brush, images, fork(1), d, angle, (side < 0 ? -1 : 1) * range(0.77, 1.1));
     }
 }
@@ -141,6 +142,7 @@ function umbel(brush, images, centre, size) {
         const dy = size * (Math.abs(u) ** shape * depth - 0.84 + slope * u + range(-0.11, 0.11));
         const ray = shoot(centre, { x: centre.x + dx * 0.37, y: centre.y + dy * 0.54 },
             { x: centre.x + dx, y: centre.y + dy }, 0.9, range(0.12, 0.19));
+        if (i === Math.floor(count / 2)) brush.nectar(ray(1));
         unfold(brush, images, ray(1), size * range(0.45, 0.67), u * 0.64, 1, 9);
         if (i % 2 && size > 13) unfold(brush, images, ray(0.78), size * 0.34, u * 0.69, 1, 9);
     }
@@ -177,6 +179,7 @@ function hearts(brush, images, width, height, x, y) {
             const point = shoot(from, { x: from.x + side * d * 0.23, y: from.y },
                 { x: from.x + side * d * 0.14, y: from.y + d * range(0.28, 0.52) }, 1.2, 0.065)(1);
             unfold(brush, images, point, d, range(-0.23, 0.23), 1, -9);
+            if (j === 1) brush.nectar({ x: point.x, y: point.y + d * 0.53 });
         }
     }
     return highest;

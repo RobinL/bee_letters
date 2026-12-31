@@ -87,6 +87,7 @@ export function growCreeper(brush, { species, height, west, east }) {
             const branch = shoot(p, { x, y: p.y }, { x, y }, 1.2, 0.045);
             const tip = branch(1);
             flowers.push(tip);
+            brush.nectar(tip);
             buds.push({ tip, size: jasmine ? range(18, 23) : range(20, 29) });
             if (jasmine) {
                 for (const sign of [-1, 1]) {
@@ -130,6 +131,25 @@ export function growCreeper(brush, { species, height, west, east }) {
         const end = { x: side * reach, y: -height + range(-6, high ? 31 : 55) };
         const bend = { x: end.x * range(0.28, 0.87), y: -height + (high ? range(-35, -6) : range(-19, 53)) };
         const runner = shoot(root, bend, end, 2.6, 0.24);
+        if (!high) {
+            // On a later match a new shoot rises through the gap above
+            // the lower runner, keeping the same flowers and leaf shape.
+            const { x, y } = runner(0.33);
+            brush.later(next => {
+                const tip = { x: end.x * 0.88, y: -height - 15 };
+                const shoot = next.shoot({ x, y }, { x: x + side * 8, y: tip.y - 9 }, tip, 2, 0.65);
+                for (let i = 1; i <= 7; i++) {
+                    const p = shoot(i / 7);
+                    next.stamp('leaf-' + foliage, p, next.range(15, 23),
+                        { angle: side * (i % 2 ? 1.8 : -0.4), folded: true });
+                    if (i % 3 === 1) {
+                        next.nectar(p);
+                        blossom(next, { ...p, at: p.at + 0.15 }, species, jasmine ? 20 : 27, colour);
+                    }
+                }
+                tendril(next, shoot(1), side > 0 ? -0.75 : -2.4);
+            });
+        }
         dress(runner, reach, true);
         tendril(brush, runner(1), side > 0 ? 0.6 : 2.6);
         const count = Math.ceil(reach / 57);

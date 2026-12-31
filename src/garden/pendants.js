@@ -198,6 +198,7 @@ export function pendants(brush, type, width, height, x = 0, y = 0) {
             const hook = { x: end.x, y: end.y - h * (bell ? 0.11 : 0.17) };
             const joint = shoot(node, hook, end, Math.max(1, h * 0.008), range(0.11, 0.16))(1);
             nod(brush, flower, joint, d, sign, bell, bud);
+            if (!bud && leader) brush.nectar({ x: joint.x, y: joint.y + end.drop });
         }
     }
     return highest;

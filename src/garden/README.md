@@ -9,7 +9,7 @@ The garden belongs to one round. A new round starts bare with a new seed. The pl
 3. Grow the first flowers with the same petals as the letter that just changed. Try a wrong answer followed by a correct one and check that only the correct one plants a patch.
 4. Reserve space along the fence for mature trees, vines and arches. Check that the shed and both stretches of path remain visible.
 5. Build the flower groups from timed stems, leaves and petals. Compare several seeds in mid-growth and at maturity, looking for clipped tips, repeated shapes and hidden flowers.
-6. Bring bees and butterflies to established flowers. Check both normal and reduced-motion settings.
+6. Watch the first flower grow a side shoot on the third correct match. Look for insects feeding on both the original flowers and the new ones. Check both normal and reduced-motion settings.
 7. Reward the last answer with a pond on the newly vacant lawn. Check each bank design, including the frog's route from its rock to the lily pad. Leave during growth and check that the next round starts bare.
 8. Separate stems and hanging flower clusters at their attachment points. Watch a gust pass across the beds and check that roots stay planted and clusters swing from their branches.
 9. Move the pointer from one side to the other and brush the flowers. Check that the foreground shifts more than the pond, the letters stay fixed and the view settles after touch release.
@@ -30,6 +30,8 @@ Each patch has a separate seed. `botany.js` traces stems as quadratic curves. Ev
 
 `rosettes.js` opens individual rays on daisies, sunflowers and copies of the matched flower. The copy keeps the letter flower's petal order and colours. `pendants.js` grows columbines and fuchsias on hooked stems. The planner considers the height of nearby flowers when it fits fern fronds and a dandelion clock into the foreground.
 
+`planRevisits` records later answer numbers on selected plants. The first return adds a flower that matches the first letter bloom. Every two or three matches after that, another plant can put out a shoot, open a bud or extend a runner. The dog roses and cornflowers in `repeatFlowers.js` can grow two more sprays each. Each new branch has its own growth clock and shares its parent's pivot. Even rapid answers leave time for the parent stem to reach the fork.
+
 To reproduce a layout in tests, call `planGarden(numberOfPictures, gardenRandom(seed))`. The matched letter flowers, feeder visits and insect flights have their own variation.
 
 ## How the garden moves
@@ -42,7 +44,9 @@ Individual fern fronds, dandelion stems and flowers catch short ripples of wind.
 
 The first correct answer opens the feeder. One bird visits at a time. Each of the 13 British garden birds gets a turn before the order is shuffled again. `birdArt.js` paints the feathers, bills and markings once per round. `birds.js` animates the parts and adjusts each feeding pose to reach the tray.
 
-One seed drifts above the fence at a time. A bee, a butterfly and a dragonfly take turns flying between perches, while a ladybird walks across a bloom. The dragonfly stays near the pond.
+One seed drifts above the fence at a time. The ladybird walks across a bloom and the dragonfly patrols the pond. Bees, bumblebees, hoverflies, hummingbird hawk-moths and two types of butterfly forage in the borders. `insectArt.js` paints the bodies, wings and feeding parts. `insects.js` animates them separately so a moth can hover at a flower while a butterfly rests and slowly opens its wings.
+
+Each plant records the centres of its flowers in local coordinates. As each patch or branch finishes growing, `wildlife.js` adds those flowers to the list of landing sites. `foraging.js` favours fresh blooms, keeps flights within a border and follows the moving stem and its parent clump while an insect feeds.
 
 ## Preview deployment
 

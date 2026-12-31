@@ -1,6 +1,7 @@
 // Project each ray of a flower separately. These are the letter flowers'
 // painted petals seen at an angle, with the outer rays opening first.
 function corolla(brush, family, point, size, lean, palette) {
+    brush.nectar(point);
     const { stamp, range, pick, custom } = brush;
     const dahlia = family === 'dahlia';
     const cone = family === 'coneflower';
@@ -85,6 +86,8 @@ export function rayFlowers(brush, type, width, height, x, y) {
         const tip = stem(1);
         const angle = dx / height * 0.65 + range(-0.29, 0.29);
         if (bud) {
+            // The folded outer petal stays on the stem as the disc opens.
+            brush.later(next => corolla(next, type, { ...tip, at: 0.1 }, size * 1.14, angle, palette));
             stamp('bloom-' + palette[0], tip, size * 0.41, { width: size * 0.26, angle });
             for (const side of [-1, 1]) leaf('lance', tip, size * 0.28, angle + side * 0.32);
         } else {
