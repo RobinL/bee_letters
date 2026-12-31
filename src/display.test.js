@@ -74,4 +74,3 @@ test('changing displays at fixed window size refreshes once and releases the res
     assert.equal(events.listenerCount('preupdate'), 0);
     assert.deepEqual(calls, [1, 2, 1]);
 });
-

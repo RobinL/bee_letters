@@ -219,4 +219,3 @@ export function flashlightFish(reef) {
         }
     };
 }
-

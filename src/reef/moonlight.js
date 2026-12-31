@@ -303,4 +303,3 @@ export function afterDark(reef, book, changed) {
         destroy() { button.remove(); }
     };
 }
-
