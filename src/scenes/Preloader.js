@@ -5,8 +5,12 @@ import { BLOOM_TEXTURES } from '../flowerBloom.js';
 import { ITEM_IMAGE_MAP } from '../assets/itemAssets.js';
 import bee1 from '../assets/images/bees/bee_1.png';
 import bee2 from '../assets/images/bees/bee_2.png';
-import gardenBg from '../assets/images/background/garden.webp';
 import flowerBg from '../assets/images/background/flower_background.png';
+
+const gardenArt = import.meta.glob('../assets/images/garden/*.webp', {
+    eager: true,
+    import: 'default'
+});
 
 const toAssetUrl = (mod) => {
     if (typeof mod === 'string') return mod;
@@ -17,7 +21,6 @@ const toAssetUrl = (mod) => {
 const STATIC_IMAGE_URLS = {
     bee_1: toAssetUrl(bee1),
     bee_2: toAssetUrl(bee2),
-    garden_bg: toAssetUrl(gardenBg),
     flower_bg: toAssetUrl(flowerBg)
 };
 
@@ -77,8 +80,10 @@ export default class Preloader extends Phaser.Scene {
         this.load.image('bee_1', STATIC_IMAGE_URLS.bee_1);
         this.load.image('bee_2', STATIC_IMAGE_URLS.bee_2);
 
-        // Load garden background
-        this.load.image('garden_bg', STATIC_IMAGE_URLS.garden_bg);
+        for (const [path, url] of Object.entries(gardenArt)) {
+            const name = path.split('/').at(-1).replace('.webp', '');
+            this.load.image(`garden-${name}`, url);
+        }
         // Load flower column background
         this.load.image('flower_bg', STATIC_IMAGE_URLS.flower_bg);
 

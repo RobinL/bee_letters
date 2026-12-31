@@ -9,6 +9,7 @@ import {
     VOICE_DEFAULT_VOLUME
 } from '../config.js';
 import { getRoundPictures } from '../phonicsRound.js';
+import Garden from '../garden/Garden.js';
 import { chooseOpeningBlooms, createBloom, paintBloomPetals, startBloom } from '../flowerBloom.js';
 
 const ORBIT_PICTURE_DIAGONAL = 40;
@@ -43,8 +44,8 @@ export default class Game extends Phaser.Scene {
 
         this.sidebarWidth = width * SIDEBAR_RATIO;
 
-        // Add garden background to the right side (items area)
-        this.createGardenBackground(this.sidebarWidth, width, height);
+        const pictures = getRoundPictures(this.activeLetters);
+        this.garden = new Garden(this, this.sidebarWidth, pictures.length);
 
         // Add flower background on the left side (flower area)
         this.createFlowerBackground(this.sidebarWidth, height);
@@ -56,7 +57,7 @@ export default class Game extends Phaser.Scene {
         this.createFlowerColumn(this.sidebarWidth, height);
 
         // Step 5: Spawn random items on the right
-        this.spawnItems(this.sidebarWidth, width, height);
+        this.spawnItems(this.sidebarWidth, width, height, pictures);
 
         // Setup drag and drop input
         this.setupDragAndDrop();
@@ -90,13 +91,14 @@ export default class Game extends Phaser.Scene {
         });
 
         // Show quick instructions in the top-right corner
-        this.createInstructionText();
+        this.instructionText = this.createInstructionText();
 
         // Clean up when leaving the scene
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanupScene());
     }
 
     update(time, delta) {
+        this.garden.update(delta);
         // Update all orbiting pictures
         this.activeOrbiters = this.activeOrbiters.filter(orbitData => this.updateOrbitingItem(orbitData, delta));
     }
@@ -251,6 +253,7 @@ export default class Game extends Phaser.Scene {
 
         // Circle the flower and replace its petals as the picture passes.
         this.startItemOrbit(sprite, flower);
+        this.garden.grow(flower);
 
         // Add a new item if any remain in the pool
         this.spawnItemFromPool();
@@ -284,23 +287,6 @@ export default class Game extends Phaser.Scene {
         }
 
         console.log('Try again!');
-    }
-
-    createGardenBackground(sidebarWidth, width, height) {
-        // Calculate the play area dimensions (right side)
-        const playAreaWidth = width - sidebarWidth;
-        const playAreaCenterX = sidebarWidth + playAreaWidth / 2;
-
-        // Add garden background image - dimensions match exactly now
-        const gardenBg = this.add.image(playAreaCenterX, height / 2, 'garden_bg');
-
-        // Scale to fit the play area exactly
-        const scaleX = playAreaWidth / gardenBg.width;
-        const scaleY = height / gardenBg.height;
-        gardenBg.setScale(scaleX, scaleY);
-
-        // Set depth to ensure it's behind other elements
-        gardenBg.setDepth(-1);
     }
 
     createFlowerBackground(sidebarWidth, height) {
@@ -407,22 +393,22 @@ export default class Game extends Phaser.Scene {
         letterText.setScale(1);
     }
 
-    spawnItems(sidebarWidth, width, height) {
-        this.remainingItemPool = Phaser.Utils.Array.Shuffle(getRoundPictures(this.activeLetters));
+    spawnItems(sidebarWidth, width, height, pictures) {
+        this.remainingItemPool = Phaser.Utils.Array.Shuffle(pictures);
 
         // Calculate items area dimensions
         const itemsAreaWidth = width - sidebarWidth;
         const itemsAreaHeight = height;
 
-        // Place items in middle 75% horizontally and middle 50% vertically
-        const horizontalMargin = itemsAreaWidth * 0.15; // 12.5% on each side = 75% in middle
-        const verticalMargin = itemsAreaHeight * 0.35;   // 25% on each side = 50% in middle
+        // Leave a full picture radius between the spawn area and the flower beds.
+        const horizontalMargin = itemsAreaWidth * 0.175;
+        const verticalMargin = itemsAreaHeight * 0.36;
 
         // Store spawn boundaries for later use when adding new items
         this.spawnBounds = {
             minX: sidebarWidth + horizontalMargin,
             maxX: width - horizontalMargin,
-            minY: verticalMargin,
+            minY: verticalMargin + 34,
             maxY: height - verticalMargin
         };
 
@@ -510,28 +496,27 @@ export default class Game extends Phaser.Scene {
 
         const candidateRadius = targetSize / 2;
         const buffer = 12; // Extra breathing room between items
-        let fallback = {
-            x: Phaser.Math.Between(minX, maxX),
-            y: Phaser.Math.Between(minY, maxY)
-        };
+        let fallback;
+        let bestClearance = -Infinity;
 
         for (let i = 0; i < 40; i++) {
             const x = Phaser.Math.Between(minX, maxX);
             const y = Phaser.Math.Between(minY, maxY);
-            fallback = { x, y };
-
-            const tooClose = this.items.some(({ sprite }) => {
+            let clearance = Infinity;
+            for (const { sprite } of this.items) {
                 const otherRadius = Math.max(sprite.displayWidth, sprite.displayHeight) / 2;
                 const minDistance = candidateRadius + otherRadius + buffer;
-                return Phaser.Math.Distance.Between(x, y, sprite.x, sprite.y) < minDistance;
-            });
+                clearance = Math.min(clearance, Phaser.Math.Distance.Between(x, y, sprite.x, sprite.y) - minDistance);
+            }
 
-            if (!tooClose) {
-                return { x, y };
+            if (clearance >= 0) return { x, y };
+            if (clearance > bestClearance) {
+                bestClearance = clearance;
+                fallback = { x, y };
             }
         }
 
-        // If we couldn't find a perfect spot, fall back to the last candidate
+        // Prefer the widest remaining gap when the lawn is crowded.
         return fallback;
     }
 
@@ -592,17 +577,19 @@ export default class Game extends Phaser.Scene {
     }
 
     showCompletionMessage() {
-        const { width, height } = this.cameras.main;
-        const message = this.add.text(width / 2, height / 2, 'All items placed! Great job!', {
-            fontSize: '48px',
-            fontFamily: 'Arial Black, Arial, sans-serif',
-            fill: '#ffffff',
-            stroke: '#000000',
-            strokeThickness: 8,
+        this.instructionText.setVisible(false);
+        const x = (this.sidebarWidth + this.cameras.main.width) / 2;
+        const message = this.add.text(x, 277, 'You grew a garden!', {
+            fontSize: '40px',
+            fontFamily: 'Andika, Arial, sans-serif',
+            fill: '#47512c',
+            stroke: '#fff8df',
+            strokeThickness: 7,
             align: 'center'
         });
         message.setOrigin(0.5);
         message.setDepth(500);
+        this.tweens.add({ targets: message, delay: 2900, duration: 900, alpha: 0 });
     }
 
     startMusic() {
@@ -817,6 +804,7 @@ export default class Game extends Phaser.Scene {
     }
 
     cleanupScene() {
+        this.garden.destroy();
         this.clearBackHold(this.backButtonBg);
         this.activeOrbiters = [];
         if (this.music) {
@@ -847,5 +835,6 @@ export default class Game extends Phaser.Scene {
         );
         instruction.setOrigin(0, 0);
         instruction.setDepth(250);
+        return instruction;
     }
 }

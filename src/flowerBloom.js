@@ -92,7 +92,7 @@ function setCentre(flower, style) {
     flower.sprite.setScale(flower.diameter * style.centre / Math.max(flower.sprite.width, flower.sprite.height));
 }
 
-function centreTexture(style) {
+export function centreTexture(style) {
     return `bloom-${style.centreFamily ?? style.name}-centre`;
 }
 
@@ -168,20 +168,26 @@ export function paintBloomPetals(scene, flower, bloom, travelledAngle) {
     }
 }
 
+// Shared by the animated letter flowers and their smaller copies in the garden.
+export function petalSize(style, diameter, ring, aspect, variation) {
+    const inset = style.inset ?? 0;
+    const root = diameter * ((ring ? 0.1 : 0.115) - inset);
+    const length = diameter * ((ring ? 0.27 : 0.39) + inset) * variation;
+    const diagonal = Math.hypot(1, aspect / 2);
+    return { root, height: Math.min(length, (diameter / 2 - root) / diagonal) };
+}
+
 function addPetal(scene, flower, { angle, ring, texture }, animate) {
-    const inset = flower.style.inset ?? 0;
-    const root = flower.diameter * ((ring ? 0.1 : 0.115) - inset);
+    const sprite = scene.add.image(0, 0, texture);
+    const { root, height } = petalSize(flower.style, flower.diameter, ring,
+        sprite.width / sprite.height, Phaser.Math.FloatBetween(0.95, 1.05));
     const x = flower.x + Math.cos(angle) * root;
     const y = flower.y + Math.sin(angle) * root;
-    const sprite = scene.add.image(x, y, texture)
+    sprite.setPosition(x, y)
         .setOrigin(0.5, 1)
         .setRotation(angle + Math.PI / 2)
         .setDepth(ring ? -0.35 : -0.6);
-    const length = flower.diameter * ((ring ? 0.27 : 0.39) + inset) * Phaser.Math.FloatBetween(0.95, 1.05);
-    // Fit the rotated petal, including its width, inside the space reserved for the bloom.
-    const aspect = sprite.width / sprite.height;
-    const diagonal = Math.hypot(1, aspect / 2);
-    const scale = Math.min(length, (flower.radius - root) / diagonal) / sprite.height;
+    const scale = height / sprite.height;
     flower.petals.push({ sprite, angle });
 
     if (!animate) {
