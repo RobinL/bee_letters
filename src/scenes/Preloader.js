@@ -6,6 +6,7 @@ import { ITEM_IMAGE_MAP } from '../assets/itemAssets.js';
 import bee1 from '../assets/images/bees/bee_1.png';
 import bee2 from '../assets/images/bees/bee_2.png';
 import flowerBg from '../assets/images/background/flower_background.png';
+import { showLoading } from './loading.js';
 import { loadMap, selectedMap } from '../maps.js';
 
 const toAssetUrl = (mod) => {
@@ -26,15 +27,8 @@ export default class Preloader extends Phaser.Scene {
     }
 
     preload() {
-        // Display loading text
-        const width = this.cameras.main.width;
-        const height = this.cameras.main.height;
-
-        const loadingText = this.add.text(width / 2, height / 2, 'Loading...', {
-            fontSize: '32px',
-            fill: '#ffffff'
-        });
-        loadingText.setOrigin(0.5, 0.5);
+        const map = selectedMap(this);
+        const loadingText = showLoading(this, map.title);
 
         const fallbackPool = AVAILABLE_SOUNDS.length ? AVAILABLE_SOUNDS : Object.keys(LETTER_ITEMS);
         const savedLetters = this.registry.get('activeLetters');
@@ -67,16 +61,16 @@ export default class Preloader extends Phaser.Scene {
         });
 
         STANDALONE_VOICES.forEach(sound => {
-            if (this.activeLetters.includes(sound)) {
+            if (this.activeLetters.includes(sound) && !this.cache.audio.exists('voice_letter_' + sound)) {
                 this.load.audio(`voice_letter_${sound}`, `assets/voice/alphabet/${sound}.webm`);
             }
         });
 
         // Load bee sprites
         this.load.image('bee_1', STATIC_IMAGE_URLS.bee_1);
-        this.load.image('bee_2', STATIC_IMAGE_URLS.bee_2);
+        if (!this.textures.exists('bee_2')) this.load.image('bee_2', STATIC_IMAGE_URLS.bee_2);
 
-        loadMap(this, selectedMap(this));
+        loadMap(this, map);
         // Load flower column background
         this.load.image('flower_bg', STATIC_IMAGE_URLS.flower_bg);
 

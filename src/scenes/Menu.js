@@ -1,6 +1,10 @@
 import Phaser from 'phaser';
-import { AVAILABLE_SOUNDS } from '../config.js';
+import { AVAILABLE_SOUNDS, STANDALONE_VOICES } from '../config.js';
 import { maps, loadMap, selectedMap } from '../maps.js';
+import { showLoading } from './loading.js';
+import { cardWidth, cardHeight, cardY, drawPicker } from './pickerArt.js';
+import { createVoice } from '../voice.js';
+import bee from '../assets/images/bees/bee_2.png';
 
 export default class Menu extends Phaser.Scene {
     constructor() {
@@ -10,6 +14,8 @@ export default class Menu extends Phaser.Scene {
     }
 
     preload() {
+        showLoading(this, 'Bee Letters');
+        if (!this.textures.exists('bee_2')) this.load.image('bee_2', bee);
         maps.forEach(map => loadMap(this, map, true));
     }
 
@@ -32,7 +38,29 @@ export default class Menu extends Phaser.Scene {
         this.cameras.main.setBackgroundColor('#f6f1ea');
         const soundsX = width * 0.35;
         const mapsX = width * 0.78;
-        this.drawHeader(soundsX, 'Pick three sounds');
+        drawPicker(this, maps, mapsX);
+        const bee = this.add.image(248, 74, 'bee_2').setDisplaySize(92, 92);
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            this.tweens.add({
+                targets: bee, y: 64, angle: 6, duration: 1360,
+                ease: 'Sine.easeInOut', yoyo: true, repeat: -1
+            });
+        }
+        this.drawHeader(444, 'Bee Letters', 55);
+        this.drawHeader(815, 'Pick three sounds');
+        this.pips = [0, 1, 2].map(i =>
+            this.add.circle(1019 + i * 38, 80, 13, 0xfffcf0).setStrokeStyle(2, 0x839b78));
+        this.voice = createVoice(this);
+        this.preview = null;
+        const ready = key => {
+            if (this.preview && key === 'voice_letter_' + this.preview) this.voice.speak(this.preview);
+        };
+        this.load.on('filecomplete', ready);
+        this.events.once('shutdown', () => {
+            this.load.off('filecomplete', ready);
+            this.preview = null;
+            this.voice.stop();
+        });
         this.drawHeader(mapsX, 'Pick a map');
         this.createLetterGrid(soundsX);
         this.createMapPicker(mapsX);
@@ -42,11 +70,11 @@ export default class Menu extends Phaser.Scene {
         this.updateStartButtonState();
     }
 
-    drawHeader(x, text) {
-        const title = this.add.text(x, 83, text, {
-            fontSize: '42px',
+    drawHeader(x, text, size = 38) {
+        const title = this.add.text(x, 76, text, {
+            fontSize: size + 'px',
             fontFamily: 'Andika, Arial, sans-serif',
-            color: '#3c3a2d'
+            color: '#234d3a'
         });
         title.setOrigin(0.5);
     }
@@ -56,7 +84,7 @@ export default class Menu extends Phaser.Scene {
         const spacingX = 112;
         const spacingY = 110;
         const startY = 192;
-        const buttonSize = 90;
+        const buttonSize = 102;
 
         AVAILABLE_SOUNDS.forEach((letter, index) => {
             const col = index % columns;
@@ -66,12 +94,11 @@ export default class Menu extends Phaser.Scene {
             const y = startY + row * spacingY;
 
             const container = this.add.container(x, y);
-            const circle = this.add.circle(0, 0, buttonSize / 2, 0xffffff, 0.95);
-            circle.setStrokeStyle(3, 0x94c973, 1);
+            const circle = this.add.image(0, 0, 'picker-blank');
             const label = this.add.text(0, 0, letter, {
-                fontSize: letter.length > 1 ? '38px' : '44px',
+                fontSize: letter.length > 1 ? '39px' : '48px',
                 fontFamily: 'Andika, Arial, sans-serif',
-                color: '#3c3a2d'
+                color: '#234d3a'
             });
             label.setOrigin(0.5);
 
@@ -87,12 +114,30 @@ export default class Menu extends Phaser.Scene {
         });
     }
 
+    // Don't make the opening page wait for 41 separate voice downloads.
+    hear(letter) {
+        this.preview = letter;
+        this.voice.stop();
+        if (!STANDALONE_VOICES.includes(letter)) return;
+        const key = 'voice_letter_' + letter;
+        if (this.cache.audio.exists(key)) {
+            this.voice.speak(letter);
+            return;
+        }
+        this.load.audio(key, `assets/voice/alphabet/${letter}.webm`);
+        if (!this.load.isLoading()) this.load.start();
+    }
+
     toggleLetter(letter) {
         const isSelected = this.selectedLetters.includes(letter);
+        this.warningText.setAlpha(0);
         if (isSelected) {
+            this.preview = null;
+            this.voice.stop();
             this.selectedLetters = this.selectedLetters.filter(l => l !== letter);
         } else if (this.selectedLetters.length < 3) {
             this.selectedLetters.push(letter);
+            this.hear(letter);
         } else {
             this.showSelectionWarning();
         }
@@ -106,34 +151,30 @@ export default class Menu extends Phaser.Scene {
 
         this.letterButtons.forEach((button, letter) => {
             const isSelected = this.selectedLetters.includes(letter);
-            const fillColor = isSelected ? 0xfff3c4 : 0xffffff;
-            const strokeColor = isSelected ? 0xf2a65a : 0x94c973;
-            button.circle.setFillStyle(fillColor, 0.98);
-            button.circle.setStrokeStyle(3, strokeColor, 1);
-            button.container.setAlpha(isSelected || canAddMore ? 1 : 0.45);
+            button.circle.setTexture(isSelected ? 'picker-flower' : 'picker-blank');
+            button.container.setAlpha(isSelected || canAddMore ? 1 : 0.63);
+        });
+        this.pips.forEach((pip, i) => {
+            const filled = i < this.selectedLetters.length;
+            pip.setFillStyle(filled ? 0xffc455 : 0xfffcf0);
+            pip.setStrokeStyle(2, filled ? 0xac6b1b : 0x839b78);
         });
     }
 
     createMapPicker(x) {
-        const width = 414;
-        const height = 176;
-        const cards = maps.map(({ id, title, background, animal }, index) => {
-            const y = 237 + index * 210;
+        const width = cardWidth;
+        const height = cardHeight;
+        const cards = maps.map(({ id, title }, index) => {
+            const y = cardY(index);
             const frame = this.add.graphics();
-            const art = this.add.image(x, y, id + '-' + background).setDisplaySize(width, height);
-            const mask = this.make.graphics({ add: false });
-            mask.fillRoundedRect(x - width / 2, y - height / 2, width, height, 18);
-            art.setMask(mask.createGeometryMask());
-            this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => mask.destroy());
-            const mascot = this.add.image(x + 126, y + 74, id + '-' + animal).setOrigin(0.5, 1);
-            mascot.setScale(137 / Math.max(mascot.width, mascot.height)).setFlipX(true);
-            const label = this.add.text(x - 178, y + 32, title, {
-                fontSize: '30px', fontFamily: 'Andika, Arial, sans-serif', color: '#214f39'
+            const label = this.add.text(x - 188, y + 41, title, {
+                fontSize: '28px', fontFamily: 'Andika, Arial, sans-serif', color: '#214f39'
             }).setOrigin(0, 0.5);
             const badge = this.add.graphics().fillStyle(0xfffbea, 0.96);
             badge.fillRoundedRect(label.x - 14, label.y - 27, label.width + 28, 54, 14);
             this.children.bringToTop(label);
-            const tick = this.add.graphics().setPosition(x - 171, y - 51);
+            const tick = this.add.graphics().setPosition(x - 179, y - 49);
+            tick.fillStyle(0xfffbeb).fillCircle(0, 0, 27);
             tick.fillStyle(0x206746).fillCircle(0, 0, 23);
             tick.lineStyle(5, 0xffffff).beginPath().moveTo(-11, -1).lineTo(-3, 8).lineTo(12, -9).strokePath();
 
@@ -155,12 +196,12 @@ export default class Menu extends Phaser.Scene {
     }
 
     createStartButton(x) {
-        const buttonWidth = 420;
+        const buttonWidth = 448;
         const buttonHeight = 86;
         this.startButton = this.add.container(x, 631);
         const background = this.add.graphics();
-        const label = this.add.text(0, 0, 'Start game', {
-            fontSize: '34px',
+        const label = this.add.text(-20, -3, 'Start game', {
+            fontSize: '38px',
             fontFamily: 'Andika, Arial, sans-serif',
             color: '#ffffff'
         });
@@ -179,13 +220,18 @@ export default class Menu extends Phaser.Scene {
     updateStartButtonState() {
         const ready = this.selectedLetters.length === 3;
         const { width, height } = this.startButton;
-        this.startButtonBg.clear().fillStyle(ready ? 0x206746 : 0x95988c)
-            .fillRoundedRect(-width / 2, -height / 2, width, height, 22);
+        this.startButtonBg.clear()
+            .fillStyle(ready ? 0x17432f : 0x66715c)
+            .fillRoundedRect(-width / 2, -height / 2 + 6, width, height, 35)
+            .fillStyle(ready ? 0x237052 : 0x849478)
+            .fillRoundedRect(-width / 2, -height / 2, width, height, 35)
+            .fillStyle(ready ? 0xffd264 : 0xffffff)
+            .fillTriangle(110, -18, 110, 14, 135, -2);
     }
 
     createWarningText(x, height) {
         this.warningText = this.add.text(x, height * 0.93, '', {
-            fontSize: '20px',
+            fontSize: '26px',
             fontFamily: 'Andika, Arial, sans-serif',
             color: '#b14d24'
         });
@@ -196,7 +242,9 @@ export default class Menu extends Phaser.Scene {
     showSelectionWarning() {
         if (!this.warningText) return;
         this.tweens.killTweensOf(this.warningText);
-        this.warningText.setText('Pick 3 sounds. Tap one again to unselect.');
+        this.warningText.setText(this.selectedLetters.length === 3
+            ? 'Tap a flower to change a sound.'
+            : 'Pick three sounds to start.');
         this.warningText.setAlpha(1);
         this.tweens.add({
             targets: this.warningText,
@@ -208,7 +256,10 @@ export default class Menu extends Phaser.Scene {
     }
 
     handleStart() {
-        if (this.selectedLetters.length !== 3) return;
+        if (this.selectedLetters.length !== 3) {
+            this.showSelectionWarning();
+            return;
+        }
         this.registry.set('activeLetters', [...this.selectedLetters]);
         this.scene.start('Preloader');
     }

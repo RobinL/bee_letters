@@ -26,7 +26,7 @@ const config = {
     parent: 'game-container',
     width: 1792,
     height: 768,
-    backgroundColor: '#87CEEB', // Sky blue background
+    backgroundColor: '#fff8e8',
     scale: {
         mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_BOTH
