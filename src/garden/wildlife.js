@@ -167,5 +167,16 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
     function showVisitors() {
         for (const v of visitors) v.group.setVisible(v.to.anchor.group.visible);
     }
-    return { visit, update, destroy, showVisitors };
+    // Flights stay on the same side of the garden for their entire journey.
+    // An ending can leave without disturbing any insects in the borders.
+    function leaveEnding() {
+        const inCentre = site => site.side === 'bank' || site.side === 'finale';
+        for (let i = visitors.length - 1; i >= 0; i--) {
+            if (inCentre(visitors[i].to)) visitors.splice(i, 1)[0].group.destroy();
+        }
+        for (let i = sites.length - 1; i >= 0; i--) {
+            if (inCentre(sites[i])) sites.splice(i, 1);
+        }
+    }
+    return { visit, update, destroy, showVisitors, leaveEnding };
 }

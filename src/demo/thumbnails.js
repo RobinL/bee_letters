@@ -29,7 +29,7 @@ export function illustrate(button, textures) {
         if (picture.sails) {
             ctx.translate(picture.sails.x, picture.sails.y);
             ctx.rotate(0.62);
-            picture.sails.paint(ctx);
+            ctx.drawImage(picture.sails.beam, -picture.sails.radius, -picture.sails.radius);
         }
     }
 }

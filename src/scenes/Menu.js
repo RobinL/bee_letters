@@ -1,168 +1,63 @@
-import Phaser from 'phaser';
 import { AVAILABLE_SOUNDS } from '../config.js';
+import { gridSize } from '../playLayout.js';
 
-export default class Menu extends Phaser.Scene {
-    constructor() {
-        super('Menu');
-        this.selectedLetters = [];
-        this.letterButtons = new Map();
-    }
+// Native buttons are sharp at any density, keyboard accessible and ready
+// for the first choice while the Phaser code is still arriving.
+export function soundPicker(onStart) {
+    const menu = document.getElementById('menu');
+    const grid = document.getElementById('sounds');
+    const start = document.getElementById('start');
+    const slots = document.querySelectorAll('#choices span');
+    const status = document.getElementById('selection-status');
+    const selected = new Set();
 
-    create() {
-        const { width, height } = this.scale;
-
-        if (!AVAILABLE_SOUNDS.length) {
-            this.cameras.main.setBackgroundColor('#f6f1ea');
-            this.add.text(width / 2, height / 2, 'No sounds available', {
-                fontSize: '28px',
-                fontFamily: 'Andika, Arial, sans-serif',
-                color: '#5f4b32'
-            }).setOrigin(0.5);
-            return;
+    function update() {
+        const choices = [...selected];
+        for (const button of grid.children) {
+            button.setAttribute('aria-pressed', selected.has(button.textContent));
         }
-
-        this.selectedLetters = [];
-        this.letterButtons.clear();
-
-        this.cameras.main.setBackgroundColor('#f6f1ea');
-        this.drawHeader(width);
-        this.createLetterGrid(width, height);
-        this.createStartButton(width, height);
-        this.createWarningText(width, height);
-        this.updateLetterStyles();
-        this.updateStartButtonState();
+        slots.forEach((slot, i) => slot.textContent = choices[i] ?? '');
+        start.disabled = choices.length !== 3;
+        status.textContent = choices.length + ' of 3 sounds selected. ' + choices.join(', ');
     }
 
-    drawHeader(width) {
-        const title = this.add.text(width / 2, 65, 'Pick three sounds', {
-            fontSize: '42px',
-            fontFamily: 'Andika, Arial, sans-serif',
-            color: '#3c3a2d'
+    for (const sound of AVAILABLE_SOUNDS) {
+        const button = document.createElement('button');
+        button.classList.toggle('long', sound.length > 1);
+        button.textContent = sound;
+        button.addEventListener('click', () => {
+            if (!selected.delete(sound)) {
+                if (selected.size === 3) {
+                    status.textContent = 'Tap a selected sound to change it.';
+                    document.getElementById('choices').animate?.(
+                        [{ transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }],
+                        { duration: 200 });
+                    return;
+                }
+                selected.add(sound);
+            }
+            update();
         });
-        title.setOrigin(0.5);
+        grid.append(button);
     }
+    new ResizeObserver(([{ contentRect: { width, height } }]) => {
+        if (!width || !height) return;
+        const { cell, columns } = gridSize(grid.clientWidth, height, AVAILABLE_SOUNDS.length);
+        grid.style.setProperty('--cell', cell + 'px');
+        // Keep the last row centred and the reading order left to right.
+        grid.style.paddingInline = Math.max(0, (grid.clientWidth - columns * cell) / 2 - 0.25) + 'px';
+    }).observe(grid, { box: 'border-box' });
 
-    createLetterGrid(width, height) {
-        const columns = 9;
-        const spacingX = 112;
-        const spacingY = 100;
-        const startY = height * 0.21;
-        const buttonSize = 90;
+    start.onclick = () => {
+        if (selected.size !== 3 || menu.hidden) return;
+        menu.hidden = true;
+        onStart([...selected]);
+    };
+    update();
 
-        AVAILABLE_SOUNDS.forEach((letter, index) => {
-            const col = index % columns;
-            const row = Math.floor(index / columns);
-            const rowSize = Math.min(columns, AVAILABLE_SOUNDS.length - row * columns);
-            const x = width / 2 + (col - (rowSize - 1) / 2) * spacingX;
-            const y = startY + row * spacingY;
-
-            const container = this.add.container(x, y);
-            const circle = this.add.circle(0, 0, buttonSize / 2, 0xffffff, 0.95);
-            circle.setStrokeStyle(3, 0x94c973, 1);
-            const label = this.add.text(0, 0, letter, {
-                fontSize: letter.length > 1 ? '38px' : '44px',
-                fontFamily: 'Andika, Arial, sans-serif',
-                color: '#3c3a2d'
-            });
-            label.setOrigin(0.5);
-
-            const hitZone = this.add.zone(0, 0, buttonSize, buttonSize);
-            hitZone.setOrigin(0.5);
-            hitZone.setInteractive({ useHandCursor: true });
-            hitZone.on('pointerdown', () => this.toggleLetter(letter));
-
-            container.add([circle, label, hitZone]);
-            container.setSize(buttonSize, buttonSize);
-
-            this.letterButtons.set(letter, { container, circle });
-        });
-    }
-
-    toggleLetter(letter) {
-        const isSelected = this.selectedLetters.includes(letter);
-        if (isSelected) {
-            this.selectedLetters = this.selectedLetters.filter(l => l !== letter);
-        } else if (this.selectedLetters.length < 3) {
-            this.selectedLetters.push(letter);
-        } else {
-            this.showSelectionWarning();
-        }
-
-        this.updateLetterStyles();
-        this.updateStartButtonState();
-    }
-
-    updateLetterStyles() {
-        const canAddMore = this.selectedLetters.length < 3;
-
-        this.letterButtons.forEach((button, letter) => {
-            const isSelected = this.selectedLetters.includes(letter);
-            const fillColor = isSelected ? 0xfff3c4 : 0xffffff;
-            const strokeColor = isSelected ? 0xf2a65a : 0x94c973;
-            button.circle.setFillStyle(fillColor, 0.98);
-            button.circle.setStrokeStyle(3, strokeColor, 1);
-            button.container.setAlpha(isSelected || canAddMore ? 1 : 0.45);
-        });
-    }
-
-    createStartButton(width, height) {
-        const y = height * 0.85;
-        const buttonWidth = 260;
-        const buttonHeight = 70;
-
-        this.startButton = this.add.container(width / 2, y);
-        const background = this.add.rectangle(0, 0, buttonWidth, buttonHeight, 0x94c973, 1);
-        background.setStrokeStyle(3, 0x6a8b5c, 1);
-        const label = this.add.text(0, 0, 'Start game', {
-            fontSize: '28px',
-            fontFamily: 'Andika, Arial, sans-serif',
-            color: '#ffffff'
-        });
-        label.setOrigin(0.5);
-
-        const hitZone = this.add.zone(0, 0, buttonWidth, buttonHeight);
-        hitZone.setOrigin(0.5);
-        hitZone.setInteractive({ useHandCursor: true });
-        hitZone.on('pointerdown', () => this.handleStart());
-
-        this.startButton.add([background, label, hitZone]);
-        this.startButton.setSize(buttonWidth, buttonHeight);
-        this.startButtonBg = background;
-    }
-
-    updateStartButtonState() {
-        const ready = this.selectedLetters.length === 3;
-        this.startButtonBg.setFillStyle(ready ? 0x94c973 : 0xd8d8d8, 1);
-        this.startButton.setAlpha(ready ? 1 : 0.6);
-    }
-
-    createWarningText(width, height) {
-        this.warningText = this.add.text(width / 2, height * 0.93, '', {
-            fontSize: '20px',
-            fontFamily: 'Andika, Arial, sans-serif',
-            color: '#b14d24'
-        });
-        this.warningText.setOrigin(0.5);
-        this.warningText.setAlpha(0);
-    }
-
-    showSelectionWarning() {
-        if (!this.warningText) return;
-        this.tweens.killTweensOf(this.warningText);
-        this.warningText.setText('Pick 3 sounds. Tap one again to unselect.');
-        this.warningText.setAlpha(1);
-        this.tweens.add({
-            targets: this.warningText,
-            alpha: 0,
-            duration: 1500,
-            ease: 'Sine.easeOut',
-            delay: 800
-        });
-    }
-
-    handleStart() {
-        if (this.selectedLetters.length !== 3) return;
-        this.registry.set('activeLetters', [...this.selectedLetters]);
-        this.scene.start('Preloader');
-    }
+    return () => {
+        selected.clear();
+        update();
+        menu.hidden = false;
+    };
 }

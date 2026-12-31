@@ -26,6 +26,15 @@ The garden belongs to one round. A new round starts bare with a new seed. The pl
 4. Run the same planting sequence at speed in the garden tour. Switch endings with a fixed seed, replay from scratch and try a new garden.
 5. Build the static site, play a complete round and check both preview paths on desktop and phone layouts.
 
+## Phone implementation and verification plan
+
+1. Measure a complete tour on a phone-sized screen. Record image dimensions, texture counts, startup and pauses at each switch with a fixed seed.
+2. Reuse the planted beds across endings. Check that a switch during growth removes only the previous ending, including its visitors, timers and moving parts.
+3. Match the drawing resolution to the display. Verify that the last frame still has the full painting, including in reduced motion. Check actively growing and resting gardens.
+4. Lay out the pictures and letter flowers for portrait and landscape. Test tap, drag, cancellation and rotation in the middle of a round. The seed, points earned and items must survive.
+5. Check startup with a cold cache and an interrupted connection. Compare decoded image sizes and look for audio or textures left behind by repeated rounds.
+6. Play through all four endings and try their touch interactions. Build both routes, run the tests and repeat the original measurements.
+
 ## How the garden varies
 
 `planting.js` chooses one of eight plant mixes and independently plans the skyline and foreground. One to three crests set the height of the border. The leading flowers repeat in smaller sprays on either side, with a gap for the matched flower. Shade under the trees favours ferns, bluebells and fritillaries. Only the last reward uses the picture area.

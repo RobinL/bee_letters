@@ -1,7 +1,8 @@
+import '@fontsource/andika/latin-400.css';
+import '@fontsource/andika/latin-700.css';
 import { LETTER_ITEMS, LETTER_ITEM_VOICES, PHONICS_PATTERN_ORDER } from '../config.js';
 import { getItemImageUrl } from '../assets/itemAssets.js';
 
-const baseUrl = import.meta.env.BASE_URL || '/';
 const root = document.getElementById('catalogue-root');
 
 const lettersInOrder = [
@@ -22,7 +23,7 @@ const PREVIEW_BACKGROUND_OPTIONS = [
 ];
 
 function voicePath(letter, itemName) {
-    return `${baseUrl}assets/voice/${letter}/${itemName}.webm`;
+    return `../assets/voice/${letter}/${itemName}.webm`;
 }
 
 function hasVoice(letter, itemName) {
@@ -119,10 +120,11 @@ function createItemCard(letter, itemName) {
 
     const img = document.createElement('img');
     img.className = 'item-image';
-    img.src = imageUrl;
     img.alt = formatItemLabel(itemName);
     img.loading = 'lazy';
-    
+    img.decoding = 'async';
+    img.src = imageUrl;
+
     const imageWrap = document.createElement('div');
     imageWrap.className = 'item-image-wrap';
     imageWrap.appendChild(img);

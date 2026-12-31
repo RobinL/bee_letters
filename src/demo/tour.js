@@ -6,6 +6,9 @@ import { copyBloom } from '../garden/plants.js';
 import { ENDINGS, GARDEN_HEIGHT, GARDEN_WIDTH, gardenRandom } from '../garden/planting.js';
 import { ENDING_TIME } from '../garden/endings.js';
 import { illustrate } from './thumbnails.js';
+import { fitCamera, surface, watchSize } from '../display.js';
+import { painting, releasePainting } from '../garden/painting.js';
+import { explore, prompts } from '../garden/explore.js';
 
 const chapters = ['borders', ...ENDINGS];
 const buttons = Array.from(document.querySelectorAll('[data-chapter]'));
@@ -14,6 +17,8 @@ const toggle = document.getElementById('toggle');
 const isolate = document.getElementById('isolate');
 const status = document.getElementById('status');
 const loading = document.getElementById('loading');
+const look = document.getElementById('look');
+const hint = document.getElementById('hint');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const url = new URL(location.href);
 const option = url.searchParams.get('ending');
@@ -26,9 +31,8 @@ function indicatePause(paused) {
     toggle.setAttribute('aria-label', toggle.title);
 }
 
-// A fresh scene resets every tween, texture and contact (including a
-// frog mid-leap). Replay the identical border seed instantly when comparing
-// individual endings, or let all thirty planting steps play in sequence.
+// Changing gardens starts a fresh scene. While comparing endings we keep
+// every planted border in place, including any visiting birds and insects.
 class Tour extends Phaser.Scene {
     constructor() {
         super('Tour');
@@ -38,7 +42,8 @@ class Tour extends Phaser.Scene {
     }
 
     preload() {
-        if (this.textures.exists('garden-cottage')) return;
+        this.failed = false;
+        this.load.on('loaderror', () => { this.failed = true; });
         this.load.on('progress', fraction => {
             loading.textContent = 'Planting seeds… ' + Math.round(fraction * 100) + '%';
         });
@@ -46,6 +51,23 @@ class Tour extends Phaser.Scene {
     }
 
     create() {
+        if (this.failed) {
+            if (!this.retrying) {
+                this.retrying = true;
+                loading.textContent = 'Trying to load the missing pictures…';
+                this.time.delayedCall(700, () => this.scene.restart());
+                return;
+            }
+            const retry = document.createElement('button');
+            retry.textContent = 'Try again';
+            retry.onclick = () => {
+                this.retrying = false;
+                this.scene.restart();
+            };
+            loading.textContent = 'A few pictures are missing.';
+            loading.append(retry);
+            return;
+        }
         if (!loading.hidden) {
             loading.hidden = true;
             document.querySelectorAll('button').forEach(button => button.disabled = false);
@@ -59,7 +81,10 @@ class Tour extends Phaser.Scene {
                 button.onclick = () => this.select(button.dataset.chapter);
             }
             document.getElementById('all').onclick = () => this.select(null);
-            isolate.onchange = () => this.garden.setBordersVisible(!isolate.checked);
+            isolate.onchange = () => {
+                this.garden.setBordersVisible(!isolate.checked);
+                this.redraw();
+            };
             document.getElementById('shuffle').onclick = () => {
                 this.seed = newSeed();
                 this.select(null);
@@ -67,9 +92,15 @@ class Tour extends Phaser.Scene {
             toggle.onclick = () => {
                 this.paused = !this.paused;
                 this.time.paused = this.paused;
-                if (this.paused) this.tweens.pauseAll();
-                else this.tweens.resumeAll();
+                if (this.paused) {
+                    this.tweens.pauseAll();
+                    this.game.loop.sleep();
+                } else {
+                    this.tweens.resumeAll();
+                    this.game.loop.wake();
+                }
                 indicatePause(this.paused);
+                this.showHint();
             };
         }
         this.paused = this.time.paused = false;
@@ -77,7 +108,18 @@ class Tour extends Phaser.Scene {
         indicatePause(false);
         const { seed, selection } = this;
         const ending = ENDINGS.includes(selection) ? selection : ENDINGS[0];
-        this.garden = new Garden(this, 0, total, { seed, ending });
+        const restore = () => fitCamera(this, this.size, GARDEN_WIDTH, GARDEN_HEIGHT);
+        this.explorer = explore(this, look, restore, () => true, () => {
+            this.showHint();
+            this.redraw();
+        });
+        watchSize(this, stage, box => {
+            this.size = surface(GARDEN_WIDTH, GARDEN_HEIGHT, box);
+            restore();
+            this.explorer.resize();
+            this.redraw();
+        });
+        this.garden = new Garden(this, 0, total, { seed, ending, paintScale: this.size.paintScale });
         this.events.once('shutdown', () => this.garden.destroy());
         const random = gardenRandom(seed ^ 0xe5ab1f16);
         const styles = Array.from({ length: 3 }, () => BLOOM_STYLES[Math.floor(random() * BLOOM_STYLES.length)]);
@@ -91,15 +133,51 @@ class Tour extends Phaser.Scene {
         }
         this.garden.instant = false;
         this.begin(selection ?? 'borders');
-        if (this.textures.exists('last-garden')) {
-            const old = this.add.image(0, 0, 'last-garden').setOrigin(0).setDepth(1);
-            old.once('destroy', () => this.textures.remove('last-garden'));
-            this.tweens.add({ targets: old, alpha: 0, duration: 590, ease: 'Sine.easeInOut',
+    }
+
+    redraw() {
+        if (!this.paused || this.frameRequested) return;
+        this.frameRequested = requestAnimationFrame(() => {
+            this.frameRequested = null;
+            if (this.paused) this.game.loop.tick();
+        });
+    }
+
+    showHint() {
+        const prompt = this.garden.reducedMotion || this.paused || this.settled === null
+            ? null : prompts[this.chapter];
+        hint.textContent = this.explorer.zoomed ? 'Drag to explore the garden'
+            : prompt ?? 'Use the magnifier to look closer';
+    }
+
+    changeEnding(name) {
+        this.paused = this.time.paused = false;
+        this.tweens.resumeAll();
+        indicatePause(false);
+        if (this.previous) {
+            this.tweens.killTweensOf(this.previous);
+            this.previous.destroy();
+        }
+        if (!this.garden.reducedMotion && !this.explorer.zoomed) {
+            const canvas = this.game.canvas;
+            const previous = painting(this.textures, 'last-garden', canvas.width, canvas.height);
+            previous.context.drawImage(canvas, 0, 0);
+            const old = this.add.image(0, 0, previous.key).setOrigin(0).setDepth(1)
+                .setDisplaySize(GARDEN_WIDTH, GARDEN_HEIGHT);
+            this.previous = old;
+            old.once('destroy', () => {
+                this.previous = null;
+                releasePainting(this.textures, previous.key);
+            });
+            this.tweens.add({ targets: old, alpha: 0, duration: 460, ease: 'Sine.easeInOut',
                 onComplete: () => old.destroy() });
         }
+        this.garden.clearEnding();
+        this.begin(name);
     }
 
     select(name) {
+        this.game.loop.wake();
         if (!name || name === 'borders') isolate.checked = false;
         this.selection = name;
         this.auto = !name;
@@ -107,6 +185,11 @@ class Tour extends Phaser.Scene {
         if (name) url.searchParams.set('ending', name);
         else url.searchParams.delete('ending');
         history.replaceState(null, '', url);
+        if (ENDINGS.includes(name) && this.garden.answered === total &&
+            (this.chapter !== 'borders' || this.settled !== null) &&
+            this.garden.seed === this.seed && this.garden.reducedMotion === reduced.matches) {
+            return this.changeEnding(name);
+        }
         this.scene.restart();
     }
 
@@ -122,13 +205,14 @@ class Tour extends Phaser.Scene {
         isolate.disabled = chapter === 'borders';
         toggle.disabled = !this.auto && this.garden.reducedMotion;
         if (chapter !== 'borders') {
-            this.garden.finish(this.blooms.at(-1));
+            this.garden.finish(this.blooms.at(-1), chapter);
             this.garden.setBordersVisible(!isolate.checked);
         }
+        this.showHint();
     }
 
     update(_, delta) {
-        if (this.paused) return;
+        if (this.paused || this.failed) return;
         // Keep the tour short on slower devices. The smoothed physics step
         // can discard time while many stems unfurl in the same frame.
         const elapsedFrame = Math.min(150, this.game.loop.rawDelta || delta);
@@ -149,6 +233,7 @@ class Tour extends Phaser.Scene {
             if (!done) return;
             this.settled = elapsed;
             stage.dataset.state = 'grown';
+            this.showHint();
         }
         if (!this.auto || elapsed - this.settled < (borders ? 1200 : 4200)) return;
         const next = chapters[chapters.indexOf(chapter) + 1];
@@ -156,17 +241,7 @@ class Tour extends Phaser.Scene {
             this.auto = false;
             toggle.disabled = garden.reducedMotion;
         } else if (borders) this.begin(next);
-        else {
-            // Dissolve only the old centre. The surrounding plants are
-            // drawn at the same coordinates in the next chapter.
-            if (!garden.reducedMotion) {
-                const previous = this.textures.createCanvas('last-garden', GARDEN_WIDTH, GARDEN_HEIGHT);
-                previous.context.drawImage(this.game.canvas, 0, 0);
-                previous.refresh();
-            }
-            this.selection = next;
-            this.scene.restart();
-        }
+        else this.changeEnding(next);
     }
 }
 

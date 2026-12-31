@@ -68,10 +68,12 @@ function letterManifestPlugin() {
     };
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
     const base = mode === 'next' ? '/bee_letters/next/' : '/bee_letters/';
     return {
-        base,
+        // One build runs at either /next/ or /bee_letters/next/. Relative
+        // module and manifest URLs keep both installations self-contained.
+        base: command === 'build' && mode === 'next' ? './' : base,
         server: {
             port: 3000,
             open: true
@@ -91,20 +93,52 @@ export default defineConfig(({ mode }) => {
             VitePWA({
                 injectRegister: null,
                 registerType: 'autoUpdate',
-                workbox: { navigateFallbackAllowlist: [new RegExp('^' + base + '(?:index[.]html)?(?:[?].*)?$')] },
-                manifest: {
-                    name: 'Bee Letters',
-                    short_name: 'Bee Letters',
-                    start_url: base,
-                    scope: base,
-                    display: 'fullscreen',
-                    background_color: '#000000',
-                    theme_color: '#000000',
-                    orientation: 'landscape',
-                    icons: [
-                        { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
-                        { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
-                        { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+                // public/manifest.webmanifest is the single source of truth.
+                manifest: false,
+                includeAssets: ['manifest.webmanifest', 'pwa-*.png', 'apple-touch-icon.png'],
+                workbox: {
+                    globPatterns: ['**/*.{html,js,css,woff2}', 'assets/*.png'],
+                    navigateFallbackAllowlist: mode === 'next'
+                        ? [/^\/(?:bee_letters\/)?next\/(?:index\.html)?(?:\?.*)?$/]
+                        : [/^\/bee_letters\/(?:index\.html)?(?:\?.*)?$/],
+                    // Cache only assets a player has used, not every word
+                    // and recording on the first visit to the menu.
+                    runtimeCaching: [
+                        {
+                            urlPattern: /\/assets\/[^/]+\.webp$/,
+                            handler: 'CacheFirst',
+                            options: {
+                                cacheName: `bee-letters-${mode}-pictures`,
+                                expiration: { maxEntries: 430 }
+                            }
+                        },
+                        {
+                            urlPattern: /\/assets\/voice\/[^/]+\/[^/]+\.webm$/,
+                            handler: 'NetworkFirst',
+                            options: { rangeRequests: true }
+                        },
+                        {
+                            urlPattern: /\/assets\/music\/music\.mp3$/,
+                            handler: 'CacheFirst',
+                            options: {
+                                rangeRequests: true,
+                                // Audio elements often request bytes=0-. A
+                                // complete response is safe to cache as 200,
+                                // but a single seek or probe is never enough.
+                                plugins: [{
+                                    cacheWillUpdate: ({ response }) => {
+                                        if (response.status === 200) return response;
+                                        if (response.status !== 206) return null;
+                                        const range = response.headers.get('Content-Range');
+                                        const full = /^bytes 0-(\d+)\/(\d+)$/.exec(range);
+                                        if (!full || Number(full[1]) + 1 !== Number(full[2])) return null;
+                                        const headers = new Headers(response.headers);
+                                        headers.delete('Content-Range');
+                                        return new Response(response.body, { headers });
+                                    }
+                                }]
+                            }
+                        }
                     ]
                 }
             }),
@@ -113,16 +147,14 @@ export default defineConfig(({ mode }) => {
                     // The garden is already encoded at its intended size and quality.
                     if (url.pathname.includes('/images/garden/')) return new URLSearchParams();
 
-                    if (url.pathname.includes('/flower/bloom/')) {
-                        return new URLSearchParams({ format: 'webp', quality: '74', as: 'url' });
-                    }
-
-                    return new URLSearchParams({
-                        format: 'webp',
-                        quality: '60',
-                        width: '800',
-                        as: 'url'
+                    // Render at up to twice the in-game size. The shorter
+                    // dimension follows the picture's original proportions.
+                    const webp = (size, quality) => new URLSearchParams({
+                        format: 'webp', quality, w: size, h: size, fit: 'inside', as: 'url'
                     });
+                    if (url.pathname.includes('/images/items/')) return webp('260', '73');
+                    if (url.pathname.includes('/flower/bloom/')) return webp('160', '80');
+                    return webp('900', '68');
                 },
             })
         ]

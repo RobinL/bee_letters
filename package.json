@@ -13,6 +13,7 @@
     "deploy": "gh-pages -d dist"
   },
   "dependencies": {
+    "@fontsource/andika": "^6.0.2",
     "phaser": "^3.70.0"
   },
   "devDependencies": {

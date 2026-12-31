@@ -4,9 +4,9 @@
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
-  "background_color": "#000000",
-  "theme_color": "#000000",
-  "orientation": "landscape",
+  "background_color": "#f9f3dc",
+  "theme_color": "#f9f3dc",
+  "orientation": "any",
   "icons": [
     {
       "src": "pwa-192x192.png",

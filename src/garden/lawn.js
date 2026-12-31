@@ -1,4 +1,5 @@
 import { gardenRandom } from './planting.js';
+import { painting, releasePainting } from './painting.js';
 
 // A little spur off the painted path. Where the pond reaches across the
 // lawn it ends at the water. Elsewhere it winds back to the lower bend.
@@ -95,11 +96,11 @@ function flagstone(ctx, { x, y, radius }, random) {
 
 // Low colonies radiate out from a few parent plants. Each finds its own
 // patch of grass by the path or pond, with fewer flowers at the margins.
-export function finishLawn(scene, offsetX, pool, seed, reducedMotion, ending) {
+export function finishLawn(scene, offsetX, pool, seed, reducedMotion, ending, scale = 1) {
     const random = gardenRandom(seed ^ 0x4acc7e1);
     const stones = pool ? steppingStones(pool, random) : gardenPath(ending, random);
     const key = 'garden-lawn';
-    const texture = scene.textures.createCanvas(key, 1220, 480);
+    const texture = painting(scene.textures, key, 1220, 480, scale);
     const ctx = texture.context;
     ctx.translate(-60, -188);
     const art = name => scene.textures.get('garden-' + name).getSourceImage();
@@ -196,10 +197,11 @@ export function finishLawn(scene, offsetX, pool, seed, reducedMotion, ending) {
         ctx.restore();
     }
     texture.refresh();
-    const lawn = scene.add.image(offsetX + 60, 188, key).setOrigin(0).setDepth(-5.1);
-    lawn.once('destroy', () => scene.textures.remove(key));
+    const lawn = scene.add.image(offsetX + 60, 188, key).setScale(1 / scale).setOrigin(0).setDepth(-5.1);
+    lawn.once('destroy', () => releasePainting(scene.textures, key));
     if (!reducedMotion) {
         lawn.setAlpha(0);
         scene.tweens.add({ targets: lawn, alpha: 1, delay: 1650, duration: 2180, ease: 'Sine.easeInOut' });
     }
+    return lawn;
 }

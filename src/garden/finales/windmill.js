@@ -73,8 +73,8 @@ export function makeWindmill(random, art) {
     return {
         flowers: blooms.filter(p => p.poppy).map(({ x, y }) => ({ x, y })),
         sails: {
-            ...sails,
-            paint(ctx) { ctx.drawImage(beam, -sails.radius, -sails.radius); }
+            ...sails, beam,
+            cornflowers: blooms.filter(p => !p.poppy)
         },
         paint(ctx, t) {
             ctx.save();

@@ -1,4 +1,4 @@
-import letterManifest from './generated/letterManifest.json';
+import letterManifest from './generated/letterManifest.json' with { type: 'json' };
 
 // DfE Letters and Sounds, Phases Two and Three. The game uses q for its qu words.
 export const CURRICULUM_LETTER_ORDER = [

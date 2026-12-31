@@ -78,8 +78,11 @@ export function chooseOpeningBlooms() {
 }
 
 export function createBloom(scene, x, y, diameter, style) {
-    const sprite = scene.add.image(x, y, centreTexture(style)).setDepth(-0.15);
-    const flower = { sprite, x, y, diameter, radius: diameter / 2, style, petals: [], bloom: null };
+    // One local coordinate system lets a half-open flower move from the
+    // column to the row when the phone turns, even during a petal swap.
+    const sprite = scene.add.image(0, 0, centreTexture(style));
+    const head = scene.add.container(x, y, [sprite]);
+    const flower = { sprite, head, x, y, diameter, radius: diameter / 2, style, petals: [], bloom: null };
     setCentre(flower, style);
     for (const slot of arrangePetals(style)) {
         addPetal(scene, flower, slot, false);
@@ -144,7 +147,7 @@ export function arrangePetals(style, random = Math.random) {
     });
 }
 
-export function paintBloomPetals(scene, flower, bloom, travelledAngle) {
+export function paintBloomPetals(scene, flower, bloom, travelledAngle, animate = true) {
     if (flower.bloom !== bloom) return;
 
     while (bloom.upcoming.length && bloom.upcoming[0].afterAngle <= travelledAngle) {
@@ -156,6 +159,10 @@ export function paintBloomPetals(scene, flower, bloom, travelledAngle) {
         for (const petal of slot.outgoing) {
             flower.petals.splice(flower.petals.indexOf(petal), 1);
             scene.tweens.killTweensOf(petal.sprite);
+            if (!animate) {
+                petal.sprite.destroy();
+                continue;
+            }
             scene.tweens.add({
                 targets: petal.sprite,
                 scale: petal.sprite.scaleX * 0.55,
@@ -165,7 +172,7 @@ export function paintBloomPetals(scene, flower, bloom, travelledAngle) {
                 onComplete: () => petal.sprite.destroy()
             });
         }
-        addPetal(scene, flower, slot, true);
+        addPetal(scene, flower, slot, animate);
     }
 }
 
@@ -182,12 +189,13 @@ function addPetal(scene, flower, { angle, ring, texture }, animate) {
     const sprite = scene.add.image(0, 0, texture);
     const { root, height } = petalSize(flower.style, flower.diameter, ring,
         sprite.width / sprite.height, Phaser.Math.FloatBetween(0.95, 1.05));
-    const x = flower.x + Math.cos(angle) * root;
-    const y = flower.y + Math.sin(angle) * root;
+    const x = Math.cos(angle) * root;
+    const y = Math.sin(angle) * root;
     sprite.setPosition(x, y)
         .setOrigin(0.5, 1)
         .setRotation(angle + Math.PI / 2)
         .setDepth(ring ? -0.35 : -0.6);
+    flower.head.addAt(sprite, ring ? flower.head.length - 1 : 0);
     const scale = height / sprite.height;
     flower.petals.push({ sprite, angle });
 

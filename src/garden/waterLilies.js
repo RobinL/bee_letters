@@ -40,16 +40,19 @@ function pad(ctx, random, x, y, radius) {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    const vein = new Path2D('M0 0Q0.5 -0.12 0.9 0M0.45 -0.07L0.69 -0.31');
     for (let i = 0; i < 8; i++) {
         ctx.rotate(0.69);
         ctx.strokeStyle = i % 2 ? '#ecf29b94' : '#668322a8';
         ctx.lineWidth = 0.9 / radius;
-        ctx.stroke(new Path2D('M0 0Q0.5 -0.12 0.9 0M0.45 -0.07L0.69 -0.31'));
+        ctx.stroke(vein);
     }
     ctx.restore();
 }
 
 function lily(ctx, random, [ink, base, tip], bud, outer) {
+    const path = new Path2D('M0 0C-7 -4 -7 -14 0 -22Q11 -10 0 0Z');
+    const highlight = new Path2D('M-1 -4Q-4 -10 -1 -16');
     function petal(angle, length, width) {
         ctx.save();
         ctx.rotate(angle + (random() - 0.5) * 0.13);
@@ -58,14 +61,13 @@ function lily(ctx, random, [ink, base, tip], bud, outer) {
         wash.addColorStop(0, base);
         wash.addColorStop(0.82, tip);
         wash.addColorStop(1, '#fff9eb');
-        const path = new Path2D('M0 0C-7 -4 -7 -14 0 -22Q11 -10 0 0Z');
         ctx.fillStyle = wash;
         ctx.fill(path);
         ctx.strokeStyle = ink;
         ctx.lineWidth = 0.9;
         ctx.stroke(path);
         ctx.strokeStyle = '#ffffff9e';
-        ctx.stroke(new Path2D('M-1 -4Q-4 -10 -1 -16'));
+        ctx.stroke(highlight);
         ctx.restore();
     }
     if (!outer) {
@@ -90,31 +92,25 @@ function lily(ctx, random, [ink, base, tip], bud, outer) {
     }
 }
 
-// Paint once at double resolution. The cup and outer petals open separately
-// from the same point on the pad, then ride together on the ripples.
-export function floatLilies(scene, garden, flock, random, reducedMotion) {
+// The leaves, cup and outer petals share a pivot. Fit two half-width
+// flower layers beside each pad in the first two rows of the pond atlas.
+export function floatLilies(scene, garden, flock, random, atlas, reducedMotion) {
     const sites = lilySites(random);
     const tint = colours[Math.floor(random() * colours.length)];
-    const key = 'garden-water-lilies';
-    const width = 192, height = 108;
-    const atlas = scene.textures.createCanvas(key, width * 3, height * sites.length);
     const ctx = atlas.context;
-    sites.forEach(({ x, y, size, bud }, i) => {
+    const plants = sites.map(({ x, y, size, bud }, i) => {
         const cluster = scene.add.container(x, y).setScale(size);
         garden.addAt(cluster, garden.getIndex(flock) + (bud ? 1 : 0));
         function frame(column) {
             const name = i + '-' + column;
-            atlas.add(name, 0, column * width, i * height, width, height);
-            ctx.setTransform(2, 0, 0, 2, (column + 0.5) * width, (i + 2 / 3) * height);
+            const left = column ? (column + 1) * 96 : 0;
+            const width = column ? 96 : 192;
+            atlas.texture.add(name, 0, left, i * 96, width, 96);
+            ctx.setTransform(2, 0, 0, 2, left + width / 2, i * 96 + 60);
             ctx.lineJoin = 'round';
-            const image = scene.add.image(0, 0, key, name).setOrigin(0.5, 2 / 3).setScale(0.5);
+            const image = scene.add.image(0, 0, atlas.key, name).setOrigin(0.5, 0.625).setScale(0.5);
             cluster.add(image);
-            if (reducedMotion) return;
-            image.setScale(0);
-            scene.tweens.add({ targets: image, delay: 1250 + i * 310 + column * 500,
-                scaleX: 0.5, duration: 1260, scaleY: { value: 0.5, duration: 810 }, ease: 'Sine.easeInOut' });
         }
-
         frame(0);
         const direction = Math.sign(x);
         pad(ctx, random, -direction * (19 + 6 * random()), -3, 11 + 4 * random());
@@ -124,17 +120,24 @@ export function floatLilies(scene, garden, flock, random, reducedMotion) {
         lily(ctx, random, tint, bud, false);
         frame(2);
         lily(ctx, random, tint, bud, true);
-        if (!reducedMotion) {
-            scene.tweens.add({ targets: cluster, y: y + 1.45, rotation: direction * 0.035,
-                duration: 1710 + i * 420, ease: 'Sine.easeInOut', yoyo: true, repeat: -1 });
-        }
+        return { cluster, direction, y };
     });
-    ctx.resetTransform();
-    ctx.globalCompositeOperation = 'source-atop';
-    for (let i = 0; i < 6400; i++) {
-        ctx.fillStyle = i % 2 ? '#fff4b639' : '#6947312a';
-        ctx.fillRect((i * 97.73) % atlas.width, (i * 67.43) % atlas.height, 2, 2);
-    }
-    atlas.refresh();
-    garden.once('destroy', () => scene.textures.remove(key));
+    if (reducedMotion) return;
+    let growing = true;
+    return time => {
+        for (let i = 0; i < plants.length; i++) {
+            const { cluster, direction, y } = plants[i];
+            const swell = 0.5 - 0.5 * Math.cos(time * Math.PI / (1.71 + i * 0.42));
+            cluster.y = y + swell * 1.45;
+            cluster.rotation = direction * 0.035 * swell;
+            if (!growing) continue;
+            for (let j = 0; j < cluster.length; j++) {
+                const age = Math.max(0, time - 1.25 - i * 0.31 - j * 0.5);
+                cluster.list[j].setScale(unfurl(age / 1.26), unfurl(age / 0.81));
+            }
+        }
+        if (time >= 3.82) growing = false;
+    };
 }
+
+const unfurl = t => 0.25 - 0.25 * Math.cos(Math.PI * Math.min(1, t));

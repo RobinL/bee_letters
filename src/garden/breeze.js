@@ -78,14 +78,19 @@ export class Breeze {
         if (stem) (stem.branches ??= []).push(branch);
     }
 
+    prune() {
+        this.planes = this.planes.filter(plane => plane.object.scene);
+        this.stems = this.stems.filter(stem => stem.object.scene);
+    }
+
     update(delta, input) {
         const dt = Math.min(delta, 50) / 1000;
         if (dt <= 0) return;
         this.time += dt;
         const pointer = input.activePointer;
         const active = pointer.wasTouch ? pointer.isDown : input.isOver;
-        const x = pointer.x - this.offsetX;
-        const y = pointer.y;
+        const x = (pointer.worldX ?? pointer.x) - this.offsetX;
+        const y = pointer.worldY ?? pointer.y;
         const aimX = active ? clamp(x * 2 / GARDEN_WIDTH - 1) : 0;
         const aimY = active ? clamp(y * 2 / GARDEN_HEIGHT - 1) : 0;
         const ease = 1 - Math.exp(-2.7 * dt);

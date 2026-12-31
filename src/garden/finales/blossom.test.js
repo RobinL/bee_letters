@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { gardenRandom } from '../planting.js';
 import { cherrySkeleton } from './blossomWood.js';
+import { orderBuds } from './blossomPetals.js';
 
 const plan = seed => cherrySkeleton(gardenRandom(seed));
 const joint = ({ x, y, at }) => [x, y, at].join(',');
@@ -10,6 +11,18 @@ test('replaying the cherry keeps its crown, bark and nest', () => {
     const tree = plan(153);
     assert.deepEqual(plan(153), tree);
     assert.notDeepEqual(plan(154).sprays, tree.sprays);
+});
+
+test('a distant bud can settle early while overlapping petals keep their depth order', () => {
+    const west = { x: 12, y: 32, radius: 8, ready: 0.4 };
+    const east = { x: 83, y: 32, radius: 10, ready: 0.9 };
+    const early = { x: 18, y: 32, radius: 6, ready: 0.6, folded: true };
+    const inner = { x: 110, y: 32, radius: 24, ready: 0.7, folded: true };
+    const outer = { x: 140, y: 32, radius: 10, ready: 0.8, folded: true };
+    const crown = [west, east, early, inner, outer];
+    orderBuds(crown, 0, 0, 150, 64);
+    assert.deepEqual(crown, [west, early, east, inner, outer]);
+    assert.deepEqual(crown.map(p => p.ready), [0.4, 0.6, 0.9, 0.9, 0.9]);
 });
 
 test('forks start on the parent, with time for every tip to flower', () => {

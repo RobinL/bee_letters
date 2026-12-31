@@ -1,4 +1,5 @@
 import { colourWash } from '../botany.js';
+import { treeLayer } from './treeLayer.js';
 
 // Sun hits the top of a spray. In its shadow the same petals take on
 // a cooler wash. Reuse these little paintings at three different scales.
@@ -98,13 +99,17 @@ function truss(random, base, petals, tone) {
 }
 
 const ease = n => Math.sin(Math.min(1, Math.max(0, n)) * Math.PI / 2);
+const twigTime = 0.065;
+const byTime = (a, b) => a.at - b.at;
 
 // A leaf or flower at the edge of a truss opens at the tip of its own
 // fine, arching stem. The long ones hang under the lower arms.
-function paintTwigs(ctx, twigs, t) {
+function paintTwigs(ctx, twigs, t, from, to) {
+    if (from === to) return;
     ctx.beginPath();
-    for (const { root, x, y, bx, by, at } of twigs) {
-        const start = Math.max(root.at, at - 0.065);
+    for (let i = from; i < to; i++) {
+        const { root, x, y, bx, by, at } = twigs[i];
+        const start = Math.max(root.at, at - twigTime);
         if (t <= start) continue;
         const f = Math.min(1, (t - start) / (at - start));
         const u = 1 - f;
@@ -116,6 +121,103 @@ function paintTwigs(ctx, twigs, t) {
     ctx.lineWidth = 1.08;
     ctx.strokeStyle = '#81574cd6';
     ctx.stroke();
+}
+
+function paintPetals(ctx, sprites, t, from, to) {
+    for (let i = from; i < to; i++) {
+        const { x, y, image, angle, size, aspect, at, end, folded } = sprites[i];
+        if (t <= at) continue;
+        const k = ease((t - at) / (end - at));
+        const d = k * size;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle + (1 - k) * 0.3);
+        const width = folded ? d * (0.42 + k * 0.58) : d;
+        ctx.drawImage(image, -width / 2, -d * aspect / 2, width, d * aspect);
+        ctx.restore();
+    }
+}
+
+// A bud can join the finished painting once everything underneath it
+// has opened. A late sprig on one side shouldn't keep hundreds of
+// flowers on the other side moving. Track overlap in small squares.
+export function orderBuds(sprites, left, top, width, height) {
+    const cell = 16;
+    const cols = Math.floor(width / cell) + 1;
+    const ready = new Float64Array(cols * (Math.floor(height / cell) + 1));
+    for (const p of sprites) {
+        const x0 = Math.floor((p.x - p.radius - left) / cell);
+        const x1 = Math.floor((p.x + p.radius - left) / cell);
+        const y0 = Math.floor((p.y - p.radius - top) / cell);
+        const y1 = Math.floor((p.y + p.radius - top) / cell);
+        // The trusses are already in opening order, followed by the buds.
+        if (p.folded) {
+            for (let y = y0; y <= y1; y++) {
+                for (let x = x0; x <= x1; x++) p.ready = Math.max(p.ready, ready[y * cols + x]);
+            }
+        }
+        for (let y = y0; y <= y1; y++) ready.fill(p.ready, y * cols + x0, y * cols + x1 + 1);
+    }
+    sprites.sort((a, b) => a.ready - b.ready);
+}
+
+// Follow the actual crown. An upright tree needs much less space than
+// a weeping one. Include rotated corners and the bends in hanging stems.
+function prepareCrown(sprites, twigs) {
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    function include(x, y, radius = 2) {
+        left = Math.min(left, x - radius);
+        right = Math.max(right, x + radius);
+        top = Math.min(top, y - radius);
+        bottom = Math.max(bottom, y + radius);
+    }
+    for (const p of sprites) include(p.x, p.y, p.radius);
+    for (const p of twigs) {
+        include(p.root.x, p.root.y);
+        include(p.bx, p.by);
+        include(p.x, p.y);
+    }
+    const width = right - left, height = bottom - top;
+    if (!twigs.length) orderBuds(sprites, left, top, width, height);
+    return treeLayer(left, top, width, height);
+}
+
+// Let the opening trusses overlap earlier ones. Once full size, they
+// never have to be repainted. Keep the single blossoms where insects
+// can reach them, on top of every truss.
+function blossomLayer(sprites, twigs = []) {
+    let crop;
+    const start = twigs.length ? twigs[0].at - twigTime : sprites[0].at;
+    return (ctx, t) => {
+        if (t < start) return;
+        if (t < 1 && !crop) crop = prepareCrown(sprites, twigs);
+        const layer = crop?.(ctx, t);
+        if (!layer) {
+            paintTwigs(ctx, twigs, t, 0, twigs.length);
+            paintPetals(ctx, sprites, t, 0, sprites.length);
+            return;
+        }
+        const surface = layer.surface;
+        if (twigs.length) {
+            const first = layer.twigs ?? 0;
+            let last = first;
+            while (last < twigs.length && twigs[last].at <= t) last++;
+            if (last > first) {
+                surface.globalCompositeOperation = 'destination-over';
+                paintTwigs(surface, twigs, t, first, last);
+                surface.globalCompositeOperation = 'source-over';
+                layer.twigs = last;
+            }
+            let growing = last;
+            while (growing < twigs.length && twigs[growing].at <= t + twigTime) growing++;
+            paintTwigs(ctx, twigs, t, last, growing);
+        }
+        const first = layer.count;
+        while (layer.count < sprites.length && sprites[layer.count].ready <= t) layer.count++;
+        if (layer.count > first) paintPetals(surface, sprites, t, first, layer.count);
+        if (layer.count || layer.twigs) layer.draw(ctx);
+        paintPetals(ctx, sprites, t, layer.count, sprites.length);
+    };
 }
 
 export function cherryCanopy(sprays, nest, random, art, habit) {
@@ -136,7 +238,12 @@ export function cherryCanopy(sprays, nest, random, art, habit) {
         if (Math.hypot(px - nest.x, py - nest.y + 29) < half + 33) return;
         twigs.push({ root, x: px, y: py, bx: px + range(-12, 12),
             by: root.y + (py - root.y) * 0.32 - range(2, 12), at });
-        layer.push({ image, x: px, y: py, size, angle, aspect, at });
+        // The cloud of pink appears first. Each individual bud then
+        // takes a little longer to open and show its stamens.
+        const folded = layer === buds;
+        const end = Math.min(1, at + (folded ? 0.17 : 0.13));
+        const radius = size * Math.hypot(1, aspect) / 2 + 2;
+        layer.push({ image, x: px, y: py, size, angle, aspect, at, end, ready: end, radius, folded });
     }
 
     // Build from the low, cooler underside towards the lit upper edge.
@@ -180,26 +287,13 @@ export function cherryCanopy(sprays, nest, random, art, habit) {
             const node = {
                 x: p.x * u * u + 2 * bx * u * f + end.x * f * f,
                 y: p.y * u * u + 2 * by * u * f + end.y * f * f,
-                at: end.at - 0.065 * u
+                at: end.at - twigTime * u
             };
             const side = i % 2 ? 1 : -1;
             const x = node.x + side * range(3, 12), y = node.y + range(2, 7);
             const at = node.at + range(0.018, 0.044);
             place(node, buds, petals[i % 3 + 1], x, y, 22 - f * 12, i * 1.4, range(0.72, 1), at);
             if (i % 3 === 1) place(node, front, leaf, x + side * 6, y, 12, side * 1.93, 1.43, at);
-        }
-    }
-    function paint(ctx, layer, t) {
-        for (const { x, y, image, angle, size, aspect, at } of layer) {
-            if (t <= at) continue;
-            const k = ease((t - at) / Math.min(1 - at, 0.17));
-            const d = k * size;
-            ctx.save();
-            ctx.translate(x, y);
-            ctx.rotate(angle + (1 - k) * 0.3);
-            const width = layer === buds ? d * (0.42 + k * 0.58) : d;
-            ctx.drawImage(image, -width / 2, -d * aspect / 2, width, d * aspect);
-            ctx.restore();
         }
     }
     const flowers = [];
@@ -209,7 +303,7 @@ export function cherryCanopy(sprays, nest, random, art, habit) {
     return {
         flowers,
         petal: colours[2],
-        behind(ctx, t) { paintTwigs(ctx, twigs, t); paint(ctx, back, t); },
-        above(ctx, t) { paint(ctx, front, t); paint(ctx, buds, t); }
+        behind: blossomLayer(back.sort(byTime), twigs.sort(byTime)),
+        above: blossomLayer(front.sort(byTime).concat(buds.sort(byTime)))
     };
 }

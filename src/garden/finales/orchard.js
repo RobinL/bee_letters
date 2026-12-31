@@ -1,8 +1,10 @@
 import { colourWash, makeBrush } from '../botany.js';
 import { orchardArt } from './orchardArt.js';
+import { treeLayer } from './treeLayer.js';
 
 const phase = (t, start, duration) => Math.max(0, Math.min(1, (t - start) / duration));
 const open = (t, start, duration) => Math.sin(phase(t, start, duration) * Math.PI / 2);
+const barkTime = 0.09, leafTime = 0.24, tipTime = 0.19, grassTime = 0.33;
 
 // Keep the taller trees left of the shed. Sometimes the pear stands at
 // the back of the clearing and sometimes the old apple leans over it.
@@ -48,45 +50,54 @@ function shadow(ctx, x, y, width, depth, colour) {
     ctx.restore();
 }
 
-// Each twig starts where a point on its parent has already thickened.
-// Follow the contour with a second pencil line along the sunlit side.
-function bark(ctx, branches, t, texture) {
+// The pencil follows each branch's eleven samples at slightly different
+// offsets. These bends stay the same as the wood thickens.
+const ridges = [-0.72, -0.43, 0.19, 0.64, 0.83].map(offset => ({
+    ink: offset < 0 ? '#ffcf867c' : '#50291e85',
+    width: offset === -0.72 ? 2.5 : 0.8,
+    line: Array.from({ length: 11 }, (_, i) => offset + 0.16 * Math.sin(i * 0.85 + offset * 7))
+}));
+
+function bark(ctx, branches, t, grain, from, to) {
     ctx.lineJoin = ctx.lineCap = 'round';
-    const grain = ctx.createPattern(texture, 'repeat');
-    for (const points of branches) {
+    for (let j = from; j < to; j++) {
+        const points = branches[j];
         if (t <= points[0].at) continue;
-        const visible = [];
+        let n = 0;
         ctx.beginPath();
         for (let i = 0; i < points.length; i++) {
             const p = points[i], prev = points[i - 1] ?? p;
             const f = i ? phase(t, prev.at, p.at - prev.at) : 1;
-            const x = prev.x + f * (p.x - prev.x), y = prev.y + f * (p.y - prev.y);
-            const thickness = open(t, p.at, 0.09);
-            const dx = p.dx * thickness, dy = p.dy * thickness;
-            ctx.lineTo(x - dx, y - dy);
-            visible.push({ x, y, dx, dy });
+            p.px = prev.x + f * (p.x - prev.x);
+            p.py = prev.y + f * (p.y - prev.y);
+            const thickness = open(t, p.at, barkTime);
+            p.rx = p.dx * thickness;
+            p.ry = p.dy * thickness;
+            ctx.lineTo(p.px - p.rx, p.py - p.ry);
+            n++;
             if (f < 1) break;
         }
-        for (let i = visible.length - 1; i >= 0; i--) {
-            const p = visible[i];
-            ctx.lineTo(p.x + p.dx, p.y + p.dy);
+        for (let i = n - 1; i >= 0; i--) {
+            const p = points[i];
+            ctx.lineTo(p.px + p.rx, p.py + p.ry);
         }
         ctx.fillStyle = grain;
         ctx.fill();
         ctx.strokeStyle = '#5d3b30';
         ctx.lineWidth = 1.25;
         ctx.stroke();
-        for (const offset of [-0.72, -0.43, 0.19, 0.64, 0.83]) {
+        for (const ridge of ridges) {
             ctx.beginPath();
-            visible.forEach(({ x, y, dx, dy }, i) => {
-                const a = offset + 0.16 * Math.sin(i * 0.85 + offset * 7);
-                ctx.lineTo(x + dx * a, y + dy * a);
-            });
-            ctx.strokeStyle = offset < 0 ? '#ffcf867c' : '#50291e85';
-            ctx.lineWidth = offset === -0.72 ? 2.5 : 0.8;
+            for (let i = 0; i < n; i++) {
+                const p = points[i], a = ridge.line[i];
+                ctx.lineTo(p.px + p.rx * a, p.py + p.ry * a);
+            }
+            ctx.strokeStyle = ridge.ink;
+            ctx.lineWidth = ridge.width;
             ctx.stroke();
         }
     }
+    if (to !== branches.length) return;
     const knot = branches[0][4];
     const size = knot.dx * open(t, knot.at + 0.05, 0.12) * 0.31;
     if (size > 0) {
@@ -196,7 +207,11 @@ function treePlan(tree, range, pick, foliage) {
             low.land = side * Math.min(Math.abs(low.land), 66);
         }
     }
-    return { branches, behind, above, fruit, twigs };
+    const grown = branches.map(points => points.at(-1).at + barkTime);
+    const leafy = Math.max(...behind.map(p => p.at), ...above.map(p => p.at)) + leafTime;
+    const settled = Math.max(...twigs.map(p => p.at)) + tipTime;
+    const layer = treeLayer(-w / 2 - 24, -h - 24, w + 48, h + 48);
+    return { branches, behind, above, fruit, twigs, grown, leafy, settled, layer };
 }
 
 // Time is relative to each tree's growth. Roll only on the grass.
@@ -216,21 +231,59 @@ export function windfall(f, t) {
     };
 }
 
-function paintTree(ctx, t, plan, tree, tiles, meadow) {
-    function foliage(layer) {
-        for (const p of layer) {
-            const size = open(t, p.at, 0.24);
-            if (size) ctx.drawImage(p.image, p.x - p.width * size / 2, p.y - p.height * size / 2,
-                p.width * size, p.height * size);
-        }
+function foliage(ctx, layer, t) {
+    for (const p of layer) {
+        const size = open(t, p.at, leafTime);
+        if (size) ctx.drawImage(p.image, p.x - p.width * size / 2, p.y - p.height * size / 2,
+            p.width * size, p.height * size);
     }
-    foliage(plan.behind);
-    bark(ctx, plan.branches, t, tiles.grain);
-    foliage(plan.above);
-    for (const p of plan.twigs) {
-        const size = p.length * open(t, p.at, 0.19);
+}
+
+function leafTips(ctx, twigs, t, tiles) {
+    for (const p of twigs) {
+        const size = p.length * open(t, p.at, tipTime);
         sprite(ctx, p.bright ? tiles.sun : tiles.sprig, p.x, p.y, p.angle, size * 0.71, size, 1);
     }
+}
+
+// Preserve the painting order of crossing branches. Once the leading
+// branches are full size, add them to the same layer as their predecessors.
+// Later the leaf clusters can settle behind and in front of this wood.
+function crown(ctx, t, plan, tiles, meadow) {
+    const { branches, above, behind, twigs, grown } = plan;
+    const layer = t >= grown[0] ? plan.layer(ctx, t) : null;
+    const grain = tiles.pattern ??= ctx.createPattern(tiles.grain, 'repeat');
+    if (layer) {
+        const { surface, count } = layer;
+        while (layer.count < branches.length && t >= grown[layer.count]) layer.count++;
+        if (count < layer.count) bark(surface, branches, t, grain, count, layer.count);
+        if (layer.count === branches.length && t >= plan.leafy && !layer.leafy) {
+            surface.globalCompositeOperation = 'destination-over';
+            foliage(surface, behind.slice().reverse(), t);
+            surface.globalCompositeOperation = 'source-over';
+            foliage(surface, above, t);
+            layer.leafy = true;
+        }
+        if (layer.leafy && t >= plan.settled && !layer.settled) {
+            leafTips(surface, twigs, t, tiles);
+            layer.settled = true;
+        }
+        if (layer.settled && t >= meadow.green && !layer.grass) {
+            meadow.grass(surface, t);
+            layer.grass = true;
+        }
+    }
+    if (!layer?.leafy) foliage(ctx, behind, t);
+    layer?.draw(ctx);
+    const count = layer?.count ?? 0;
+    if (count < branches.length) bark(ctx, branches, t, grain, count, branches.length);
+    if (!layer?.leafy) foliage(ctx, above, t);
+    if (!layer?.settled) leafTips(ctx, twigs, t, tiles);
+    if (!layer?.grass) meadow.grass(ctx, t);
+}
+
+function paintTree(ctx, t, plan, tree, tiles, meadow, picking) {
+    crown(ctx, t, plan, tiles, meadow);
     meadow.paint(ctx, t);
     const { basketSide, species } = tree;
     const gather = open(t, 0.58, 0.15);
@@ -251,6 +304,9 @@ function paintTree(ctx, t, plan, tree, tiles, meadow) {
 
     const [unripe, ripe] = tiles.fruit[species];
     for (const f of plan.fruit) {
+        // When the orchard is ripe, transfer hanging fruit to lightweight
+        // movable sprites. Leave the windfalls and the basket painted in.
+        if (picking && !f.drop) continue;
         const age = t - f.at;
         if (age <= 0) continue;
         const set = phase(age, 0.145, 0.082);
@@ -289,13 +345,16 @@ function paintTree(ctx, t, plan, tree, tiles, meadow) {
 }
 
 function roots(random, art, tree) {
-    const brush = makeBrush(random, art, 0);
-    const { stamp, range, shoot, head } = brush;
+    const turf = makeBrush(random, art, 0);
+    const { stamp, range, pick } = turf;
     const w = tree.width;
     // Gather the flowers into little banks on either side of the roots.
     const large = tree.species === 'apple';
     const plants = large ? ['hawthorn', 'iris', 'daisy'] : ['fern', 'sage', 'buttercup'];
     const x0 = range(-0.055, 0.06);
+    // The bank of grass finishes long before the last daisies. Keep
+    // the two groups separate so only those stems need to keep moving.
+    let green = 0;
     for (let i = -7; i <= 7; i++) {
         const x = (i + range(-0.4, 0.4)) * w * 0.052;
         const at = range(0.09, 0.37);
@@ -303,8 +362,11 @@ function roots(random, art, tree) {
         if (large && x * tree.basketSide > 76) continue;
         const height = range(22, 54) * (large ? 1.15 : 1);
         const low = Math.abs(x) < 35;
-        stamp(low ? 'grass' : brush.pick(plants), { x, y, at }, low ? 24 : height, { duration: 0.33 });
+        stamp(low ? 'grass' : pick(plants), { x, y, at }, low ? 24 : height, { duration: grassTime });
+        green = Math.max(green, at + grassTime);
     }
+    const brush = makeBrush(random, art, 0);
+    const { shoot, head } = brush;
     const side = large ? -tree.basketSide : tree.species === 'plum' || tree.x > 500 ? 1 : -1;
     const banks = large ? [side * 0.415, tree.basketSide * 0.145] : [side * 0.31];
     for (const position of banks) {
@@ -318,7 +380,7 @@ function roots(random, art, tree) {
             head('daisy', stem(1), range(12, 16), j * 0.32);
         }
     }
-    return brush;
+    return { flowers: brush.flowers, paint: brush.paint, green, grass: turf.paint };
 }
 
 export function makeOrchard(random, art) {
@@ -343,9 +405,18 @@ export function makeOrchard(random, art) {
         });
         return { tree, plan, meadow };
     });
+    const apple = layout.find(tree => tree.basketSide);
     return {
         flowers,
-        paint(ctx, t) {
+        harvest: {
+            x: apple.x + apple.basketSide * 136, y: apple.y,
+            fruit: tiles.fruit, rim: tiles.rim,
+            sites: trees.flatMap(({ tree, plan }) => plan.fruit.filter(f => !f.drop).map(f => ({
+                x: tree.x + f.x, y: tree.y + f.y + 3 * f.size, kind: tree.species,
+                size: f.size, flip: f.flip, turn: f.turn
+            })))
+        },
+        paint(ctx, t, picking = false) {
             if (t <= 0) return;
             for (const [i, { tree, plan, meadow }] of trees.entries()) {
                 const start = i * 0.053;
@@ -356,7 +427,7 @@ export function makeOrchard(random, art) {
                 const shade = tree.width * open(u, 0, 0.46);
                 sprite(ctx, tiles.shade, 10, 5, -0.03, shade * 1.06, shade * 0.31);
                 shadow(ctx, 3, 2, 70 * open(u, 0, 0.19), 11, '#523b20b4');
-                paintTree(ctx, u, plan, tree, tiles, meadow);
+                paintTree(ctx, u, plan, tree, tiles, meadow, picking);
                 ctx.restore();
             }
         }

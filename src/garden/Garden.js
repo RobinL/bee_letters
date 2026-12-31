@@ -6,6 +6,8 @@ import { finishLawn } from './lawn.js';
 import { revealEnding } from './endings.js';
 import { Breeze } from './breeze.js';
 import { createBirds } from './birds.js';
+import { painting, releasePainting } from './painting.js';
+import { advanceGrowth } from './growth.js';
 
 // Measure each painted silhouette once at quarter scale. A flower stem and
 // a whole tree can share the same patch, but need very different sizes of
@@ -75,9 +77,12 @@ function carryPetal(scene, flower, x, y) {
 
 export default class Garden {
     constructor(scene, offsetX, total, { seed = Math.floor(Math.random() * 4294967296), ending,
+        paintScale = 1,
         reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches } = {}) {
         this.scene = scene;
         this.offsetX = offsetX;
+        this.seed = seed;
+        this.paintScale = paintScale;
         this.reducedMotion = reducedMotion;
         this.instant = false;
         this.plan = planGarden(total, gardenRandom(seed), ending);
@@ -85,6 +90,7 @@ export default class Garden {
         this.textures = [];
         this.growing = [];
         this.borders = [];
+        this.bank = [];
         this.revisits = new Map();
         this.time = 0;
         this.breeze = this.reducedMotion ? null : new Breeze(offsetX, seed);
@@ -108,6 +114,7 @@ export default class Garden {
         }
         this.growBorder(bloom);
         if (this.answered === this.plan.length) this.finish(bloom);
+        return bloom;
     }
 
     // The tour can play just the borders and hold the clearing open until
@@ -125,17 +132,37 @@ export default class Garden {
         });
     }
 
-    finish(bloom) {
-        const patches = this.plan.at(-1);
+    finish(bloom, choice) {
+        // A tour may reveal a different ending on exactly the same garden.
+        // The lawn and banks are planned after all the permanent borders.
+        const last = this.plan.at(-1);
+        const patches = choice && last[0].ending !== choice
+            ? planGarden(this.plan.length, gardenRandom(this.seed), choice).at(-1) : last;
         const { seed, accent, pool, ending } = patches[0];
-        finishLawn(this.scene, this.offsetX, pool, seed, this.reducedMotion, ending);
+        this.endingStart = this.textures.length;
+        this.lawn = finishLawn(this.scene, this.offsetX, pool, seed, this.reducedMotion, ending, this.paintScale);
         if (pool) {
             patches.filter(p => p.bed === 'bank').forEach((patch, i) => this.plant(patch, bloom, 1, 980 + i * 195));
-            const pond = revealPond(this.scene, this.offsetX, this.reducedMotion, gardenRandom(seed), accent, pool, this.breeze);
-            this.breeze?.plane(pond, { bed: 'bank' });
+            this.ending = revealPond(this.scene, this.offsetX, this.reducedMotion, gardenRandom(seed), accent, pool, this.breeze);
+            this.breeze?.plane(this.ending.group, { bed: 'bank' });
         } else {
             this.ending = revealEnding(this, ending, seed);
         }
+    }
+
+    clearEnding() {
+        if (!this.ending) return;
+        this.growing = this.growing.filter(job => !job.ending);
+        this.wildlife.leaveEnding();
+        this.scene.tweens.killTweensOf(this.lawn);
+        this.lawn.destroy();
+        this.lawn = null;
+        this.ending.group.destroy();
+        this.ending = null;
+        for (const group of this.bank) group.destroy();
+        this.bank.length = 0;
+        this.breeze?.prune();
+        for (const key of this.textures.splice(this.endingStart)) releasePainting(this.scene.textures, key);
     }
 
     setBordersVisible(visible) {
@@ -152,7 +179,7 @@ export default class Garden {
         // The far lip tucks behind the water, the near lip overlaps it.
         const depth = kind === 'visitor' ? -3.95 : kind === 'creeper' ? -4.82 : -5 + y / GARDEN_HEIGHT;
         const group = scene.add.container(offsetX + x, y).setDepth(feature ? -3.9 : depth);
-        if (patch.bed !== 'bank') this.borders.push(group);
+        (patch.bed === 'bank' ? this.bank : this.borders).push(group);
         this.breeze?.plane(group, patch);
         if (!stems.length || kind === 'bough' || kind === 'climber') this.breeze?.hinge(group, patch);
 
@@ -195,7 +222,7 @@ export default class Garden {
 
     animate(render, delay, duration) {
         if (this.reducedMotion || this.instant) render(1);
-        else this.growing.push({ render, elapsed: -delay, duration, nextFrame: 0 });
+        else this.growing.push({ render, elapsed: -delay, duration, untilPaint: 0, ending: !!this.lawn });
         return this.time + delay + duration;
     }
 
@@ -204,10 +231,12 @@ export default class Garden {
     layer(group, part, bough) {
         const { left, top, width, height } = measure(this.sample, part.paint, bough);
         const key = `garden-patch-${this.textures.length}`;
-        const texture = this.scene.textures.createCanvas(key, width, height);
+        const scale = this.paintScale;
+        const texture = painting(this.scene.textures, key, width, height, scale);
         this.textures.push(key);
         const image = this.scene.add.image(part.x, part.y, key)
-            .setDisplayOrigin(part.x - left, part.y - top);
+            .setDisplayOrigin((part.x - left) * scale, (part.y - top) * scale)
+            .setScale(1 / scale);
         group.add(image);
         const ctx = texture.context;
         ctx.translate(-left, -top);
@@ -227,15 +256,8 @@ export default class Garden {
     update(delta, growthDelta = delta) {
         this.time += growthDelta;
         this.breeze?.update(delta, this.scene.input);
-        for (let i = this.growing.length - 1; i >= 0; i--) {
-            const patch = this.growing[i];
-            patch.elapsed += growthDelta;
-            if (patch.elapsed < patch.nextFrame) continue;
-            const t = Math.min(1, patch.elapsed / patch.duration);
-            patch.render(t);
-            patch.nextFrame = patch.elapsed + 1000 / 30;
-            if (t === 1) this.growing.splice(i, 1);
-        }
+        const compact = this.paintScale < 1;
+        advanceGrowth(this.growing, growthDelta, delta, 1000 / (compact ? 24 : 30), compact ? 6 : 9);
         this.ending?.update(delta);
         this.wildlife.update(delta);
         if (this.answered) this.birds.update(delta);
@@ -247,7 +269,9 @@ export default class Garden {
         this.birds.destroy();
         this.growing.length = 0;
         this.borders.length = 0;
+        this.bank.length = 0;
         this.revisits.clear();
-        this.textures.forEach(key => this.scene.textures.remove(key));
+        this.textures.forEach(key => releasePainting(this.scene.textures, key));
+        this.sample.canvas.width = 1;
     }
 }

@@ -1,30 +1,34 @@
-import Phaser from 'phaser';
-import Preloader from './scenes/Preloader.js';
-import Game from './scenes/Game.js';
-import Menu from './scenes/Menu.js';
-import { setupMobileFullscreen } from './fullscreen.js';
 import { registerSW } from 'virtual:pwa-register';
+import { setupMobileFullscreen } from './fullscreen.js';
+import { soundPicker } from './scenes/Menu.js';
+import { startMusic, stopMusic } from './music.js';
+import paper from './assets/images/background/flower_background.png';
 
 registerSW({ immediate: true });
-
-const config = {
-    type: Phaser.AUTO,
-    parent: 'game-container',
-    width: 1792,
-    height: 768,
-    backgroundColor: '#87CEEB', // Sky blue background
-    scale: {
-        mode: Phaser.Scale.FIT,
-        autoCenter: Phaser.Scale.CENTER_BOTH
-    },
-    input: {
-        // Capture touch events so the browser doesn't swallow drags on mobile
-        touch: { capture: true },
-        mouse: { preventDefaultDown: true },
-        activePointers: 3
-    },
-    scene: [Menu, Preloader, Game]
-};
-
-const game = new Phaser.Game(config);
 setupMobileFullscreen();
+document.documentElement.style.setProperty('--paper-texture', 'url("' + paper + '")');
+
+const loading = document.getElementById('loading-status');
+let engine;
+function prepareGame() {
+    return engine ??= import('./play.js').catch(() => { engine = null; });
+}
+
+const showMenu = soundPicker(async letters => {
+    loading.hidden = false;
+    loading.textContent = 'Growing your garden…';
+    startMusic();
+    const player = await prepareGame();
+    if (player) {
+        player.startRound(letters, showMenu);
+    } else {
+        stopMusic();
+        loading.textContent = 'Couldn’t load the game. Check your connection and try again.';
+        window.setTimeout(() => {
+            loading.hidden = true;
+            showMenu();
+        }, 3000);
+    }
+});
+
+document.getElementById('sounds').addEventListener('pointerdown', prepareGame, { once: true });
