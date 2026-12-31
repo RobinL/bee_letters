@@ -76,12 +76,25 @@ export function dugHole(ctx, plot, point) {
     ctx.save();
     ctx.rotate(item.angle);
     ctx.lineWidth = 1.85;
-    ctx.fillStyle = '#351e1a71';
-    ctx.strokeStyle = '#ebac684d';
+    // Leave a long taper where a carrot came out, a straight socket
+    // for the leek and a broad hollow under the shoulder of a bulb.
+    const taper = plot.species === 'carrot' || plot.species === 'parsnip';
+    const leek = plot.species === 'leek';
+    const shade = ctx.createLinearGradient(-r, 0, r, depth * 0.6);
+    shade.addColorStop(0, '#321a14d6');
+    shade.addColorStop(0.46, '#50261487');
+    shade.addColorStop(1, '#43201440');
+    ctx.fillStyle = shade;
+    ctx.strokeStyle = '#ebac685c';
     ctx.beginPath();
-    ctx.moveTo(-r, 3);
-    ctx.bezierCurveTo(-r * 0.86, depth * 0.61, -r * 0.37, depth, 0, depth);
-    ctx.bezierCurveTo(r * 0.5, depth, r * 0.81, depth * 0.57, r, 3);
+    for (const side of [-1, 1]) {
+        for (let i = 0; i <= 16; i++) {
+            const p = side < 0 ? i / 16 : 1 - i / 16;
+            const reach = taper ? (1 - p) ** 0.63 : Math.sqrt(1 - p ** (leek ? 8 : 2));
+            const x = side * (r + 2.6 * (random() - 0.5)) * reach;
+            ctx.lineTo(x, 3 + p * (depth - 3));
+        }
+    }
     ctx.fill();
     ctx.stroke();
     ctx.beginPath();

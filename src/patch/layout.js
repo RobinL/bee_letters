@@ -64,7 +64,7 @@ function backBeds(add, palette, { choose, shuffle, range }) {
     places[other.pop()] = trees[1] ?? vines.pop();
     if (palette.corn) places[left.pop()] = 'sweetcorn';
     places[choose([left, right]).pop()] = vines.pop();
-    const extras = shuffle(['tomato', 'aubergine', 'pepper', 'raspberry', 'blueberry']
+    const extras = shuffle(['tomato', 'aubergine', 'pepper', 'raspberry', 'blueberry', 'redcurrant']
         .filter(key => !palette.favourites.includes(key)));
     const berries = choose(['strawberry', 'strawberry', 'blueberry']);
     const pots = shuffle([berries, choose(['tomato', 'pepper', 'aubergine'])]);
@@ -75,6 +75,7 @@ function backBeds(add, palette, { choose, shuffle, range }) {
     const peppers = shuffle(['pepper', 'gold-pepper', 'orange-pepper']);
     function variety(key) {
         if (key === 'tomato') return tomatoes.pop();
+        if (key === 'aubergine') return choose(['aubergine', 'aubergine', 'striped-aubergine']);
         if (key === 'pepper') return peppers.pop();
         if (key === 'grape') return choose(['grape', 'green-grape']);
         return key;
@@ -83,11 +84,11 @@ function backBeds(add, palette, { choose, shuffle, range }) {
         const x = a => side ? 1344 - a : a;
         // The outside frames can overhang the fence returns. Leave extra
         // shoulder room for fruiting bushes between the two tall frames.
-        const row = side ? [103, 257, 412] : [118, 299, 474];
+        const row = side ? [97, 258, 419] : [118, 299, 474];
         row.forEach((centre, i) => {
             const kind = places[side * 3 + i];
             const species = kind ?? bushes.pop();
-            const y = (i ? 219 : 236) + range(-3, 3);
+            const y = (i ? 219 : 228) + range(-3, 3);
             const woody = orchardKinds.includes(species) || species === 'grape';
             const support = !!kind && species !== 'sweetcorn';
             const frameWidth = side && species !== 'cucumber' ? 176 : 207;
@@ -98,13 +99,23 @@ function backBeds(add, palette, { choose, shuffle, range }) {
                 { woody, support, pickSide: i === 0 ? (side ? -1 : 1) : 0, cultivar: variety(species) });
         });
         const short = bushes.pop();
-        add(short, x(82), 308, 148, range(106, 117), { cultivar: variety(short) });
+        add(short, x(82), 314, 148, range(103, 112), { cultivar: variety(short) });
         const pot = pots.pop();
         add(pot, x(96), range(447, 458), 176, range(132, 147), { pot: true, cultivar: variety(pot) });
     }
 }
 
-function borders(add, palette, rows, { choose, range }) {
+const companions = {
+    allotment: { spires: ['sunflower', 'sunflower', 'coneflower'], flowers: ['poppy', 'daisy', 'marigold'] },
+    'potting-shed': { spires: ['hollyhock', 'dahlia', 'sunflower'], flowers: ['cosmos', 'dahlia', 'poppy'] },
+    boathouse: { spires: ['cosmos', 'hollyhock', 'coneflower'], flowers: ['cornflower', 'daisy', 'borage'] }
+};
+
+function borders(add, palette, rows, { choose, range }, setting) {
+    const { spires, flowers } = companions[setting];
+    const tall = choose(spires);
+    const short = choose(flowers);
+    const accents = () => choose([short, short, palette.flower, ...flowers]);
     const flower = () => choose(['marigold', 'borage', 'daisy', palette.flower, palette.flower]);
     function drift(x, y, w, h, species) {
         const low = species === 'chives' && y <= 353;
@@ -116,12 +127,13 @@ function borders(add, palette, rows, { choose, range }) {
             add(flower(), x(a + range(-12, 12)), a < 50 ? 343 : a < 160 ? 245 : 228,
                 87, range(27, 42), { companion: true });
         }
-        add('sunflower', x(range(68, 91)), 654, 142, range(151, 203), { companion: true });
-        add(flower(), x(184), 651, 114, range(95, 137), { companion: true });
+        add(right ? choose(spires) : tall, x(range(68, 91)), 654, 142, range(151, 193), { companion: true });
+        add(accents(), x(184), 651, 114, range(95, 137), { companion: true });
         for (const centre of [73, 206, 345, right ? 435 : 488]) {
             drift(x(centre), centre < 90 ? 256 : 229, range(118, 157), range(23, 33), choose(palette.herbs));
         }
-        drift(x(42), 353, 119, 54, choose(palette.herbs));
+        // Keep the return border below the last tomato on each truss.
+        drift(x(42), 353, 119, 38, choose(palette.herbs));
         drift(x(151), 552, 92, 35, choose(palette.herbs));
         drift(x(44), 568, 124, 52, 'nasturtium');
         drift(x(84), 660, 144, 45, choose(palette.herbs));
@@ -130,7 +142,7 @@ function borders(add, palette, rows, { choose, range }) {
     const basil = choose(rows.filter(row => row !== dill));
     for (const row of rows) {
         const { x, width, count } = row;
-        const herb = row === dill ? 'dill' : row === basil ? 'basil' : flower();
+        const herb = row === dill ? 'dill' : row === basil ? 'basil' : accents();
         add(herb, x - width * count * 0.45, 646, 83, range(herb === 'dill' ? 104 : 83, 119), { companion: true });
         drift(x, 651, width * count + 18, range(36, 61), choose(palette.herbs));
     }
@@ -148,7 +160,8 @@ function beds(seed) {
     const runners = shuffle(palette.trailers);
     for (const x of [range(128, 139), range(1205, 1216)]) {
         const species = runners.pop();
-        const cultivar = species === 'courgette' ? choose(['green-courgette', 'courgette']) : species;
+        const cultivar = species === 'pumpkin' ? choose(['pumpkin', 'pumpkin', 'butternut'])
+            : species === 'courgette' ? choose(['green-courgette', 'courgette', 'pattypan']) : species;
         add(species, x, range(690, 704), 282, range(122, 154), { cultivar, depthY: 662 });
     }
     const front = choices(seed ^ 0x782df24a);
@@ -158,30 +171,51 @@ function beds(seed) {
 }
 
 // Deal each garden once per cycle. For replays, compare a handful of
-// possible plantings before growing any stems or loading art. Prefer a
-// crop the child hasn't yet seen to another variety of a familiar one.
+// possible plantings before growing any stems or loading art. Favour
+// less recent crops and named varieties still missing from this cycle.
 // Only the chosen seed is needed to reproduce this round after a reload.
+const settings = ['allotment', 'potting-shed', 'boathouse'];
+const settingFor = seed => settings[Math.floor(seed / plantings.length) % settings.length];
+
 export function patchDeck(random, savedSeed) {
     const recent = [];
-    let available = [...plantings];
+    // A shuffled four-plan sequence walks through all three views before
+    // the same pairing can repeat. Shuffle again after all twelve gardens.
+    const order = [];
+    const seen = new Set();
+    const cycle = plantings.length * settings.length;
+    let round = 0;
     function remember(seed, garden) {
         const { plots, palette } = garden;
-        available = available.filter(p => p !== palette);
-        recent.unshift({ palette, species: new Set(plots.map(p => p.species)),
+        if (order.length < plantings.length) order.push(palette);
+        for (const p of plots) seen.add(p.cultivar);
+        round++;
+        recent.unshift({ palette, setting: settingFor(seed), species: new Set(plots.map(p => p.species)),
             varieties: new Set(plots.map(p => p.cultivar)) });
         if (recent.length > 3) recent.pop();
         return seed;
     }
     if (savedSeed != null) remember(savedSeed, beds(savedSeed));
     return () => {
-        if (!available.length) available = [...plantings];
-        const options = available.filter(p => p !== recent[0]?.palette);
-        const palette = options[Math.floor(random() * options.length)];
+        if (round === cycle) {
+            order.length = 0;
+            round = 0;
+            seen.clear();
+        }
+        let palette = order[round % plantings.length];
+        if (!palette) {
+            const options = plantings.filter(p => !order.includes(p) && p !== recent[0]?.palette);
+            palette = options[Math.floor(random() * options.length)];
+        }
         const index = plantings.indexOf(palette);
+        // Reserve the next view before comparing crops. Four planting
+        // plans and three locations allow twelve different combinations.
+        const views = settings.filter(key => !recent.slice(0, 2).some(r => r.setting === key));
+        const view = settings.indexOf(views[Math.floor(random() * views.length)]);
         let best;
         const trials = recent.length ? 20 : 1;
         for (let i = 0; i < trials; i++) {
-            const seed = Math.floor(random() * (2 ** 32 / plantings.length)) * plantings.length + index;
+            const seed = Math.floor(random() * Math.floor(2 ** 32 / cycle)) * cycle + view * plantings.length + index;
             const garden = beds(seed);
             let score = 0;
             for (const key of new Set(garden.plots.map(p => p.species))) {
@@ -190,6 +224,7 @@ export function patchDeck(random, savedSeed) {
             }
             for (const key of new Set(garden.plots.map(p => p.cultivar))) {
                 if (!recent.some(p => p.varieties.has(key))) score++;
+                if (!seen.has(key)) score += 9;
             }
             if (!best || score > best.score) best = { score, seed, garden };
         }
@@ -220,8 +255,8 @@ function pictures({ choose, shuffle, range }) {
 
 export function planPatch(total, seed) {
     const { plots, rows, palette, add } = beds(seed);
-    borders(add, palette, rows, choices(seed ^ 0xc340b238));
+    borders(add, palette, rows, choices(seed ^ 0xc340b238), settingFor(seed));
     const slots = pictures(choices(seed ^ 0x39636deb));
     const answers = schedule(plots, total, choices(seed ^ 0xb018b42c));
-    return { plots, rows, planting: palette.name, answers, slots };
+    return { plots, rows, planting: palette.name, setting: settingFor(seed), answers, slots };
 }

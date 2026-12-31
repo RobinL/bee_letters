@@ -32,7 +32,7 @@ function flower(crop, point, size, angle, close) {
 function setFruit(crop, joint, length, angle, side, mature) {
     const { species, key, green, ripe, fruits } = crop;
     const hanging = species === 'cucumber';
-    const round = species === 'pumpkin' || species === 'watermelon';
+    const round = species === 'pumpkin' || species === 'watermelon' || key === 'pattypan';
     const { x, y, at } = joint;
     const close = at + 0.146;
     const swell = close + (mature ? 0.173 : 0.24);
@@ -153,6 +153,13 @@ function courgette(crop, width, height) {
     for (const side of [early, -early]) {
         const node = crown(side === early ? 0.3 : 0.65);
         const at = side === early ? 0.44 : 0.616;
+        if (crop.key === 'pattypan') {
+            const h = height * (side === early ? range(0.39, 0.48) : range(0.24, 0.3));
+            const tip = shoot({ ...node, at }, { x: side * 17, y: -37 },
+                { x: side * range(34, 49), y: 20 - h * 0.95 }, 5, 0.058)(1);
+            setFruit(crop, tip, h, side * range(-0.16, 0.16), side, side === early);
+            continue;
+        }
         const tip = shoot({ ...node, at }, { x: side * 8, y: -35 },
             { x: side * 15, y: -33 }, 5, 0.058)(1);
         setFruit(crop, tip, width * (side === early ? range(0.28, 0.33) : range(0.2, 0.265)),
@@ -183,18 +190,19 @@ function runners(crop, width, height) {
             }
             if (i === 3 || i === 5) tendril(brush, node, side, 18, () => undefined);
         }
-        const length = height * (side === early ? range(0.55, 0.63) : range(0.34, 0.43));
+        const length = height * (crop.key === 'butternut' ? 1.09 : 1) * (side === early ? range(0.55, 0.63) : range(0.34, 0.43));
         const node = vine(range(0.38, 0.51));
         const x = end.x * range(0.39, 0.54);
-        const y = 28 - length * 0.94;
+        const tilt = crop.key === 'butternut' ? side * range(0.43, 0.71) : range(-0.16, 0.16);
+        const y = 28 - length * 0.94 * Math.cos(tilt);
         const at = side === early ? 0.46 : 0.635;
         const stem = shoot({ ...node, at }, { x: x - side * 22, y: y - 12 }, { x, y }, 4.5, 0.06);
-        setFruit(crop, stem(1), length, range(-0.16, 0.16), side, side === early);
+        setFruit(crop, stem(1), length, tilt, side, side === early);
     }
 }
 
 export function cucurbit({ species, cultivar = species, width, height, pickSide = 0 }, brush, art) {
-    const green = species === 'pumpkin' ? 'green-pumpkin' : 'young-' + cultivar;
+    const green = cultivar === 'pumpkin' ? 'green-pumpkin' : 'young-' + cultivar;
     const crop = {
         brush, species, key: cultivar, early: brush.pick([-1, 1]),
         bloom: art(species + '-flower'), ripe: art(cultivar), green: art(green),

@@ -1,5 +1,5 @@
 import { border } from './borders.js';
-import { makeBrush } from '../garden/botany.js';
+import { flowerGroup, makeBrush } from '../garden/botany.js';
 import { gardenRandom } from '../garden/planting.js';
 import { climber } from './climbers.js';
 import { roots, greens } from './rows.js';
@@ -25,7 +25,7 @@ function seedLeaves({ custom, range }, species, art) {
         ctx.save();
         ctx.rotate(angle);
         ctx.scale(size, size);
-        if (!narrow && !['radish', 'cabbage', 'purple'].includes(species)) {
+        if (!narrow && !['radish', 'turnip', 'cabbage', 'purple'].includes(species)) {
             ctx.drawImage(pair, -length, -length * 1.58, length * 2, length * 1.58);
         } else {
             ctx.beginPath();
@@ -141,25 +141,33 @@ function rosette({ species, height, width }, brush, art) {
 // Borage, calendula and daisies at the edges provide nectar even after
 // fruit set. The large sunflowers have individual rays from the letter art.
 function companion({ species, height, width }, brush) {
+    // Reuse the Garden's branching and petal painters in the foreground.
+    // Keep the miniature plants at the fence low enough to see the fruit.
+    if (height > 70 && !['borage', 'marigold'].includes(species)) {
+        flowerGroup(brush, species, width, height);
+        const flowers = brush.flowers.map(({ x, y }) => ({
+            x, y, open: 0.58 + 0.18 * Math.min(1, -y / height), close: 2
+        }));
+        return { flowers, paint: (ctx, t) => brush.paint(ctx, t) };
+    }
     const { shoot, stamp, range, head } = brush;
     const flowers = [];
-    const tall = species === 'sunflower';
-    const count = tall ? 2 : 5;
+    const count = 5;
     for (let i = 0; i < count; i++) {
         const dx = (0.5 - i / (count - 1)) * width * 0.65;
-        const length = height * (tall ? 1 - i * 0.29 : range(0.47, 0.92));
+        const length = height * range(0.47, 0.92);
         const cane = shoot({ x: dx * 0.46, y: 0, at: i * 0.045 + 0.04 },
             { x: dx * 0.3 + range(-9, 9), y: -length * 0.73 },
-            { x: dx, y: -length }, tall ? 5 : 2, 0.45);
+            { x: dx, y: -length }, 2, 0.45);
         for (let j = 0; j < 6; j++) {
             const angle = (j % 2 ? -1 : 1) * range(0.54, 1.47);
             const h = length * (0.34 - j * 0.031);
-            const key = tall ? 'bean-leaf' : species === 'borage' ? 'radish-leaf' : 'pepper-leaf';
+            const key = species === 'borage' ? 'radish-leaf' : 'pepper-leaf';
             stamp(key, cane(0.16 + j * 0.12), h, { angle, unfold: angle, folded: true });
         }
         const tip = cane(1);
-        const size = tall ? length * 0.32 : range(0.2, 0.32) * height;
-        if (tall || species === 'daisy') {
+        const size = range(0.2, 0.32) * height;
+        if (species === 'daisy') {
             head(species, tip, size, range(-0.31, 0.31));
         } else {
             stamp(species, tip, size, { angle: range(-0.34, 0.34), anchorY: 0.57, folded: true });

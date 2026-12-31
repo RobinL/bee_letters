@@ -84,18 +84,23 @@ function packBasket(random) {
             'aubergine', 'courgette', 'cucumber'].includes(species);
         const angle = x * (long ? 0.006 : 0.003) + (random() - 0.5) * (long ? 1.05 : 0.56);
         const height = long ? 58 : ({ pumpkin: 54, watermelon: 57, radish: 39, tomato: 34,
-            strawberry: 29, raspberry: 24, blueberry: 19, plum: 35, potato: 24 })[species] ?? 44;
+            strawberry: 29, raspberry: 24, blueberry: 19, redcurrant: 16, cherry: 35, plum: 35, potato: 24 })[species] ?? 44;
         return { x, y, angle, height: height * (i ? 0.87 : 1) + random() * 4 - 2 };
     };
 }
 
+export function rabbitSide(seed) {
+    return gardenRandom(seed ^ 0xd28fc3ab)() > 0.5 ? 1 : -1;
+}
+
 export function createHarvest(scene, offsetX, seed, reducedMotion) {
     const random = gardenRandom(seed ^ 0x73b86961);
+    const soil = gardenRandom(seed ^ 0xcd81a561);
     const packing = gardenRandom(seed ^ 0x5a8164b2);
-    const place = packBasket(packing);
+    let place = packBasket(packing);
     paintLayers(scene.textures);
     const group = scene.add.container(offsetX + CENTRE, 0).setDepth(-2.5);
-    const side = random() < 0.5 ? 1 : -1;
+    const side = rabbitSide(seed);
     const friends = [guest(scene, random, 'rabbit', side),
         guest(scene, random, ['mouse', 'robin', 'thrush'][Math.floor(random() * 3)], -side)];
     const basket = key => {
@@ -104,8 +109,9 @@ export function createHarvest(scene, offsetX, seed, reducedMotion) {
     };
     const pile = scene.add.container();
     const air = scene.add.container();
+    const earth = scene.add.graphics();
     group.add([scene.add.image(0, FLOOR - 5, SHADE).setDisplaySize(282, 43),
-        basket('patch-trug'), pile, basket(RIM), ...friends.flatMap(g => [g.shade, g.body]), air]);
+        basket('patch-trug'), pile, basket(RIM), ...friends.flatMap(g => [g.shade, g.body]), air, earth]);
 
     const flights = [];
     let time = 0, impact = 0;
@@ -152,11 +158,20 @@ export function createHarvest(scene, offsetX, seed, reducedMotion) {
         }
         crop.add(fruit);
         air.add(crop);
-        const dug = from.y > plot.y || key === 'leek';
+        const dug = plot.row && (from.y > plot.y || key === 'leek');
         const item = { from, to, crop, dug, age: 0, roll: (packing() - 0.5) * 1.2,
             spread: single ? 0 : (packing() - 0.5) * 81,
             zoom: single ? Math.max(15, 90 - (from.height + to.height) * 0.5) : 0,
             duration: (single ? 0.87 : 0.59 + packing() * 0.28) + Math.hypot(from.x - CENTRE, from.y - to.y) / 1800 };
+        if (dug && !reducedMotion) {
+            // Time the crumbs to the root breaking through the soil line.
+            item.crumbs = Array.from({ length: single ? 11 : 4 }, () => ({
+                start: Math.max(0, from.y - plot.y) * item.duration / 450 + soil() * 0.06,
+                x: from.x - CENTRE + (soil() - 0.5) * plot.width * 0.46,
+                y: plot.y, vx: soil() * 144 - 72, vy: 82 + soil() * 116,
+                radius: 1.4 + soil() * 2.3
+            }));
+        }
         pose(item, reducedMotion ? 1 : 0, 0);
         if (!reducedMotion) flights.push(item);
     }
@@ -165,9 +180,20 @@ export function createHarvest(scene, offsetX, seed, reducedMotion) {
         const dt = Math.min(80, delta) / 1000;
         time += dt;
         impact *= Math.exp(-7 * dt);
+        if (flights.length) earth.clear();
         for (let i = flights.length - 1; i >= 0; i--) {
             const item = flights[i];
             item.age += dt;
+            if (item.crumbs) {
+                for (const c of item.crumbs) {
+                    const t = item.age - c.start;
+                    if (t < 0 || t * 540 > c.vy) continue;
+                    const x = c.x + t * c.vx, y = c.y + t * (540 * t - c.vy);
+                    earth.fillStyle(0x60381e).fillCircle(x, y, c.radius);
+                    earth.fillStyle(0xc4804a).fillCircle(x, y - 1, c.radius * 0.6);
+                }
+                if (item.age > 0.75) item.crumbs = null;
+            }
             const landed = item.age - item.duration;
             if (landed >= 0 && landed < dt) impact = 1;
             const settle = clamp(landed / 0.25);
@@ -181,7 +207,14 @@ export function createHarvest(scene, offsetX, seed, reducedMotion) {
 
     update(0);
     return {
-        pick, update,
+        pick, update, side,
+        empty() {
+            flights.length = 0;
+            earth.clear();
+            pile.removeAll(true);
+            air.removeAll(true);
+            place = packBasket(packing);
+        },
         destroy() {
             flights.length = 0;
             group.destroy();

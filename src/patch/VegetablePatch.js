@@ -11,7 +11,11 @@ import { sow, water } from './planting.js';
 import { createVisitors } from './visitors.js';
 import { createHarvest } from './harvest.js';
 import { patchArt } from './watercolours.js';
-import { liftPoint, pickingPoints, pickingTarget } from './picking.js';
+import { liftPoint, pickingPoints, pickingTarget, sweptFruit } from './picking.js';
+import { createBirds } from '../garden/birds.js';
+import { feederPath } from './feeders.js';
+import { rabbitGame } from './rabbit.js';
+import { nextSowing, sprinkle, wateringRoute } from './secondSowing.js';
 import { createPackets } from './packets.js';
 
 export default class VegetablePatch extends Landscape {
@@ -25,21 +29,22 @@ export default class VegetablePatch extends Landscape {
         if (!this.reducedMotion) {
             this.visitors = createVisitors(scene, offsetX, gardenRandom(this.seed ^ 0x729c1741));
         }
-        scene.add.image(offsetX, 0, 'patch-allotment').setOrigin(0).setDepth(-7);
+        scene.add.image(offsetX, 0, 'patch-' + this.plan.setting).setOrigin(0).setDepth(-7);
         const bed = this.canvas(1344, 768, 0, 0, -6);
         finishBeds(bed.ctx, this.plan.plots, this.art, this.seed);
         bed.ctx.translate(0, 668);
         paintSoil(bed.ctx, this.seed);
         bed.texture.refresh();
-        const labels = new Map();
+        this.labels = new Map();
         for (const row of this.plan.rows) {
             const layer = this.canvas(92, 100, row.x - 46, 575, -5.75);
-            rowMarker(layer.ctx, row, this.art, this.seed ^ Math.round(row.x * 1031));
-            layer.texture.refresh();
-            labels.set(row, layer.image);
+            this.labels.set(row, layer);
+            this.markRow(row, row.cultivar);
         }
-        for (const plot of this.plan.plots) this.addPlant(plot, labels.get(plot.row));
+        for (const plot of this.plan.plots) this.addPlant(plot, this.labels.get(plot.row)?.image);
         this.updateSoil = soilLife(this);
+        this.birds = createBirds(scene, offsetX, gardenRandom(this.seed ^ 0x02cb9d4a),
+            this.reducedMotion, feederPath(this.plan.setting));
     }
 
     picture(slot) {
@@ -58,6 +63,16 @@ export default class VegetablePatch extends Landscape {
         const image = this.scene.add.image(this.offsetX + x, y, key)
             .setDepth(depth).setOrigin(0).setScale(1 / this.paintScale);
         return { image, texture, ctx: texture.context };
+    }
+
+    markRow(row, cultivar) {
+        const layer = this.labels.get(row);
+        layer.image.setAlpha(1);
+        if (layer.cultivar === cultivar) return;
+        layer.ctx.clearRect(0, 0, 92, 100);
+        rowMarker(layer.ctx, { ...row, cultivar }, this.art, this.seed ^ Math.round(row.x * 1031));
+        layer.texture.refresh();
+        layer.cultivar = cultivar;
     }
 
     addPlant(plot, label) {
@@ -80,15 +95,15 @@ export default class VegetablePatch extends Landscape {
             ctx.save();
             ctx.imageSmoothingQuality = t === 1 ? 'high' : 'low';
             shade(ctx, Math.max(plot.support ? 116 : 0, width * Math.sqrt(t) * 0.84));
-            if (picked && uprooted) dugHole(ctx, plot, points[0]);
-            crop.paint(ctx, t, picked);
+            if (picked && uprooted) dugHole(ctx, plot, plant.points[0]);
+            plant.crop.paint(ctx, t, picked);
             ctx.restore();
             texture.refresh();
         };
-        if (plot.support) render(0);
         const plant = { plot, crop, image, render, t: 0, goal: 0, points,
             leaf: { x, y: y - height * 0.55 }, flowers: crop.flowers?.map(() => ({ edible: !companion })) ?? [] };
         this.plants.set(plot, plant);
+        if (plot.support) render(0);
         // The root, pot and rigid poles stay put. The other canopies respond
         // to the garden's local wind and the movement of a passing finger.
         if (this.breeze && !root && !plot.support) {
@@ -156,17 +171,29 @@ export default class VegetablePatch extends Landscape {
     beginHarvest(instant) {
         this.harvest = createHarvest(this.scene, this.offsetX, this.seed, instant);
         this.packets = createPackets(this);
+        this.season = 0;
+        this.rabbit = rabbitGame(this, this.harvest.side);
+        this.can = this.scene.add.image(this.offsetX + 762, 266, 'patch-can')
+            .setDepth(-1.1).setVisible(false);
+        this.can.setScale(118 / this.can.width);
         this.remaining = 0;
         for (const plant of this.plants.values()) this.remaining += plant.points.length;
-        this.ending = { tap: (x, y) => this.pickAt(x, y) };
+        this.ending = {
+            tap: (x, y) => this.pickAt(x, y),
+            sweep: (a, b, radius) => this.sweep(a, b, radius)
+        };
         // Show one example without requiring a child to read the prompt.
         const show = () => {
             const example = [...this.plants.values()].find(p => roots.includes(p.plot.species) && !p.picked);
             if (example) this.pick(example);
         };
-        if (instant) show();
+        if (instant) {
+            show();
+            this.rabbit.start();
+        }
         else {
             this.example = show;
+            this.invite = true;
             // Include the example flight when deciding if a postcard is ready.
             this.growing.push({ elapsed: -1610, duration: 1450, untilPaint: 0, render: () => {
                 this.example?.();
@@ -177,13 +204,16 @@ export default class VegetablePatch extends Landscape {
 
     pickAt(worldX, y) {
         const x = worldX - this.offsetX;
-        if (this.packets.tap(x, y)) return true;
+        if (!this.remaining && this.can.visible && Math.abs(worldX - this.can.x) < 70 && Math.abs(y - this.can.y) < 49) {
+            this.resow();
+            return true;
+        }
+        if (this.birds.tap(x, y) || this.rabbit.tap(x, y) || this.packets.tap(x, y)) return true;
         if (x < 0 || x > 1344 || y < 0 || y > 768) return false;
         const basket = Math.abs(x - 672) <= 130 && y > 302 && y < 516;
         if (basket && !this.remaining) {
             // On phones the packets sit in the empty picture tray, outside
             // the magnified view. Keep close-up picking until review starts.
-            this.scene.explorer?.reset();
             this.packets.show();
             return true;
         }
@@ -191,21 +221,86 @@ export default class VegetablePatch extends Landscape {
             this.gather();
             return true;
         }
-        const target = pickingTarget(this.plants.values(), x, y);
+        const target = pickingTarget(this.plants.values(), x, y, !this.remaining);
         if (!target) {
             this.packets.hide();
             return false;
         }
         this.example = null;
-        this.pick(target.plant, target.fruit);
-        this.packets.show(target.fruit);
+        if (this.remaining) {
+            this.pick(target.plant, target.fruit);
+            this.rabbit.picked(target.fruit);
+        }
+        this.packets.show(target.fruit, target.plant);
         return true;
+    }
+
+    // Keep the finished letters and the same beds. Only the crops change,
+    // so repeated harvests reuse every plant texture and the same basket.
+    resow() {
+        this.scene.explorer?.reset();
+        this.can.setVisible(false);
+        this.season++;
+        this.harvest.empty();
+        this.rabbit.hide();
+        this.gathering = false;
+        this.queue = null;
+        this.example = null;
+        this.hint = null;
+        const route = this.reducedMotion ? null : wateringRoute(this.plan.plots, this.season);
+        for (const [bed, plant] of this.plants) {
+            if (bed.companion) continue;
+            const plot = nextSowing(bed, this.season);
+            if (plot.row && route) this.markRow(plot.row, plot.cultivar);
+            if (plot !== bed) {
+                plant.plot = plot;
+                plant.crop = makeCrop(plot, this.art);
+                plant.points = pickingPoints(plant.crop, this.art);
+                plant.flowers = plant.crop.flowers?.map(() => ({ edible: true })) ?? [];
+            }
+            plant.picked = null;
+            this.remaining += plant.points.length;
+            const grow = age => {
+                plant.t = age;
+                if (plant.pending && age === 1) this.lift(plant);
+                else plant.render(age);
+            };
+            if (this.reducedMotion) grow(1);
+            else {
+                grow(0);
+                const { delay, duration } = route.times.get(bed);
+                this.growing.push({ elapsed: -delay, duration, untilPaint: 0, render: grow });
+            }
+        }
+        if (route) this.sprinkle = sprinkle(this, route);
+        this.packets.resow();
+        if (this.reducedMotion) this.rabbit.start();
+        else this.invite = true;
+        this.scene.showHint();
+    }
+
+    sweep(a, b, radius) {
+        const start = { x: a.x - this.offsetX, y: a.y };
+        const end = { x: b.x - this.offsetX, y: b.y };
+        if (!this.remaining) return this.packets.slide(start, end);
+        if (this.gathering) return;
+        for (const plant of this.plants.values()) {
+            if (!plant.points.length || plant.t !== 1 || plant.picked?.size === plant.points.length) continue;
+            const items = sweptFruit(plant, start, end, radius);
+            if (!items.length) continue;
+            this.example = null;
+            this.packets.hide();
+            this.pickMany(plant, items);
+            this.rabbit.picked(items[0]);
+        }
     }
 
     // One tap on the basket sweeps up the rest, even on a small phone.
     gather() {
         if (this.gathering) return;
         this.gathering = true;
+        this.invite = false;
+        this.rabbit.hide();
         this.packets.hide();
         this.example = null;
         const remaining = [...this.plants.values()].filter(p => p.points.length && p.picked?.size !== p.points.length);
@@ -217,8 +312,12 @@ export default class VegetablePatch extends Landscape {
     // Reserve taps during the final growth spurt. A whole truss can be
     // gathered together with one repaint, even if one fruit is in flight.
     pick(plant, fruit) {
-        for (const { item } of plant.points) {
-            if ((fruit && item !== fruit) || plant.picked?.has(item)) continue;
+        this.pickMany(plant, fruit ? [fruit] : plant.points.map(point => point.item));
+    }
+
+    pickMany(plant, items) {
+        for (const item of items) {
+            if (plant.picked?.has(item)) continue;
             (plant.picked ??= new Set()).add(item);
             (plant.pending ??= []).push(item);
         }
@@ -227,10 +326,11 @@ export default class VegetablePatch extends Landscape {
 
     lift(plant) {
         plant.render(1, plant.picked);
-        for (const fruit of plant.pending) this.harvest.pick(liftPoint(plant, fruit), plant.plot, !this.gathering);
+        for (const fruit of plant.pending) this.harvest.pick(liftPoint(plant, fruit), plant.plot, !this.gathering && plant.pending.length === 1);
         this.remaining -= plant.pending.length;
         plant.pending = null;
         if (!this.remaining) {
+            this.can.setVisible(true);
             this.hint = 'Tap the basket to see what grew';
             this.scene.showHint();
         }
@@ -238,8 +338,10 @@ export default class VegetablePatch extends Landscape {
 
     update(delta, growthDelta = Math.min(125, delta)) {
         this.updateSoil(delta);
+        this.birds.update(delta);
         if (this.reducedMotion) return;
         super.update(delta, growthDelta);
+        if (this.sprinkle && !this.sprinkle(growthDelta)) this.sprinkle = null;
         if (this.queue) {
             this.queue.elapsed += Math.min(80, delta);
             while (this.queue.elapsed >= 0 && this.queue.remaining.length) {
@@ -265,13 +367,21 @@ export default class VegetablePatch extends Landscape {
         }
         this.visitors.update(delta, flowers, foliage);
         this.harvest?.update(delta);
+        this.packets?.update(growthDelta);
+        if (this.invite && !this.growing.length) {
+            this.invite = false;
+            this.rabbit.start();
+        }
+        this.rabbit?.update(delta);
     }
 
     destroy() {
-        this.ending = this.example = this.queue = this.replay = this.packets = null;
+        this.ending = this.example = this.queue = this.replay = this.packets = this.rabbit = null;
         this.harvest?.destroy();
         this.visitors?.destroy();
+        this.birds.destroy();
         this.plants.clear();
+        this.labels.clear();
         this.art = null;
         super.destroy();
         this.textures.length = 0;

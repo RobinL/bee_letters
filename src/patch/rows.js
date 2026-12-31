@@ -1,10 +1,10 @@
 // In the cutaway the width of a crop is the spacing between adjacent
 // crowns. A leek can stand closer to its neighbours than a cauliflower.
-export const roots = ['carrot', 'parsnip', 'radish', 'beet'];
+export const roots = ['carrot', 'parsnip', 'radish', 'beet', 'turnip'];
 export const greens = ['lettuce', 'cabbage', 'purple', 'broccoli', 'cauliflower', 'chard'];
 const spacing = {
-    carrot: [34, 44], parsnip: [40, 53], radish: [42, 54], beet: [47, 60],
-    leek: [44, 58], onion: [49, 61], potato: [88, 102]
+    carrot: [34, 44], parsnip: [40, 53], radish: [42, 54], beet: [47, 60], turnip: [49, 61],
+    leek: [44, 58], garlic: [46, 57], onion: [49, 61], potato: [88, 102]
 };
 const room = species => spacing[species] ?? [71, 88];
 const bedWidth = 900;
@@ -14,9 +14,9 @@ const bedWidth = 900;
 // between the plants in proportion to their tolerances.
 export function rowsFor({ choose, range, shuffle }, palette) {
     const rows = shuffle([
-        choose(['carrot', 'parsnip', 'carrot']), choose(['radish', 'beet']),
+        choose(['carrot', 'parsnip', 'carrot']), choose(['radish', 'beet', 'turnip']),
         choose(['broccoli', 'cauliflower', 'potato']), choose(['lettuce', 'chard']),
-        choose(['leek', 'onion'])
+        choose(['leek', 'onion', 'garlic'])
     ]);
     const extras = shuffle([
         choose(['purple', 'cabbage']),
@@ -28,6 +28,8 @@ export function rowsFor({ choose, range, shuffle }, palette) {
     const beds = shuffle(rows).map(species => {
         const [min, max] = room(species);
         const cultivar = species === 'carrot' ? choose(palette.carrots)
+            : species === 'beet' ? choose(['beet', 'beet', 'gold-beet'])
+            : species === 'cauliflower' ? choose(['cauliflower', 'cauliflower', 'romanesco'])
             : species === 'potato' ? choose(['potato', 'red-potato'])
             : species === 'onion' ? choose(['red-onion', 'onion']) : species;
         return { species, cultivar, min, max, count: 2 };

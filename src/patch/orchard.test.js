@@ -6,7 +6,7 @@ import { orchard, orchardKinds } from './orchard.js';
 import { stamps } from './recordPaint.js';
 
 const art = key => {
-    const fruit = { apple: 175, pear: 131, plum: 124 }[key.replace(/^(young|blush)-/, '')];
+    const fruit = { apple: 175, pear: 131, plum: 124, cherry: 100 }[key.replace(/^(young|blush)-/, '')];
     return { key, width: fruit ?? (key.endsWith('-leaf') ? 129 : 206), height: 192 };
 };
 const make = plot => orchard(plot, makeBrush(gardenRandom(plot.seed), art, 0), art);
@@ -28,8 +28,8 @@ test('trained wood is present before bud break, and new shoots and flowering fol
         assert.ok(lines.some(p => Math.abs(p.x) > 0.25 * plot.width));
         const { species } = plot;
         const spring = stamps(crop, 0.26).map(p => p.key);
-        assert.equal(spring.includes(species + '-leaf'), species !== 'plum');
-        assert.equal(spring.includes(species + '-flower'), species === 'plum');
+        assert.equal(spring.includes(species + '-leaf'), !['plum', 'cherry'].includes(species));
+        assert.equal(spring.includes(species + '-flower'), ['plum', 'cherry'].includes(species));
         const bloom = stamps(crop, 0.62);
         assert.ok(!bloom.some(p => p.key === species || p.key === 'young-' + species));
         const open = crop.flowers.filter(f => f.open <= 0.62 && f.close >= 0.62);

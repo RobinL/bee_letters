@@ -31,7 +31,7 @@ export function border({ width, height, species }, brush) {
             const length = h * (chives ? range(1.1, 1.8) : range(0.55, 1.12));
             const tip = shoot(start, { x: start.x, y: y - length * 0.7 },
                 { x: x + angle * 17, y: y - length }, 1.23, 0.26)(1);
-            if (chives) head('allium', tip, range(14, 25));
+            if (chives) head('allium', tip, height <= 21 ? range(11, 16) : range(14, 25));
             else if (species === 'nasturtium') {
                 stamp('bloom-geranium-petal-1', tip, range(9, 14), { angle, anchorY: 0.7 });
                 for (let k = 0; k < 5; k++) {

@@ -7,6 +7,7 @@ import { pictureTray } from '../src/roundMemory.js';
 import { playLayout } from '../src/playLayout.js';
 import { closeView } from '../src/garden/explore.js';
 import { packetLayout } from '../src/patch/packets.js';
+import { rabbitSide } from '../src/patch/harvest.js';
 
 const round = {
     letters: ['s', 'a', 't'], seed: 2028684706, ending: 'orchard',
@@ -51,6 +52,31 @@ async function checkPatch(page) {
     await page.waitForSelector('#picture:visible');
     assert.equal(await page.locator('#count').textContent(), '9 / 9');
 
+    // A fast finger can travel across a whole row between move events.
+    // Use the same touch sequence for winding the magnifying glass forward.
+    const session = await page.context().newCDPSession(page);
+    async function swipe(start, end, y) {
+        const send = (type, x) => session.send('Input.dispatchTouchEvent', {
+            type, touchPoints: x === undefined ? [] : [{
+                x: canvas.x + x * canvas.width / layout.width,
+                y: canvas.y + y * canvas.height / layout.height
+            }]
+        });
+        await send('touchStart', start);
+        await send('touchMove', end);
+        await send('touchEnd');
+    }
+    const roots = () => page.screenshot({ clip: {
+        x: canvas.x + canvas.width * 0.25, y: canvas.y + canvas.height * 675 / layout.height,
+        width: canvas.width * 0.5, height: canvas.height * 87 / layout.height
+    } });
+    const before = await roots();
+    await swipe(218, 1126, 701);
+    const after = await roots();
+    assert.ok(!before.equals(after), 'a swipe lifts the vegetables it crosses');
+    await swipe(1126, 218, 701);
+    assert.ok(after.equals(await roots()), 'the same row cannot be picked twice');
+
     // Gather the rest, then ask the basket for a packet while looking
     // closely. The phone should return to the tray to show the harvest.
     const basket = { x: layout.left + 672, y: 408 };
@@ -76,6 +102,27 @@ async function checkPatch(page) {
     const first = await packet();
     await tap({ x: layout.left + centre.x, y: centre.y });
     assert.ok(!first.equals(await packet()), 'tapping the packet shows another crop');
+
+    // Reduced motion advances the magnified plant one stage per tap.
+    // The glass is opposite the packet when there is room for only one.
+    const side = rabbitSide(saved.seed);
+    const x = 672 - side * 348;
+    const glass = () => page.screenshot({ clip: {
+        x: canvas.x + canvas.width * (x - 90) / layout.width,
+        y: canvas.y + canvas.height * 303 / layout.height,
+        width: canvas.width * 180 / layout.width, height: canvas.height * 180 / layout.height
+    } });
+    const ripe = await glass();
+    await tap({ x: layout.left + x, y: 393 });
+    assert.ok(!ripe.equals(await glass()), 'tapping the glass shows the young plant');
+    await swipe(x - 108, x + 108, 393);
+    assert.ok(ripe.equals(await glass()), 'sliding right restores the same mature plant');
+    await session.detach();
+    await tap({ x: layout.left + 762, y: 266 });
+    await page.waitForFunction(() => document.querySelector('#tip').textContent.includes('Tap fruit'));
+    assert.equal(await page.locator('#count').textContent(), '9 / 9');
+    await tap(basket);
+    await page.waitForFunction(() => document.querySelector('#tip').textContent.includes('what grew'));
     await page.locator('#back').tap();
     await page.waitForSelector('#menu:visible');
 }
@@ -177,7 +224,7 @@ try {
     });
     page.setDefaultTimeout(45000);
     await check(page, server.resolvedUrls.local[0]);
-    console.log('Phone checks passed for four places, harvest, packets, touch, reload, rotation, postcard, replay, pause and garden variants.');
+    console.log('Phone checks passed for four places, swipe harvest, packets, magnifier, replanting, touch, reload, rotation, postcard, replay, pause and garden variants.');
 } finally {
     await browser?.close();
     await server.close();

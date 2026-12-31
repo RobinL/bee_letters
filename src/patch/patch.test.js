@@ -8,6 +8,7 @@ import { alliums } from './kitchen.js';
 import { orchardKinds } from './orchard.js';
 import { berryKinds } from './berries.js';
 import { stamps } from './recordPaint.js';
+import { feederPath } from './feeders.js';
 
 const sizes = new Set([9]); // Quick play as well as every three-sound combination.
 const groups = Object.values(manifest.items);
@@ -24,12 +25,15 @@ test('replays cycle through every planting and favour unfamiliar crops, includin
     for (const seed of seeds.slice(0, 12)) {
         const deal = patchDeck(gardenRandom(seed), seed);
         let previous;
+        const views = [];
         for (let cycle = 0; cycle < 2; cycle++) {
             const types = new Set(), plantings = new Set();
             for (let i = 0; i < 4; i++) {
                 const id = !cycle && !i ? seed : deal();
                 assert.equal(id, id >>> 0);
-                const { plots, planting } = planPatch(9, id);
+                const { plots, planting, setting } = planPatch(9, id);
+                assert.ok(!views.slice(-2).includes(setting));
+                views.push(setting);
                 assert.notEqual(planting, previous);
                 previous = planting;
                 plantings.add(planting);
@@ -37,6 +41,27 @@ test('replays cycle through every planting and favour unfamiliar crops, includin
             }
             assert.equal(plantings.size, 4);
             assert.ok(types.size >= 27);
+        }
+    }
+});
+
+test('each dozen rounds pairs every plan with every setting and prioritises undiscovered varieties', () => {
+    for (const seed of seeds.slice(0, 10)) {
+        const resume = seed % 2 === 0 ? seed : null;
+        const deal = patchDeck(gardenRandom(seed), resume);
+        let previous;
+        for (let cycle = 0; cycle < 2; cycle++) {
+            const pairs = new Set(), foods = new Set();
+            for (let i = 0; i < 12; i++) {
+                const id = !cycle && !i && resume != null ? resume : deal();
+                const { setting, planting, plots } = planPatch(9, id);
+                pairs.add(setting + '/' + planting);
+                for (const p of plots) if (!p.companion) foods.add(p.cultivar);
+                assert.notEqual(planting, previous);
+                previous = planting;
+            }
+            assert.equal(pairs.size, 12);
+            assert.ok(foods.size >= 46);
         }
     }
 });
@@ -97,7 +122,7 @@ test('seeds reproduce both the beds and timing while varying the layout between 
     }
     assert.ok(mixes.size > 28);
     assert.equal(schemes.size, 4);
-    assert.equal(species.size, 30);
+    assert.equal(species.size, 34);
     for (const key of ['purple-carrot', 'green-courgette', 'red-onion', 'orange-pepper', 'roma-tomato']) {
         assert.ok(varieties.has(key), key);
     }
@@ -140,7 +165,7 @@ test('only insect-visited crops offer nectar and every pick starts within reach 
             const fruit = ![...greens, ...roots, ...alliums, 'sweetcorn', 'grape'].includes(plot.species);
             assert.equal(flowers.some(f => f.open < f.close && f.open < 0.8), fruit);
             assert.ok(inReach(plot, harvest));
-            if ([...roots, 'onion', 'potato'].includes(plot.species)) assert.ok(harvest.y > 0);
+            if ([...roots, 'onion', 'garlic', 'potato'].includes(plot.species)) assert.ok(harvest.y > 0);
             else assert.ok(harvest.y < 0);
         }
     }
@@ -181,7 +206,7 @@ test('flowers precede fruit, storage roots grow without flowering, and picking r
                 const flower = plot.species + '-flower';
                 assert.ok(painted(crop, 0.62).includes(flower));
                 assert.equal(count(painted(crop, 0.62)), 0);
-                if (['roma-tomato', 'orange-pepper'].includes(key)) {
+                if (['roma-tomato', 'orange-pepper', 'butternut'].includes(key)) {
                     assert.ok(painted(crop, 0.8).includes('young-' + key));
                 } else if (['tomato', 'pepper', 'pumpkin'].includes(plot.species)) {
                     assert.ok(painted(crop, 0.8).includes('green-' + plot.species));
@@ -189,6 +214,21 @@ test('flowers precede fruit, storage roots grow without flowering, and picking r
             } else if (key === 'sweetcorn') {
                 assert.ok(painted(crop, 0.62).includes('corn-husk'));
                 assert.equal(count(painted(crop, 0.8)), 0);
+            }
+        }
+    }
+});
+
+test('visiting birds reach every windowsill without flying through the picture lawn', () => {
+    for (const seed of [0, 4, 8]) {
+        const path = feederPath(planPatch(9, seed).setting);
+        const perch = path(0);
+        assert.ok(perch.x > 620 && perch.x < 715 && perch.y > 145 && perch.y < 180);
+        for (const direction of [-1, 1]) {
+            assert.ok(path(direction).y < -48);
+            for (let i = 0; i <= 100; i++) {
+                const { x, y } = path(i * direction / 100);
+                assert.ok(x >= 40 && x <= 1304 && y < 205);
             }
         }
     }

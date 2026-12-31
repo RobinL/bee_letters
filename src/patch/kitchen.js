@@ -1,6 +1,6 @@
 import { rootSystem } from './roots.js';
 
-export const alliums = ['onion', 'leek'];
+export const alliums = ['onion', 'leek', 'garlic'];
 export const kitchenKinds = [...alliums, 'broccoli', 'cauliflower', 'chard'];
 
 const stage = (t, from, to) => Math.max(0, Math.min(1, (t - from) / (to - from)));
@@ -154,6 +154,79 @@ function leekLeaves(width, height, size, { range }, image) {
     });
 }
 
+// A hardneck garlic clove sends up flat, alternating blades. A single
+// scape coils above them before the new bulb swells at the base.
+function garlic({ width, height }, { range, pick }, art) {
+    const bulb = art('garlic'), clove = art('clove');
+    const w = width * range(0.71, 0.81);
+    const h = Math.min(51, w * bulb.height / bulb.width);
+    const y = h * 0.37;
+    const roots = rootFan(range, width, 82 - y - h / 2);
+    const side = pick([-1, 1]);
+    const blades = Array.from({ length: 8 }, (_, i) => ({
+        at: 0.08 + i * 0.052, length: height * (0.46 + 0.036 * i) * range(0.9, 1.1),
+        dx: side * (i % 2 ? -1 : 1) * width * (0.64 - 0.061 * i),
+        droop: height * range(0.2, 0.42) * (1 - i / 8)
+    }));
+    const curl = range(0.15, 0.24) * width;
+    return {
+        harvest: { key: 'garlic', x: 0, y, height: h, angle: 0 },
+        paint(ctx, t, picked) {
+            if (picked || t <= 0) return;
+            const grow = stage(t, 0.18, 0.87);
+            const fill = stage(t, 0.43, 1);
+            const breadth = w * (0.11 * grow + 0.89 * fill);
+            const foot = 17 + (y + h / 2 - 17) * grow;
+            roots(ctx, t, foot - 2, breadth);
+            if (t < 0.5) {
+                const size = 20 * (1 - stage(t, 0.23, 0.5));
+                ctx.drawImage(clove, -size * 0.29, foot - size, size * 0.58, size);
+            }
+            const p = stage(t, 0.34, 0.81);
+            ctx.beginPath();
+            ctx.moveTo(0, foot - 3);
+            ctx.lineTo(0, -height * 0.86 * p);
+            const arc = stage(t, 0.64, 0.87) * Math.PI * 2.32;
+            let x, tip;
+            for (let i = 0; i <= 24; i++) {
+                const a = arc * i / 24;
+                x = side * curl * (1 - Math.cos(a));
+                tip = -height * 0.86 * p - curl * Math.sin(a) - i * arc * 0.044;
+                ctx.lineTo(x, tip);
+            }
+            ink(ctx, 3.9, '#527033');
+            ink(ctx, 2.2, '#a6b854');
+            if (arc) {
+                ctx.beginPath();
+                ctx.ellipse(x, tip, 3, 6, side * 0.9, 0, Math.PI * 2);
+                ctx.fillStyle = '#c7c782';
+                ctx.fill();
+                ink(ctx, 0.9, '#657339');
+            }
+            blades.forEach(({ at, length, dx, droop }, i) => {
+                if (t <= at) return;
+                const f = stage(t, at, at + 0.34);
+                ctx.save();
+                ctx.scale(f, f);
+                ctx.beginPath();
+                ctx.moveTo(-3, 4);
+                ctx.quadraticCurveTo(-4, -length - 17, dx, droop - length);
+                ctx.quadraticCurveTo(1, -length + 16, 3, 4);
+                ctx.fillStyle = i < 2 && t > 0.85 ? '#b2a656' : i % 2 ? '#71984f' : '#598454';
+                ctx.fill();
+                ink(ctx, 0.9, '#43683d');
+                ctx.beginPath();
+                ctx.moveTo(0, 1);
+                ctx.quadraticCurveTo(-1, -length, dx, droop - length);
+                ink(ctx, 1.2, '#dde99b9e');
+                ctx.restore();
+            });
+            if (grow) ctx.drawImage(bulb, -breadth / 2, foot - h * grow, breadth, h * grow);
+        }
+    };
+}
+
+
 function allium({ species, cultivar, width, height }, brush, art) {
     const { range } = brush;
     const leek = species === 'leek';
@@ -250,7 +323,7 @@ function cutCrop(brush, species, base, length, angle, at, front) {
     };
 }
 
-function brassica({ species, width, height }, brush, image) {
+function brassica({ species, cultivar = species, width, height }, brush, image) {
     const { range, shoot, stamp, pick, custom } = brush;
     const broccoli = species === 'broccoli';
     const side = pick([-1, 1]);
@@ -295,7 +368,7 @@ function brassica({ species, width, height }, brush, image) {
             unfold: angle * 0.77, folded: true, duration: 0.33
         });
     }
-    return cutCrop(brush, species, stem(1), length, range(-0.12, 0.12), 0.52, () => {
+    return cutCrop(brush, cultivar, stem(1), length, range(-0.12, 0.12), 0.52, () => {
         // Broccoli holds a head on a tall stalk. Cauliflower curds nestle
         // low behind a pair of upright wrapper leaves that close over them.
         for (const dir of [side, -side]) {
@@ -359,10 +432,11 @@ function chard({ width, height }, brush, art) {
 
 export function kitchen(plot, brush, art) {
     const { species } = plot;
+    if (species === 'garlic') return garlic(plot, brush, art);
     if (alliums.includes(species)) return allium(plot, brush, art);
     // First layer for cutCrop, behind the edible part.
     brush.pivot(0, 0);
     brush.custom(rootSystem(plot));
     seedling(brush, species === 'chard', art);
-    return species === 'chard' ? chard(plot, brush, art) : brassica(plot, brush, art(species));
+    return species === 'chard' ? chard(plot, brush, art) : brassica(plot, brush, art(plot.cultivar ?? species));
 }
