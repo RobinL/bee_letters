@@ -140,3 +140,42 @@ test('the matched flower has its own clearing away from both frog landings', () 
         assert.deepEqual(mature(6), mature(longest));
     }
 });
+
+test('the near frog can land and jump clear of the plants and the animals behind them', () => {
+    for (const seed of [3, 301, 3861905407, ...seeds]) {
+        const scene = patches(planJungle(30, seed));
+        const frog = scene.find(p => p.kind === 'pool' && p.guest && p.y > 580);
+        const near = frog.x - frog.side * frog.width * 0.19;
+        const far = frog.x + frog.side * frog.width * 0.49;
+        // Half the actual frog sprite plus a little drift on the water.
+        const radius = frog.width * 0.145 + 2;
+        const left = Math.min(near, far) - radius;
+        const right = Math.max(near, far) + radius;
+        for (const p of scene) {
+            if (p.y < 600 || p.kind === 'pool') continue;
+            const x = p.family ? p.x - p.side * p.width * 0.16 : p.x;
+            const width = p.family ? p.width * 0.68 : p.width;
+            if (x + width / 2 < left || x - width / 2 > right) continue;
+            assert.ok(p.y - p.height >= frog.y + 15, `${p.guest ?? p.kind} at seed ${seed}`);
+        }
+    }
+});
+
+test('the foreground stays planted but dips in front of visitors, especially their young', () => {
+    for (const seed of [3, 301, 2606347675, ...seeds]) {
+        const scene = patches(planJungle(30, seed));
+        const plants = scene.filter(p => p.bed === 'near');
+        assert.ok(plants.length >= 10);
+        assert.ok(plants.every(p => p.height >= 35 && p.width >= 120));
+        for (const visitor of scene.filter(p => p.kind === 'clearing' || p.kind === 'wader')) {
+            for (const plant of plants) {
+                const dx = (plant.x - visitor.x) * visitor.side;
+                if (Math.abs(dx) > visitor.width / 2) continue;
+                const cover = visitor.y - (plant.y - plant.height);
+                const rock = visitor.kind === 'wader' || visitor.guest === 'iguana';
+                assert.ok(cover <= (rock ? 32 : 18), `${visitor.guest} at seed ${seed}`);
+                if (visitor.family && dx > 0) assert.ok(cover <= 6);
+            }
+        }
+    }
+});

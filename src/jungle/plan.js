@@ -26,6 +26,26 @@ function waterline(x) {
     return 735 - 136 * ((x - WIDTH / 2) / (WIDTH / 2)) ** 2;
 }
 
+// Keep the entire jump in open water between the adult silhouettes. On
+// a family patch the parent stands on the outside, the young much lower.
+// Reserve another 12 pixels either side of the first bloom for its tendrils.
+function frogChannel(visitors, echo) {
+    const adults = visitors.filter(p => p.kind === 'clearing' && p.guest !== 'iguana');
+    const spans = adults.map(p => {
+        const x = p.family ? p.x - p.width * p.side * 0.16 : p.x;
+        const radius = p.width * (p.family ? 0.34 : 0.5);
+        return { left: x - radius, right: x + radius };
+    });
+    const margin = echo.width / 2 + 12;
+    spans.push({ left: echo.x - margin, right: echo.x + margin });
+    spans.sort((a, b) => a.left - b.left);
+    const channels = spans.slice(1).map((next, i) => {
+        const start = spans[i].right;
+        return { x: (start + next.left) / 2, width: next.left - start };
+    });
+    return channels.reduce((a, b) => a.width > b.width ? a : b);
+}
+
 export function planJungle(total, seed) {
     const random = gardenRandom(seed);
     const range = (a, b) => a + (b - a) * random();
@@ -178,24 +198,56 @@ export function planJungle(total, seed) {
             range(120, 180), nearGuest ? range(42, 53) : range(65, 98)));
     }
 
-    // Use separate stretches of open water. Give the frog the clearest
-    // sight line over the bank, away from families and tall flower spikes.
-    const avoid = [...sites, echo.x, ...greenery.filter(p => p.height > 128 && p.y > 600).map(p => p.x)];
+    const visitors = arrivals.filter(p => p.kind === 'clearing' || p.kind === 'wader');
+    const channel = frogChannel(visitors, echo);
+    // Reserve the closest stretch for the frog. Pick the remaining rafts
+    // in clear water and give each lily the less crowded end of its raft.
+    const bank = greenery.filter(p => p.bed === 'front' && p.y > 600);
+    const avoid = [...sites, echo.x, ...bank.filter(p => p.height > 128).map(p => p.x)];
     const clearance = x => Math.min(...avoid.map(other => Math.abs(other - x)));
-    const pads = [285, 540, 794, 1048].map(center => {
+    const centres = [285, 540, 794, 1048];
+    const pads = centres.map(center => {
         const candidates = Array.from({ length: 9 }, () => center + range(-34, 34));
         return candidates.reduce((a, b) => clearance(a) > clearance(b) ? a : b);
     });
-    // Both landing pads must clear the matched flower. Pick the occupied
-    // raft first, then choose which of the remaining lilies to grow.
-    const candidates = pads.filter(x => Math.abs(x - echo.x) > 147);
-    const frog = candidates.reduce((a, b) => clearance(a) > clearance(b) ? a : b);
-    const other = shuffle(pads.filter(x => x !== frog)).slice(0, pick([1, 2, 3]));
-    for (const [i, x] of [frog, ...other].entries()) {
-        const y = i === 0 ? range(624, 635) : range(602, 626);
-        const width = i === 0 ? range(113, 140) : range(95, 140);
-        const pool = make('pool', 'bank', x, y, width, 47, { guest: i === 0 ? tiny : null, side: x < 672 ? 1 : -1 });
-        (i === 0 ? arrivals : greenery).push(pool);
+    const indices = centres.map((_, i) => i);
+    const distance = i => Math.abs(channel.x - centres[i]);
+    const slot = indices.reduce((a, b) => distance(a) < distance(b) ? a : b);
+    const other = shuffle(indices.filter(i => i !== slot)).slice(0, pick([1, 2, 3]));
+
+    // The pads sit at -0.19 and 0.49 of the raft width. Centre the jump,
+    // with the frog looking towards the flower earned on the first match.
+    const frogY = range(624, 635);
+    const span = Math.min(range(113, 140), channel.width * 0.9);
+    const facing = channel.x < echo.x ? 1 : -1;
+    const frogX = channel.x - facing * span * 0.15;
+    arrivals.push(make('pool', 'bank', frogX, frogY, span, 47, { guest: tiny, side: facing }));
+    for (const plant of bank) {
+        if (Math.abs(plant.x - channel.x) > span * 0.53 + plant.width / 2) continue;
+        plant.height = Math.min(plant.height, plant.y - frogY - 18);
+    }
+    for (const i of other) {
+        const edge = frogX + 182 * (i - slot);
+        const x = i < slot ? Math.min(pads[i], edge) : Math.max(pads[i], edge);
+        const y = range(602, 626);
+        const width = range(95, 140);
+        const side = clearance(x - width * 0.19) > clearance(x + width * 0.19) ? 1 : -1;
+        greenery.push(make('pool', 'bank', x, y, width, 47, { guest: null, side }));
+    }
+
+    // Keep the dense hem of leaves, with a dip in front of each visitor.
+    // The youngster stands on the inward side and has a much lower face.
+    for (const plant of [...opening, ...greenery]) {
+        if (plant.bed !== 'near') continue;
+        for (const visitor of visitors) {
+            const dx = plant.x - visitor.x;
+            const gap = Math.abs(dx) - visitor.width / 2;
+            if (gap > plant.width / 2) continue;
+            const child = visitor.family && visitor.side * dx > 0;
+            const cover = visitor.guest === 'iguana' || visitor.kind === 'wader' ? 32 : child ? 5 : 17;
+            const rise = Math.max(0, gap - plant.width * 0.1) * 0.6;
+            plant.height = Math.min(plant.height, plant.y - visitor.y + cover + rise);
+        }
     }
 
     const answers = arrangeRewards(total, echo, arrivals, greenery, shuffle, pick);
