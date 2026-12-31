@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gridSize, playLayout, SIDEBAR } from './playLayout.js';
+import { gridSize, lawnPosition, playLayout, SIDEBAR } from './playLayout.js';
 import { surface } from './display.js';
 import { GARDEN_HEIGHT, GARDEN_WIDTH } from './garden/planting.js';
 import { AVAILABLE_SOUNDS } from './config.js';
@@ -36,6 +36,14 @@ test('each portrait picture clears the garden, garland and other pictures', () =
             assert.ok(y - radius > layout.garlandY && y + radius <= layout.height + 6);
         }
     }
+});
+
+test('a crowded lawn leaves room for a fifth toy without extra random draws', () => {
+    const row = [1, 3, 5, 7].map(i => ({ x: SIDEBAR + GARDEN_WIDTH * (0.16 + 0.68 * i / 8), y: 396 }));
+    let draws = 0;
+    const { x, y } = lawnPosition(row, 146, () => { draws++; return 0.5; });
+    assert.equal(draws, 88);
+    for (const p of row) assert.ok(Math.hypot(p.x - x, p.y - y) >= 146);
 });
 
 test('rotating keeps garden coordinates fixed and caps phone drawing area', () => {
