@@ -92,7 +92,7 @@ function packBasket(random) {
 export function createHarvest(scene, offsetX, seed, reducedMotion) {
     const random = gardenRandom(seed ^ 0x73b86961);
     const packing = gardenRandom(seed ^ 0x5a8164b2);
-    const place = packBasket(packing);
+    let place = packBasket(packing);
     paintLayers(scene.textures);
     const group = scene.add.container(offsetX + CENTRE, 0).setDepth(-2.5);
     const side = random() < 0.5 ? 1 : -1;
@@ -182,6 +182,12 @@ export function createHarvest(scene, offsetX, seed, reducedMotion) {
     update(0);
     return {
         pick, update,
+        empty() {
+            flights.length = 0;
+            pile.removeAll(true);
+            air.removeAll(true);
+            place = packBasket(packing);
+        },
         destroy() {
             flights.length = 0;
             group.destroy();

@@ -12,6 +12,7 @@ import { createVisitors } from './visitors.js';
 import { createHarvest } from './harvest.js';
 import { patchArt } from './watercolours.js';
 import { liftPoint, pickingPoints, pickingTarget } from './picking.js';
+import { nextSowing, wateringTime } from './secondSowing.js';
 import { createPackets } from './packets.js';
 
 export default class VegetablePatch extends Landscape {
@@ -80,15 +81,15 @@ export default class VegetablePatch extends Landscape {
             ctx.save();
             ctx.imageSmoothingQuality = t === 1 ? 'high' : 'low';
             shade(ctx, Math.max(plot.support ? 116 : 0, width * Math.sqrt(t) * 0.84));
-            if (picked && uprooted) dugHole(ctx, plot, points[0]);
-            crop.paint(ctx, t, picked);
+            if (picked && uprooted) dugHole(ctx, plot, plant.points[0]);
+            plant.crop.paint(ctx, t, picked);
             ctx.restore();
             texture.refresh();
         };
-        if (plot.support) render(0);
         const plant = { plot, crop, image, render, t: 0, goal: 0, points,
             leaf: { x, y: y - height * 0.55 }, flowers: crop.flowers?.map(() => ({ edible: !companion })) ?? [] };
         this.plants.set(plot, plant);
+        if (plot.support) render(0);
         // The root, pot and rigid poles stay put. The other canopies respond
         // to the garden's local wind and the movement of a passing finger.
         if (this.breeze && !root && !plot.support) {
@@ -156,6 +157,10 @@ export default class VegetablePatch extends Landscape {
     beginHarvest(instant) {
         this.harvest = createHarvest(this.scene, this.offsetX, this.seed, instant);
         this.packets = createPackets(this);
+        this.season = 0;
+        this.can = this.scene.add.image(this.offsetX + 762, 266, 'patch-can')
+            .setDepth(-1.1).setVisible(false);
+        this.can.setScale(118 / this.can.width);
         this.remaining = 0;
         for (const plant of this.plants.values()) this.remaining += plant.points.length;
         this.ending = { tap: (x, y) => this.pickAt(x, y) };
@@ -177,6 +182,10 @@ export default class VegetablePatch extends Landscape {
 
     pickAt(worldX, y) {
         const x = worldX - this.offsetX;
+        if (this.can.visible && Math.abs(worldX - this.can.x) < 70 && Math.abs(y - this.can.y) < 49) {
+            this.resow();
+            return true;
+        }
         if (this.packets.tap(x, y)) return true;
         if (x < 0 || x > 1344 || y < 0 || y > 768) return false;
         const basket = Math.abs(x - 672) <= 130 && y > 302 && y < 516;
@@ -199,6 +208,49 @@ export default class VegetablePatch extends Landscape {
         if (this.remaining) this.pick(target.plant, target.fruit);
         this.packets.show(target.fruit, target.plant);
         return true;
+    }
+
+    // Keep the finished letters and the same beds. Only the crops change,
+    // so repeated harvests reuse every plant texture and the same basket.
+    resow() {
+        this.scene.explorer?.reset();
+        this.can.setVisible(false);
+        this.season++;
+        this.harvest.empty();
+        this.gathering = false;
+        this.queue = null;
+        this.example = null;
+        this.hint = null;
+        for (const [bed, plant] of this.plants) {
+            if (bed.companion) continue;
+            const plot = nextSowing(bed, this.season);
+            if (plot !== bed) {
+                plant.plot = plot;
+                plant.crop = makeCrop(plot, this.art);
+                plant.points = pickingPoints(plant.crop, this.art);
+                plant.flowers = plant.crop.flowers?.map(() => ({ edible: true })) ?? [];
+            }
+            plant.picked = null;
+            this.remaining += plant.points.length;
+            const grow = age => {
+                plant.t = age;
+                if (plant.pending && age === 1) this.lift(plant);
+                else plant.render(age);
+            };
+            if (this.reducedMotion) grow(1);
+            else {
+                grow(0);
+                const { delay, duration } = wateringTime(plot);
+                this.growing.push({ elapsed: -delay, duration, untilPaint: 0, render: grow });
+            }
+        }
+        if (!this.reducedMotion) {
+            for (const [x, y, delay] of [[328, 220, 0], [1060, 220, 540], [672, 676, 1330]]) {
+                this.scene.time.delayedCall(delay, () => water(this.scene, this.offsetX + x, y, x < 672));
+            }
+        }
+        this.packets.resow();
+        this.scene.showHint();
     }
 
     // One tap on the basket sweeps up the rest, even on a small phone.
@@ -230,6 +282,7 @@ export default class VegetablePatch extends Landscape {
         this.remaining -= plant.pending.length;
         plant.pending = null;
         if (!this.remaining) {
+            this.can.setVisible(true);
             this.hint = 'Tap the basket to see what grew';
             this.scene.showHint();
         }

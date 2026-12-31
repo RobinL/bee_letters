@@ -82,7 +82,7 @@ export function packetLayout({ portrait, garlandY }, side) {
 }
 
 export function createPackets(patch) {
-    const entries = packetsFor(patch.plants.values());
+    let entries = packetsFor(patch.plants.values());
     const side = gardenRandom(patch.seed ^ 0xd28fc3ab)() > 0.5 ? 1 : -1;
     const layers = [];
     const paper = patch.art('envelope');
@@ -141,6 +141,13 @@ export function createPackets(patch) {
     resize(patch.scene.layout);
     return {
         show, resize,
+        resow() {
+            entries = packetsFor(patch.plants.values());
+            index = entries.findIndex(fruit => fruit.leaf);
+            open = false;
+            lens?.hide();
+            render(false);
+        },
         update(delta) { lens?.update(delta); },
         hide() {
             if (!open) return;
