@@ -1,6 +1,6 @@
 // The foot, its shadow and any small neighbours in front stay on the rock.
 // Only the last few inches of a sea fan bend. Ribbons flex almost to the root.
-const flex = { fan: 0.082, anemone: 0.145, kelp: 0.115, ribbons: 0.158 };
+const flex = { harp: 0.089, carnation: 0.06, candelabra: 0.046, fan: 0.082, anemone: 0.145, kelp: 0.115, ribbons: 0.158 };
 const steps = 4;
 
 export function createFrond(scene, image, patch, scale = 1) {
@@ -26,7 +26,7 @@ export function createFrond(scene, image, patch, scale = 1) {
         ? canvasFrond(image, strips[0], base, hinge, length)
         : meshFrond(scene, image, strips, base, hinge, length);
 
-    return (seconds, deltaMs, push = 0) => {
+    const sway = (seconds, deltaMs, push = 0) => {
         wake += (push - wake) * (1 - Math.exp(-deltaMs / 180));
         for (let row = 0; row < steps; row++) {
             const reach = (row + 1) / steps;
@@ -38,6 +38,9 @@ export function createFrond(scene, image, patch, scale = 1) {
         }
         draw();
     };
+    // Keep UVs and original bend geometry when swapping in a crisper painting.
+    sway.surface = draw.surface;
+    return sway;
 }
 
 function meshFrond(scene, image, strips, base, hinge, length) {
@@ -65,7 +68,7 @@ function meshFrond(scene, image, strips, base, hinge, length) {
     }
 
     // Integrate tangent angles upward, keeping each strand the same length.
-    return () => {
+    const draw = () => {
         for (let i = 0; i < grid.length; i++) {
             const column = grid[i];
             for (let j = 0; j < steps; j++) {
@@ -75,14 +78,19 @@ function meshFrond(scene, image, strips, base, hinge, length) {
             }
         }
     };
+    draw.surface = mesh;
+    return draw;
 }
 
 // The Canvas renderer can shear four adjoining bands of the same live
 // painting directly into the game canvas without creating new textures.
 function canvasFrond(image, slopes, base, hinge, length) {
-    const source = image.texture.getSourceImage();
+
     const { width, height } = image;
     image.renderCanvas = (renderer, src, camera) => {
+        const source = image.texture.getSourceImage();
+        const sy = source.height ? source.height / height : 1;
+        const sw = source.width || width;
         camera.addToRenderList(src);
         const ctx = renderer.currentContext;
         ctx.save();
@@ -92,18 +100,20 @@ function canvasFrond(image, slopes, base, hinge, length) {
         ctx.scale(src.scaleX, src.scaleY);
         ctx.translate(-width / 2, -base);
         const foot = base - hinge;
-        ctx.drawImage(source, 0, foot, width, height - foot, 0, foot, width, height - foot);
+        ctx.drawImage(source, 0, foot * sy, sw, (height - foot) * sy, 0, foot, width, height - foot);
         let shift = 0;
         for (let i = 0; i < steps; i++) {
             const bottom = Math.round(foot - i * length);
             const top = Math.round(foot - (i + 1) * length);
             ctx.save();
             ctx.transform(1, 0, -slopes[i], 1, shift + bottom * slopes[i], 0);
-            ctx.drawImage(source, 0, top, width, bottom - top, 0, top, width, bottom - top);
+            ctx.drawImage(source, 0, top * sy, sw, (bottom - top) * sy, 0, top, width, bottom - top);
             ctx.restore();
             shift += slopes[i] * (bottom - top);
         }
         ctx.restore();
     };
-    return () => {};
+    const draw = () => {};
+    draw.surface = image;
+    return draw;
 }

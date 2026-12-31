@@ -12,6 +12,7 @@ import { arrangePetals, BLOOM_STYLES, chooseOpeningBlooms, createBloom, paintBlo
 import { copyBloom } from '../garden/plants.js';
 import { stopMusic } from '../music.js';
 import { attachPictureInput } from './pictureInput.js';
+import { detailCache } from '../detail.js';
 import { explore, prompts } from '../garden/explore.js';
 import { garland } from '../garden/garland.js';
 import { attachPostcard } from '../garden/postcard.js';
@@ -86,10 +87,13 @@ export default class Game extends Phaser.Scene {
             this.nextEnding ??= endingDeck(Math.random, saved?.ending);
             this.nextGarden ??= gardenDeck(Math.random, saved?.seed);
             this.ending ??= saved?.ending ?? this.nextEnding();
+        } else if (map === 'reef') {
+            this.nextReef ??= Landscape.seedDeck(Math.random, saved?.seed);
         } else if (map === 'patch') {
             this.nextPatch ??= Landscape.seedDeck(Math.random, saved?.seed);
         }
-        const deck = map === 'garden' ? this.nextGarden : map === 'patch' ? this.nextPatch : null;
+        const deck = map === 'garden' ? this.nextGarden : map === 'patch' ? this.nextPatch
+            : map === 'reef' ? this.nextReef : null;
         this.round = saved ?? {
             letters: this.activeLetters, map, background, quick, previous: quick ? this.previousWords : undefined,
             seed: deck ? deck() : Math.floor(Math.random() * 4294967296),
@@ -99,6 +103,7 @@ export default class Game extends Phaser.Scene {
         this.tray = pictureTray(this.round);
         const box = { width: board.clientWidth, height: board.clientHeight };
         const { width, height } = playLayout(box);
+        this.detail = detailCache(this);
         this.garden = new Landscape(this, SIDEBAR, this.tray.total, {
             seed: this.round.seed, ending: this.round.ending, background, paintScale: surface(width, height, box).paintScale
         });
@@ -213,12 +218,25 @@ export default class Game extends Phaser.Scene {
         const action = this.waitingForEnding ? 'Watch your ' + this.place.name.toLowerCase() + ' grow' :
             garden.hint ?? this.place.hint ?? (garden.reducedMotion ? 'Look closer at your garden' : prompts[this.finishedWith]);
         const instruction = this.map === 'reef' ? 'Tap the matching shell' : 'Tap the matching flower';
-        const message = this.gameComplete ? action :
+        const zoom = this.explorer?.zoomed;
+        const message = zoom ? 'Drag to explore · Done to return' :
+            this.keyboardPlaying && !this.gameComplete ? '← → pictures · ↑ ↓ sounds · Enter to match' :
+            this.gameComplete ? action :
             this.selected ? instruction :
             garden.answered ? '' : 'Match each picture to a sound';
         tip.textContent = message;
         count.textContent = garden.answered + ' / ' + this.tray.total;
-        again.hidden = look.hidden = !this.gameComplete;
+        again.hidden = !this.gameComplete;
+        look.hidden = false;
+        // The magnifier is available between matches. Keep the original
+        // tray, platforms and score intact while inspecting the artwork.
+        for (const item of this.items) {
+            item.sprite.setVisible(!zoom);
+            item.glow.setVisible(!zoom);
+        }
+        for (const platform of garden.platforms ?? []) {
+            if (platform.group.active) platform.group.setVisible(!zoom);
+        }
         picture.hidden = !this.gameComplete || this.waitingForEnding;
         if (!layout) return;
         const centre = SIDEBAR + GARDEN_WIDTH / 2;

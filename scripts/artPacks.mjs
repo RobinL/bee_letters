@@ -38,7 +38,7 @@ export async function buildArtPacks(root, letters) {
             // Keep the lagoon at its original resolution. The pearl and
             // sidebar sample particular pixels of that painting. Smaller
             // reef paintings never need their full source-sheet size.
-            if (folder === 'reef' && name !== 'lagoon') {
+            if (folder === 'reef' && !['lagoon', 'mangroves', 'passage'].includes(name)) {
                 const size = /Shark|manta|eagleRay|dolphin|turtle/.test(name) ? 390 : 288;
                 add(group, 'painting-' + name, source, size, 84);
             } else add(group, (folder === 'reef' ? 'painting' : folder) + '-' + name, source);

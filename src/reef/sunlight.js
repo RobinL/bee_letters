@@ -2,7 +2,7 @@ import { WIDTH } from './layout.js';
 
 // The brushstrokes in lagoon.webp run diagonally down to the left. Trace
 // each shaft from its x at y=80, following its slope, spread and falloff.
-const shafts = [
+const lagoon = [
     { x: 206, slope: 0.83, radius: 24, end: 194 },
     { x: 298, slope: 0.86, radius: 23, end: 238 },
     { x: 396, slope: 0.82, radius: 45, end: 320 },
@@ -12,6 +12,31 @@ const shafts = [
     { x: 804, slope: 0.50, radius: 39, end: 348 },
     { x: 944, slope: 0.53, radius: 22, end: 253 }
 ];
+// In the nursery leave the warm roots undisturbed. Above the channel
+// the much shorter streaks of reflected light run closer to the surface.
+const rays = {
+    lagoon,
+    mangroves: [
+        { x: 400, slope: 0.84, radius: 41, end: 248 },
+        { x: 480, slope: 0.74, radius: 29, end: 314 },
+        { x: 542, slope: 0.67, radius: 30, end: 323 },
+        { x: 664, slope: 0.65, radius: 19, end: 279 },
+        { x: 752, slope: 0.48, radius: 38, end: 218 },
+        { x: 876, slope: 0.49, radius: 27, end: 240 },
+        { x: 968, slope: 0.44, radius: 24, end: 218 },
+        { x: 1126, slope: 0.52, radius: 22, end: 223 }
+    ],
+    passage: [
+        { x: 128, slope: 0.9, radius: 27, end: 154 },
+        { x: 222, slope: 0.85, radius: 36, end: 235 },
+        { x: 288, slope: 0.68, radius: 22, end: 244 },
+        { x: 372, slope: 0.78, radius: 35, end: 283 },
+        { x: 478, slope: 0.66, radius: 20, end: 260 },
+        { x: 570, slope: 0.6, radius: 32, end: 239 },
+        { x: 752, slope: 0.55, radius: 30, end: 218 },
+        { x: 1036, slope: 0.49, radius: 19, end: 204 }
+    ]
+};
 const W = 168, H = 176; // half-resolution frames, four across
 const pivot = 128;
 const sun = [255, 245, 205];
@@ -24,7 +49,7 @@ function smooth(t) {
 // Lift just the warm pigment out of the water once. The blue wash, paper
 // grain, bubbles and shadows stay still. Invert source-over so that drawing
 // the light in its original position restores the original painting.
-function separateLight(water, atlas, flipped) {
+function separateLight(water, atlas, flipped, shafts) {
     shafts.forEach(({ x, slope, radius, end }, i) => {
         const start = (i % 4) * W + Math.floor(i / 4) * H * W * 4;
         for (let y = 8; y < end; y += 2) {
@@ -35,6 +60,7 @@ function separateLight(water, atlas, flipped) {
             const from = Math.max(2, Math.floor((centre - spread) / 2));
             for (let u = from; u < W - 1 && u * 2 < centre + spread; u++) {
                 const px = x - pivot * 2 + u * 2;
+                if (px < 0 || px + 1 >= WIDTH) continue;
                 const at = (y * WIDTH + (flipped ? WIDTH - px - 2 : px)) * 4;
                 const side = smooth(Math.min((1 - Math.abs(u * 2 - centre) / spread) * 2.4,
                     (W - 1 - u) / 8));
@@ -85,7 +111,8 @@ export function createSunlight(reef, water) {
     const sign = flipped ? -1 : 1;
     const strip = water.getImageData(0, 0, WIDTH, 2 * H);
     const atlas = texture.context.createImageData(W * 4, H * 2);
-    separateLight(strip.data, atlas.data, flipped);
+    const shafts = rays[reef.water] ?? lagoon;
+    separateLight(strip.data, atlas.data, flipped, shafts);
     water.putImageData(strip, 0, 0);
     texture.context.putImageData(atlas, 0, 0);
     texture.refresh();

@@ -118,6 +118,7 @@ export function attachPostcard(scene, button) {
     button.onclick = () => {
         if (current || button.hidden) return;
         scene.explorer.reset();
+        scene.garden.guide?.close();
         current = {};
         status.hidden = false;
         status.textContent = 'Making your postcard…';
