@@ -90,21 +90,9 @@ export default defineConfig({
         VitePWA({
             injectRegister: null,
             registerType: 'autoUpdate',
-            manifest: {
-                name: 'Bee Letters',
-                short_name: 'Bee Letters',
-                start_url: base,
-                scope: base,
-                display: 'fullscreen',
-                background_color: '#000000',
-                theme_color: '#000000',
-                orientation: 'landscape',
-                icons: [
-                    { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
-                    { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
-                    { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
-                ]
-            }
+            // index.html links the manifest in public/ for dev and production.
+            manifest: false,
+            includeAssets: ['manifest.webmanifest', 'pwa-*.png', 'apple-touch-icon.png']
         }),
         imagetools({
             defaultDirectives: (url) => {
