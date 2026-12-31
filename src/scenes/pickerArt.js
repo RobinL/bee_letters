@@ -1,8 +1,8 @@
-// Stamp the same watercolours the child will grow in the two maps. Only the
+// Stamp the same watercolours the child will grow in the maps. Only the
 // moving bee and the selection states need to be redrawn while choosing.
-export const cardWidth = 438;
-export const cardHeight = 176;
-export const cardY = index => 237 + index * 210;
+export const cardWidth = 448;
+export const cardHeight = 92;
+export const cardY = index => 165 + index * 111;
 
 function plate(scene, key, width, height, draw) {
     const texture = scene.textures.createCanvas(key, width, height);
@@ -116,21 +116,34 @@ export function drawPicker(scene, maps, center) {
             ctx.shadowColor = 'transparent';
             ctx.clip();
             if (map.id === 'jungle') {
-                stamp('jungle-river', 177, 123, 628);
-                stamp('jungle-log-0', 355, 159, 289, -0.12);
-                stamp('jungle-toucan', 330, 88, 179, 0, true);
-                stamp('jungle-monstera', 418, 138, 103, -0.72);
-                stamp('jungle-heliconia', 410, 118, 82, -0.26);
-                stamp('jungle-heart', 418, 178, 97, 1.31);
-                stamp('jungle-monstera', 45, -7, 140, 2.16);
+                stamp('jungle-river', 242, 110, 497);
+                stamp('jungle-log-0', 353, 90, 172, -0.09);
+                stamp('jungle-toucan', 346, 48, 101, 0, true);
+                stamp('jungle-monstera', 441, 78, 98, -0.72);
+                stamp('jungle-heliconia', 420, 58, 69, -0.26);
+                stamp('jungle-monstera', 35, -6, 114, 2.16);
+            } else if (map.id === 'creek') {
+                stamp('jungle-creek', 224, 75, 458);
+                stamp('jungle-pad', 356, 79, 134);
+                stamp('jungle-tree-frog', 357, 43, 88, 0, true);
+                stamp('jungle-lily', 408, 65, 56);
+                stamp('jungle-feather', 443, 33, 71, -0.38);
+                stamp('jungle-lily', 14, 81, 67, -0.23);
+            } else if (map.id === 'canopy') {
+                stamp('jungle-canopy', 224, 77, 458);
+                stamp('jungle-heart', 395, -12, 105, 2.6);
+                stamp('jungle-moss', 378, 97, 208);
+                stamp('jungle-capuchin', 350, 48, 92, 0, true);
+                stamp('jungle-calathea', 422, 74, 69, -0.5);
+                stamp('jungle-orchid', 424, 37, 62, 0.16);
+                stamp('jungle-heart', 10, 36, 81, -2.87);
             } else {
-                stamp('garden-cottage', 151, 139, 597);
-                stamp('garden-fern', 406, 88, 165, -0.05);
-                stamp('garden-bluebell', 260, 125, 124);
-                stamp('garden-fox', 327, 116, 169, 0, true);
-                stamp('garden-daisy', 424, 161, 134);
-                stamp('garden-fern', 230, 190, 118, 0.6);
-                stamp('garden-bluebell', 16, 116, 148);
+                stamp('garden-cottage', 160, 146, 580);
+                stamp('garden-fern', 423, 73, 144, -0.05);
+                stamp('garden-bluebell', 291, 81, 96);
+                stamp('garden-fox', 356, 57, 115, 0, true);
+                stamp('garden-daisy', 417, 83, 118);
+                stamp('garden-bluebell', 16, 55, 121);
             }
             ctx.restore();
         }

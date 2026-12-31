@@ -21,6 +21,18 @@ export default class Menu extends Phaser.Scene {
 
     create() {
         const { width, height } = this.scale;
+        // A play link opens a short first round. Leaving it returns to the
+        // usual sound picker and never launches the link a second time.
+        if (!this.registry.has('map')) {
+            const play = new URLSearchParams(location.search).get('play');
+            if (maps.some(map => map.id === play)) {
+                this.registry.set('map', play);
+                this.registry.set('quick', true);
+                this.registry.set('activeLetters', ['s', 'a', 't']);
+                this.scene.start('Preloader');
+                return;
+            }
+        }
 
         if (!AVAILABLE_SOUNDS.length) {
             this.cameras.main.setBackgroundColor('#f6f1ea');
@@ -61,9 +73,10 @@ export default class Menu extends Phaser.Scene {
             this.preview = null;
             this.voice.stop();
         });
-        this.drawHeader(mapsX, 'Pick a map');
+        this.drawHeader(mapsX, 'Pick a place');
         this.createLetterGrid(soundsX);
         this.createMapPicker(mapsX);
+        this.createLengthPicker(mapsX);
         this.createStartButton(mapsX);
         this.createWarningText(soundsX, height);
         this.updateLetterStyles();
@@ -168,16 +181,16 @@ export default class Menu extends Phaser.Scene {
         const cards = maps.map(({ id, title }, index) => {
             const y = cardY(index);
             const frame = this.add.graphics();
-            const label = this.add.text(x - 188, y + 41, title, {
-                fontSize: '28px', fontFamily: 'Andika, Arial, sans-serif', color: '#214f39'
+            const label = this.add.text(x - 152, y - 2, title, {
+                fontSize: '30px', fontFamily: 'Andika, Arial, sans-serif', color: '#214f39'
             }).setOrigin(0, 0.5);
             const badge = this.add.graphics().fillStyle(0xfffbea, 0.96);
-            badge.fillRoundedRect(label.x - 14, label.y - 27, label.width + 28, 54, 14);
+            badge.fillRoundedRect(x - 210, y - 27, label.width + 78, 54, 27);
             this.children.bringToTop(label);
-            const tick = this.add.graphics().setPosition(x - 179, y - 49);
-            tick.fillStyle(0xfffbeb).fillCircle(0, 0, 27);
-            tick.fillStyle(0x206746).fillCircle(0, 0, 23);
-            tick.lineStyle(5, 0xffffff).beginPath().moveTo(-11, -1).lineTo(-3, 8).lineTo(12, -9).strokePath();
+            this.add.circle(x - 182, y, 17, 0xffffff).setStrokeStyle(2.5, 0x85a07e);
+            const tick = this.add.graphics().setPosition(x - 182, y);
+            tick.fillStyle(0x206746).fillCircle(0, 0, 19);
+            tick.lineStyle(4, 0xffffff).beginPath().moveTo(-10, -1).lineTo(-3, 7).lineTo(11, -8).strokePath();
 
             this.add.zone(x, y, width, height).setInteractive({ useHandCursor: true })
                 .on('pointerdown', () => select(id));
@@ -196,10 +209,33 @@ export default class Menu extends Phaser.Scene {
         select(selectedMap(this).id);
     }
 
+    createLengthPicker(x) {
+        const y = 604;
+        const half = cardWidth / 2;
+        this.add.graphics().fillStyle(0xfffbea).fillRoundedRect(x - half, y - 30, cardWidth, 60, 30)
+            .lineStyle(2.5, 0x759675).strokeRoundedRect(x - half, y - 30, cardWidth, 60, 30);
+        const selected = this.add.graphics().fillStyle(0x3a7552).fillRoundedRect(-half / 2, -30, half, 60, 30);
+        const options = ['9 pictures', 'All pictures'].map((text, i) => {
+            const left = x + (i - 0.5) * half;
+            const label = this.add.text(left, y - 2, text, {
+                fontSize: '27px', fontFamily: 'Andika, Arial, sans-serif'
+            }).setOrigin(0.5);
+            this.add.zone(left, y, half, 64).setInteractive({ useHandCursor: true })
+                .on('pointerdown', () => select(i));
+            return label;
+        });
+        const select = index => {
+            this.registry.set('quick', index === 0);
+            selected.setPosition(options[index].x, y);
+            options.forEach((option, i) => option.setColor(i === index ? '#ffffff' : '#214f39'));
+        };
+        select(this.registry.get('quick') ? 0 : 1);
+    }
+
     createStartButton(x) {
         const buttonWidth = 448;
-        const buttonHeight = 86;
-        this.startButton = this.add.container(x, 631);
+        const buttonHeight = 82;
+        this.startButton = this.add.container(x, 699);
         const background = this.add.graphics();
         const label = this.add.text(-20, -3, 'Start game', {
             fontSize: '38px',

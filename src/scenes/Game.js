@@ -8,7 +8,7 @@ import {
     MUSIC_DEFAULT_VOLUME,
     VOICE_DEFAULT_VOLUME
 } from '../config.js';
-import { getRoundPictures, takePicture } from '../phonicsRound.js';
+import { getRoundPictures, quickPictures, takePicture } from '../phonicsRound.js';
 import { createRoundControls } from '../roundControls.js';
 import { spreadOrbit } from '../orbit.js';
 import { createMatching } from '../matching.js';
@@ -48,9 +48,13 @@ export default class Game extends Phaser.Scene {
 
         this.sidebarWidth = width * SIDEBAR_RATIO;
 
-        const pictures = getRoundPictures(this.activeLetters);
-        const { Landscape } = selectedMap(this);
-        this.landscape = new Landscape(this, this.sidebarWidth, pictures.length);
+        let pictures = getRoundPictures(this.activeLetters);
+        if (this.registry.get('quick')) {
+            pictures = quickPictures(Phaser.Utils.Array.Shuffle(pictures), this.registry.get('lastQuick'));
+            this.registry.set('lastQuick', pictures.map(item => item.name));
+        }
+        const { Landscape, background } = selectedMap(this);
+        this.landscape = new Landscape(this, this.sidebarWidth, pictures.length, background);
 
         // Add flower background on the left side (flower area)
         this.createFlowerBackground(this.sidebarWidth, height);

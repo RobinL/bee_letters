@@ -78,3 +78,14 @@ export function takePicture(pool, visible) {
     }
     return pool.splice(index, 1)[0];
 }
+
+// Take a balanced little sample from an already shuffled pack. takePicture
+// looks from the end, so use a word from last time only to balance a sound
+// that would otherwise get too few turns (e.g. x has only two words).
+export function quickPictures(shuffled, previous = []) {
+    const seen = new Set(previous);
+    const pool = [...shuffled].sort((a, b) => Number(seen.has(b.name)) - Number(seen.has(a.name)));
+    const round = [];
+    while (round.length < 9 && pool.length) round.push(takePicture(pool, round));
+    return round;
+}

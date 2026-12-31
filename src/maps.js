@@ -8,8 +8,16 @@ const artwork = import.meta.glob([
 
 export const maps = [
     {
-        id: 'jungle', title: 'Amazon jungle', Landscape: Jungle,
+        id: 'jungle', title: 'Amazon river', Landscape: Jungle, background: 'river',
         preview: ['river', 'toucan', 'log-0', 'monstera', 'heliconia', 'heart', 'orchid']
+    },
+    {
+        id: 'creek', title: 'Forest creek', Landscape: Jungle, background: 'creek',
+        preview: ['creek', 'tree-frog', 'pad', 'lily', 'feather']
+    },
+    {
+        id: 'canopy', title: 'Deep canopy', Landscape: Jungle, background: 'canopy',
+        preview: ['canopy', 'capuchin', 'moss', 'calathea']
     },
     {
         id: 'garden', title: 'Garden', Landscape: Garden,
@@ -17,14 +25,14 @@ export const maps = [
     }
 ];
 
-// Reuse the full-size illustrations for the two little habitat previews.
+// The rainforest habitats share a single set of decoded illustrations.
 export function loadMap(scene, map, preview = false) {
     for (const [path, url] of Object.entries(artwork)) {
         const [folder, file] = path.split('/').slice(-2);
-        if (folder !== map.id) continue;
+        if (folder !== (map.background ? 'jungle' : map.id)) continue;
         const name = file.slice(0, -5);
         if (preview && !map.preview.includes(name)) continue;
-        const key = map.id + '-' + name;
+        const key = folder + '-' + name;
         if (!scene.textures.exists(key)) scene.load.image(key, url);
     }
 }
