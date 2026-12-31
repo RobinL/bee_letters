@@ -9,6 +9,8 @@ import {
     VOICE_DEFAULT_VOLUME
 } from '../config.js';
 import { getRoundPictures } from '../phonicsRound.js';
+import { createMatching } from '../matching.js';
+import { createVoice } from '../voice.js';
 import { selectedMap } from '../maps.js';
 import { chooseOpeningBlooms, createBloom, paintBloomPetals, startBloom } from '../flowerBloom.js';
 
@@ -31,6 +33,7 @@ export default class Game extends Phaser.Scene {
         // Reset transient scene state on every run (scene instances are reused).
         this.activeOrbiters = [];
         this.gameComplete = false;
+        this.voice = createVoice(this, VOICE_DEFAULT_VOLUME);
 
         if (Array.isArray(savedLetters) && savedLetters.length) {
             this.activeLetters = [...savedLetters];
@@ -60,8 +63,7 @@ export default class Game extends Phaser.Scene {
         // Step 5: Spawn random items on the right
         this.spawnItems(this.sidebarWidth, width, height, pictures);
 
-        // Setup drag and drop input
-        this.setupDragAndDrop();
+        this.matching = createMatching(this, DROP_DISTANCE);
 
         // Start background music
         this.startMusic();
@@ -100,6 +102,7 @@ export default class Game extends Phaser.Scene {
 
     update(time, delta) {
         this.landscape.update(delta);
+        this.matching.update(delta);
         // Update all orbiting pictures
         this.activeOrbiters = this.activeOrbiters.filter(orbitData => this.updateOrbitingItem(orbitData, delta));
     }
@@ -141,10 +144,15 @@ export default class Game extends Phaser.Scene {
 
         // Hide the glow effect when orbiting
         if (sprite.glowEffect) {
+            this.tweens.killTweensOf(sprite.glowEffect);
             sprite.glowEffect.destroy();
             sprite.glowEffect = null;
         }
 
+        if (this.landscape.reducedMotion) {
+            sprite.destroy();
+            return;
+        }
         this.activeOrbiters.push(orbitData);
 
         // Remove item after duration
@@ -179,65 +187,6 @@ export default class Game extends Phaser.Scene {
         });
     }
 
-    setupDragAndDrop() {
-        // Enable drag events
-        this.input.on('dragstart', (pointer, gameObject) => {
-            if (gameObject === this.sliderKnob) return;
-            gameObject.platform?.lift();
-            // Bring to top when dragging
-            this.children.bringToTop(gameObject);
-            gameObject.setTint(0xcccccc);
-        });
-
-        this.input.on('drag', (pointer, gameObject, dragX, dragY) => {
-            if (gameObject === this.sliderKnob) return;
-            gameObject.x = dragX;
-            gameObject.y = dragY;
-
-            // Move glow effect with item
-            if (gameObject.glowEffect) {
-                gameObject.glowEffect.setPosition(dragX, dragY);
-            }
-        });
-
-        this.input.on('dragend', (pointer, gameObject) => {
-            if (gameObject === this.sliderKnob) return;
-            gameObject.clearTint();
-
-            // Check if dropped on a flower
-            const itemData = this.items.find(item => item.sprite === gameObject);
-            if (!itemData) return;
-
-            // Find the closest flower
-            let closestFlower = null;
-            let closestDistance = Infinity;
-
-            this.flowers.forEach(flower => {
-                const distance = Phaser.Math.Distance.Between(
-                    gameObject.x, gameObject.y,
-                    flower.x, flower.y
-                );
-                if (distance < closestDistance) {
-                    closestDistance = distance;
-                    closestFlower = flower;
-                }
-            });
-
-            // Check if close enough to a flower
-            if (closestFlower && closestDistance < DROP_DISTANCE) {
-                if (itemData.targets.includes(closestFlower.letter)) {
-                    // Correct match!
-                    this.onCorrectMatch(gameObject, closestFlower, itemData);
-                } else {
-                    // Wrong match - return to original position
-                    this.onWrongMatch(gameObject, closestFlower, itemData);
-                }
-            } else {
-                gameObject.platform?.land();
-            }
-        });
-    }
-
     onCorrectMatch(sprite, flower, itemData) {
         // Remove from items list and prevent further dragging
         const index = this.items.indexOf(itemData);
@@ -264,32 +213,39 @@ export default class Game extends Phaser.Scene {
         // Circle the flower and replace its petals as the picture passes.
         this.startItemOrbit(sprite, flower);
         this.landscape.grow(flower);
+        if (this.landscape.reducedMotion) {
+            // First let the landscape copy the incoming petals.
+            paintBloomPetals(this, flower, flower.bloom, Math.PI * 2, false);
+        }
 
         // Add a new item if any remain in the pool
         this.spawnItemFromPool();
 
         // Check if the game is complete
         this.checkForCompletion();
-
-        console.log('Correct! 🎉');
     }
 
     onWrongMatch(sprite, flower, itemData) {
         if (sprite.platform) {
-            sprite.platform.land();
+            if (sprite.platform.held) sprite.platform.land();
+        } else if (this.landscape.reducedMotion) {
+            sprite.setPosition(itemData.originalX, itemData.originalY);
+            sprite.glowEffect?.setPosition(sprite.x, sprite.y);
         } else {
+            this.tweens.killTweensOf(sprite);
             this.tweens.add({
                 targets: sprite,
                 x: itemData.originalX,
                 y: itemData.originalY,
                 duration: 300,
-                ease: 'Back.easeOut'
+                ease: 'Back.easeOut',
+                onUpdate: () => sprite.glowEffect?.setPosition(sprite.x, sprite.y)
             });
         }
 
-        // Flash the flower red and shrink the letter before restoring it
+        // A slight dip keeps the letter readable throughout another try.
         if (flower && flower.sprite) {
-            flower.sprite.setTint(0xff0000);
+            flower.sprite.setTint(0xffb67d);
             this.time.delayedCall(300, () => {
                 flower.sprite.clearTint();
             });
@@ -298,8 +254,6 @@ export default class Game extends Phaser.Scene {
         if (flower && flower.letterText) {
             this.playLetterShrink(flower.letterText);
         }
-
-        console.log('Try again!');
     }
 
     createFlowerBackground(sidebarWidth, height) {
@@ -353,28 +307,20 @@ export default class Game extends Phaser.Scene {
             letterText.setOrigin(0.5, 0.5);
             // Keep letters above all sprites and graphics
             letterText.setDepth(1000);
-            letterText.setInteractive({ useHandCursor: true });
-            letterText.on('pointerover', () => this.playLetterPulse(letterText));
-            letterText.on('pointerout', () => this.resetLetterScale(letterText));
-
-            // Store flower data
-            this.flowers.push({
-                ...bloom,
-                letter: letters[i],
-                letterText
-            });
+            const flower = { ...bloom, letter: letters[i], letterText };
+            this.flowers.push(flower);
         }
     }
 
     playLetterPulse(letterText) {
-        if (!letterText) return;
+        if (!letterText || this.landscape.reducedMotion) return;
         this.tweens.killTweensOf(letterText);
         letterText.setScale(1);
 
         letterText.pulseTween = this.tweens.add({
             targets: letterText,
-            scale: 2,
-            duration: 280,
+            scale: 1.25,
+            duration: 225,
             ease: 'Sine.easeInOut',
             yoyo: true,
             onComplete: () => {
@@ -385,14 +331,14 @@ export default class Game extends Phaser.Scene {
     }
 
     playLetterShrink(letterText) {
-        if (!letterText) return;
+        if (!letterText || this.landscape.reducedMotion) return;
         this.tweens.killTweensOf(letterText);
 
         this.tweens.add({
             targets: letterText,
-            scale: 0,
-            duration: 220,
-            ease: 'Back.easeIn',
+            scale: 0.78,
+            duration: 180,
+            ease: 'Sine.easeInOut',
             yoyo: true,
             onComplete: () => {
                 letterText.setScale(1);
@@ -401,7 +347,7 @@ export default class Game extends Phaser.Scene {
     }
 
     resetLetterScale(letterText) {
-        if (!letterText) return;
+        if (!letterText || this.landscape.reducedMotion) return;
         this.tweens.killTweensOf(letterText);
         letterText.setScale(1);
     }
@@ -435,38 +381,6 @@ export default class Game extends Phaser.Scene {
         }
     }
 
-    playItemVoice(letter, name, wordOnly) {
-        if (!this.sound) return;
-
-        const letterKey = `voice_letter_${letter}`;
-        const wordKey = `voice_${letter}_${name}`;
-
-        const letterLoaded = !wordOnly && this.cache.audio.exists(letterKey);
-        const wordLoaded = this.cache.audio.exists(wordKey);
-
-        if (!letterLoaded && !wordLoaded) return;
-
-        const playWord = () => {
-            if (!wordLoaded) return;
-            const wordSound = this.sound.add(wordKey, { volume: VOICE_DEFAULT_VOLUME });
-            wordSound.once('complete', () => {
-                wordSound.destroy();
-            });
-            wordSound.play();
-        };
-
-        if (letterLoaded) {
-            const letterSound = this.sound.add(letterKey, { volume: VOICE_DEFAULT_VOLUME });
-            letterSound.once('complete', () => {
-                letterSound.destroy();
-                playWord();
-            });
-            letterSound.play();
-        } else {
-            playWord();
-        }
-    }
-
     spawnItemFromPool() {
         if (!this.remainingItemPool || this.remainingItemPool.length === 0) return;
         if (!this.spawnBounds) return;
@@ -496,7 +410,7 @@ export default class Game extends Phaser.Scene {
             platform.board(item);
         }
         item.on('pointerdown', () => {
-            this.playItemVoice(nextItem.letter, nextItem.name, nextItem.targets.length > 1);
+            this.voice.speak(nextItem.letter, nextItem.name, nextItem.targets.length > 1);
         });
 
         this.items.push({
@@ -579,6 +493,10 @@ export default class Game extends Phaser.Scene {
             2,
             (Math.max(item.displayWidth, item.displayHeight) * 2) / glowSize
         );
+        if (this.landscape.reducedMotion) {
+            glow.setScale(1.18).setAlpha(0.66);
+            return;
+        }
         glow.setScale(0);
         this.tweens.add({
             targets: glow,
@@ -812,19 +730,16 @@ export default class Game extends Phaser.Scene {
     returnToMenu() {
         this.clearBackHold(this.backButtonBg);
         this.activeOrbiters = [];
-        if (this.music) {
-            this.music.stop();
-        }
         this.scene.start('Menu');
     }
 
     cleanupScene() {
+        this.voice.stop();
         this.landscape.destroy();
         this.clearBackHold(this.backButtonBg);
         this.activeOrbiters = [];
-        if (this.music) {
-            this.music.stop();
-        }
+        this.music?.destroy();
+        this.music = null;
     }
 
     updateSliderKnob(volume) {
@@ -834,9 +749,7 @@ export default class Game extends Phaser.Scene {
 
     createInstructionText() {
         const padding = 16;
-        const instructions = this.activeLetters.some(sound => sound.length > 1)
-            ? 'Drag each picture to a matching sound'
-            : 'Drag the glowing items to the letters';
+        const instructions = 'Drag or tap a picture, then its flower';
         const instruction = this.add.text(
             padding,
             8,

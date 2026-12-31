@@ -143,7 +143,7 @@ function arrangePetals(style) {
     });
 }
 
-export function paintBloomPetals(scene, flower, bloom, travelledAngle) {
+export function paintBloomPetals(scene, flower, bloom, travelledAngle, animate = true) {
     if (flower.bloom !== bloom) return;
 
     while (bloom.upcoming.length && bloom.upcoming[0].afterAngle <= travelledAngle) {
@@ -154,6 +154,10 @@ export function paintBloomPetals(scene, flower, bloom, travelledAngle) {
         }
         for (const petal of slot.outgoing) {
             flower.petals.splice(flower.petals.indexOf(petal), 1);
+            if (!animate) {
+                petal.sprite.destroy();
+                continue;
+            }
             scene.tweens.killTweensOf(petal.sprite);
             scene.tweens.add({
                 targets: petal.sprite,
@@ -164,7 +168,7 @@ export function paintBloomPetals(scene, flower, bloom, travelledAngle) {
                 onComplete: () => petal.sprite.destroy()
             });
         }
-        addPetal(scene, flower, slot, true);
+        addPetal(scene, flower, slot, animate);
     }
 }
 
