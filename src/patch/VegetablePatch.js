@@ -35,14 +35,13 @@ export default class VegetablePatch extends Landscape {
         bed.ctx.translate(0, 668);
         paintSoil(bed.ctx, this.seed);
         bed.texture.refresh();
-        const labels = new Map();
+        this.labels = new Map();
         for (const row of this.plan.rows) {
             const layer = this.canvas(92, 100, row.x - 46, 575, -5.75);
-            rowMarker(layer.ctx, row, this.art, this.seed ^ Math.round(row.x * 1031));
-            layer.texture.refresh();
-            labels.set(row, layer.image);
+            this.labels.set(row, layer);
+            this.markRow(row, row.cultivar);
         }
-        for (const plot of this.plan.plots) this.addPlant(plot, labels.get(plot.row));
+        for (const plot of this.plan.plots) this.addPlant(plot, this.labels.get(plot.row)?.image);
         this.updateSoil = soilLife(this);
         this.birds = createBirds(scene, offsetX, gardenRandom(this.seed ^ 0x02cb9d4a),
             this.reducedMotion, feederPath(this.plan.setting));
@@ -64,6 +63,16 @@ export default class VegetablePatch extends Landscape {
         const image = this.scene.add.image(this.offsetX + x, y, key)
             .setDepth(depth).setOrigin(0).setScale(1 / this.paintScale);
         return { image, texture, ctx: texture.context };
+    }
+
+    markRow(row, cultivar) {
+        const layer = this.labels.get(row);
+        layer.image.setAlpha(1);
+        if (layer.cultivar === cultivar) return;
+        layer.ctx.clearRect(0, 0, 92, 100);
+        rowMarker(layer.ctx, { ...row, cultivar }, this.art, this.seed ^ Math.round(row.x * 1031));
+        layer.texture.refresh();
+        layer.cultivar = cultivar;
     }
 
     addPlant(plot, label) {
@@ -242,6 +251,7 @@ export default class VegetablePatch extends Landscape {
         for (const [bed, plant] of this.plants) {
             if (bed.companion) continue;
             const plot = nextSowing(bed, this.season);
+            if (plot.row && route) this.markRow(plot.row, plot.cultivar);
             if (plot !== bed) {
                 plant.plot = plot;
                 plant.crop = makeCrop(plot, this.art);
@@ -370,6 +380,7 @@ export default class VegetablePatch extends Landscape {
         this.visitors?.destroy();
         this.birds.destroy();
         this.plants.clear();
+        this.labels.clear();
         this.art = null;
         super.destroy();
         this.textures.length = 0;

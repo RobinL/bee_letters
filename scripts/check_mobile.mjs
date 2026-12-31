@@ -6,7 +6,8 @@ import { preview } from 'vite';
 import { pictureTray } from '../src/roundMemory.js';
 import { playLayout } from '../src/playLayout.js';
 import { closeView } from '../src/garden/explore.js';
-import { packetLayout, packetSide } from '../src/patch/packets.js';
+import { packetLayout } from '../src/patch/packets.js';
+import { rabbitSide } from '../src/patch/harvest.js';
 
 const round = {
     letters: ['s', 'a', 't'], seed: 2028684706, ending: 'orchard',
@@ -79,7 +80,7 @@ async function checkPatch(page) {
 
     // Reduced motion advances the magnified plant one stage per tap.
     // The glass is opposite the packet when there is room for only one.
-    const side = packetSide(saved.seed);
+    const side = rabbitSide(saved.seed);
     const x = 672 - side * 348;
     const glass = () => page.screenshot({ clip: {
         x: canvas.x + canvas.width * (x - 90) / layout.width,

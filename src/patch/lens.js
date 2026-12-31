@@ -23,7 +23,7 @@ function circle(ctx, r) {
 function frame(ctx, side) {
     const bronze = ['#8b5a35', '#fff5ae', '#d6ac58', '#986039', '#ffdf8b', '#996339'];
     ctx.save();
-    ctx.rotate(side * -0.87);
+    ctx.rotate(side * -0.78);
     ctx.lineWidth = 2;
     ctx.strokeStyle = '#6e4226';
     for (const [top, length, w, colours] of [
@@ -112,7 +112,7 @@ export function createLens(patch, side) {
         hide() { image.setVisible(false); },
         tap(px, py) {
             if (!image.visible || Math.abs(px - 672) <= 130 || (Math.hypot(px - x, py - y) > 152 &&
-                Math.hypot(px - x - side * 157, py - y - 132) > 46)) return false;
+                Math.hypot(px - x - side * 144, py - y - 146) > 46)) return false;
             if (patch.reducedMotion) {
                 step = (step + 1) % 4;
                 paint([1, 0.24, 0.6, 0.8][step]);

@@ -1,5 +1,4 @@
 import { createLens } from './lens.js';
-import { gardenRandom } from '../garden/planting.js';
 
 // These are the foods in the child's basket, including the colour
 // varieties. Use the same UK names and lower case as the sound pictures.
@@ -82,13 +81,10 @@ export function packetLayout({ portrait, garlandY }, side) {
     return { awardY, cards };
 }
 
-export function packetSide(seed) {
-    return gardenRandom(seed ^ 0xd28fc3ab)() > 0.5 ? 1 : -1;
-}
-
 export function createPackets(patch) {
     let entries = packetsFor(patch.plants.values());
-    const side = packetSide(patch.seed);
+    // Leave the larger glass on the side with the smaller visitor.
+    const side = patch.harvest.side;
     const layers = [];
     const paper = patch.art('envelope');
     // Start with the same root that demonstrates picking.
