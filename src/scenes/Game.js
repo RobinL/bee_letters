@@ -9,6 +9,7 @@ import {
     VOICE_DEFAULT_VOLUME
 } from '../config.js';
 import { getRoundPictures } from '../phonicsRound.js';
+import { createRoundControls } from '../roundControls.js';
 import { createMatching } from '../matching.js';
 import { createVoice } from '../voice.js';
 import { selectedMap } from '../maps.js';
@@ -21,8 +22,6 @@ export default class Game extends Phaser.Scene {
     constructor() {
         super('Game');
         this.activeOrbiters = []; // Track orbiting pictures
-        this.backHoldTimer = null;
-        this.backHoldTriggered = false;
     }
 
     create() {
@@ -68,30 +67,8 @@ export default class Game extends Phaser.Scene {
         // Start background music
         this.startMusic();
 
-        // Shared layout for the top-right controls
-        const controlWidth = 140;
-        const controlHeight = 38;
-        const controlY = 36;
-        const rightMargin = 16;
-        const gap = 12;
-        const backX = width - rightMargin - controlWidth / 2;
-        const volumeX = backX - controlWidth - gap;
-
-        // Create volume slider UI (to the left)
-        this.createVolumeSlider(width, height, {
-            cardX: volumeX,
-            cardY: controlY,
-            cardWidth: controlWidth,
-            cardHeight: controlHeight
-        });
-
-        // Navigation back to the menu (top-right)
-        this.createBackButton(width, {
-            x: backX,
-            y: controlY,
-            width: controlWidth,
-            height: controlHeight
-        });
+        this.controls = createRoundControls(this, this.music);
+        document.getElementById('game-container').classList.add('playing');
 
         // Show the instructions above the top flower until the first match
         this.instructionText = this.createInstructionText();
@@ -103,6 +80,7 @@ export default class Game extends Phaser.Scene {
     update(time, delta) {
         this.landscape.update(delta);
         this.matching.update(delta);
+        this.controls.update();
         // Update all orbiting pictures
         this.activeOrbiters = this.activeOrbiters.filter(orbitData => this.updateOrbitingItem(orbitData, delta));
     }
@@ -458,6 +436,7 @@ export default class Game extends Phaser.Scene {
 
         if (noActiveItems && noRemainingPool) {
             this.gameComplete = true;
+            this.controls.finish();
             this.showCompletionMessage();
         }
     }
@@ -528,223 +507,20 @@ export default class Game extends Phaser.Scene {
     startMusic() {
         // Start background music at low volume, looping
         this.music = this.sound.add('music', {
-            volume: MUSIC_DEFAULT_VOLUME,
+            volume: this.registry.get('musicVolume') ?? MUSIC_DEFAULT_VOLUME,
             loop: true
         });
         this.music.play();
     }
 
-    createVolumeSlider(width, height, layout = {}) {
-        const sliderWidth = 90;
-        const sliderHeight = 10;
-
-        const cardX = layout.cardX ?? (width - 100);
-        const cardY = layout.cardY ?? 30;
-        const cardWidth = layout.cardWidth ?? sliderWidth + 140;
-        const cardHeight = layout.cardHeight ?? 46;
-
-        const cardLeft = cardX - cardWidth / 2;
-        const iconX = cardLeft + 18;
-        const sliderX = cardLeft + 44; // start of the track/fill
-        const sliderCenterY = cardY;
-        this.sliderPosition = { x: sliderX, y: sliderCenterY, width: sliderWidth };
-
-        // Warm parchment card behind controls to match the back button styling
-        this.volumeBg = this.add.rectangle(
-            cardX,
-            cardY,
-            cardWidth,
-            cardHeight,
-            0xfff7e6,
-            0.96
-        );
-        this.volumeBg.setDepth(180);
-        this.volumeBg.setStrokeStyle(2, 0xd9b26f, 1);
-
-        // Volume icon (speaker emoji as text)
-        this.volumeIcon = this.add.text(iconX, sliderCenterY, '🔊', {
-            fontSize: '20px',
-            fontFamily: 'Andika, Arial, sans-serif',
-            color: '#8b4513'
-        });
-        this.volumeIcon.setOrigin(0.5, 0.5);
-        this.volumeIcon.setDepth(200);
-        this.volumeIcon.setInteractive({ useHandCursor: true });
-
-        // Click icon to mute/unmute
-        this.volumeIcon.on('pointerdown', () => {
-            if (this.music.volume > 0) {
-                this.lastVolume = this.music.volume;
-                this.music.setVolume(0);
-                this.volumeIcon.setText('🔇');
-                this.updateSliderKnob(0);
-            } else {
-                const vol = this.lastVolume || MUSIC_DEFAULT_VOLUME;
-                this.music.setVolume(vol);
-                this.volumeIcon.setText('🔊');
-                this.updateSliderKnob(vol);
-            }
-        });
-
-        // Slider background (track)
-        this.sliderTrack = this.add.rectangle(
-            sliderX + sliderWidth / 2,
-            sliderCenterY,
-            sliderWidth,
-            sliderHeight,
-            0xd9b26f,
-            0.4
-        );
-        this.sliderTrack.setDepth(200);
-
-        // Slider fill (shows current volume)
-        this.sliderFill = this.add.rectangle(
-            sliderX,
-            sliderCenterY,
-            sliderWidth * MUSIC_DEFAULT_VOLUME,
-            sliderHeight,
-            0x94c973,
-            0.95
-        );
-        this.sliderFill.setOrigin(0, 0.5);
-        this.sliderFill.setDepth(201);
-
-        // Slider knob
-        this.sliderKnob = this.add.circle(
-            sliderX + sliderWidth * MUSIC_DEFAULT_VOLUME,
-            sliderCenterY,
-            10,
-            0xfff7e6,
-            1
-        );
-        this.sliderKnob.setDepth(202);
-        this.sliderKnob.setStrokeStyle(2, 0xd9b26f, 1);
-        this.sliderKnob.setInteractive({ useHandCursor: true, draggable: true });
-
-        // Store slider bounds for drag calculation
-        this.sliderBounds = {
-            x: sliderX,
-            width: sliderWidth
-        };
-
-        // Handle knob drag
-        this.input.on('drag', (pointer, gameObject, dragX, dragY) => {
-            if (gameObject === this.sliderKnob) {
-                // Clamp to slider bounds
-                const minX = this.sliderBounds.x;
-                const maxX = this.sliderBounds.x + this.sliderBounds.width;
-                const clampedX = Phaser.Math.Clamp(dragX, minX, maxX);
-
-                // Update knob position
-                this.sliderKnob.x = clampedX;
-
-                // Calculate volume (0-1)
-                const volume = (clampedX - minX) / this.sliderBounds.width;
-
-                // Update fill width
-                this.sliderFill.width = this.sliderBounds.width * volume;
-
-                // Set music volume
-                this.music.setVolume(volume);
-
-                // Update icon
-                this.volumeIcon.setText(volume > 0 ? '🔊' : '🔇');
-            }
-        });
-
-        // Click on track to set volume
-        this.sliderTrack.setInteractive({ useHandCursor: true });
-        this.sliderTrack.on('pointerdown', (pointer) => {
-            const volume = (pointer.x - this.sliderBounds.x) / this.sliderBounds.width;
-            const clampedVolume = Phaser.Math.Clamp(volume, 0, 1);
-
-            this.music.setVolume(clampedVolume);
-            this.updateSliderKnob(clampedVolume);
-            this.volumeIcon.setText(clampedVolume > 0 ? '🔊' : '🔇');
-        });
-    }
-
-    createBackButton(width, layout = {}) {
-        const buttonWidth = layout.width ?? 120;
-        const buttonHeight = layout.height ?? 36;
-        const containerX = layout.x ?? width - 100;
-        const containerY = layout.y ?? 30;
-
-        const container = this.add.container(containerX, containerY);
-        const bg = this.add.rectangle(0, 0, buttonWidth, buttonHeight, 0xfff7e6, 0.95);
-        bg.setStrokeStyle(2, 0xd9b26f, 1);
-        const label = this.add.text(0, 0, 'Back (hold)', {
-            fontSize: '14px',
-            fontFamily: 'Andika, Arial, sans-serif',
-            color: '#8b4513'
-        });
-        label.setOrigin(0.5);
-
-        const hitZone = this.add.zone(0, 0, buttonWidth, buttonHeight);
-        hitZone.setOrigin(0.5);
-        hitZone.setInteractive({ useHandCursor: true });
-
-        container.add([bg, label, hitZone]);
-        container.setSize(buttonWidth, buttonHeight);
-        container.setDepth(205);
-
-        hitZone.on('pointerdown', () => this.startBackHold(bg));
-        hitZone.on('pointerup', () => this.releaseBackHold(bg));
-        hitZone.on('pointerout', () => this.clearBackHold(bg));
-
-        this.backButtonBg = bg;
-    }
-
-    startBackHold(bg) {
-        this.clearBackHold(bg, false);
-        this.backHoldTriggered = false;
-        if (bg) {
-            bg.setFillStyle(0xffe6b8, 0.98);
-        }
-        this.backHoldTimer = this.time.delayedCall(600, () => {
-            this.backHoldTriggered = true;
-            this.returnToMenu();
-        });
-    }
-
-    releaseBackHold(bg) {
-        const alreadyTriggered = this.backHoldTriggered;
-        this.clearBackHold(bg);
-        if (!alreadyTriggered) {
-            this.returnToMenu();
-        }
-    }
-
-    clearBackHold(bg, resetColor = true) {
-        if (this.backHoldTimer) {
-            this.backHoldTimer.remove(false);
-            this.backHoldTimer = null;
-        }
-        this.backHoldTriggered = false;
-        if (bg && resetColor) {
-            bg.setFillStyle(0xfff7e6, 0.95);
-            bg.setAlpha(1);
-        }
-    }
-
-    returnToMenu() {
-        this.clearBackHold(this.backButtonBg);
-        this.activeOrbiters = [];
-        this.scene.start('Menu');
-    }
-
     cleanupScene() {
         this.voice.stop();
         this.landscape.destroy();
-        this.clearBackHold(this.backButtonBg);
+        this.controls.destroy();
+        document.getElementById('game-container').classList.remove('playing');
         this.activeOrbiters = [];
         this.music?.destroy();
         this.music = null;
-    }
-
-    updateSliderKnob(volume) {
-        this.sliderKnob.x = this.sliderBounds.x + this.sliderBounds.width * volume;
-        this.sliderFill.width = this.sliderBounds.width * volume;
     }
 
     createInstructionText() {
@@ -755,7 +531,7 @@ export default class Game extends Phaser.Scene {
             8,
             instructions,
             {
-                fontSize: '18px',
+                fontSize: '20px',
                 fontFamily: 'Andika, Arial, sans-serif',
                 fill: '#4b2e1f',
                 align: 'left'

@@ -93,6 +93,31 @@
             font: 20px/1 system-ui, sans-serif;
         }
 
+        /* In a round, keep the whole riverbank available to little fingers. */
+        .playing .mobile-fullscreen:not([hidden]) {
+            left: max(4px, env(safe-area-inset-left));
+            right: auto;
+            bottom: max(4px, env(safe-area-inset-bottom));
+            align-items: flex-start;
+        }
+
+        .playing #fullscreen-toggle {
+            justify-content: center;
+            width: 44px;
+            padding: 0;
+            border-radius: 50%;
+            background: #fff8e9db;
+            box-shadow: none;
+        }
+
+        .playing #fullscreen-label {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+        }
+
         .fullscreen-help {
             max-width: 290px;
         }

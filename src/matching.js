@@ -56,7 +56,6 @@ export function createMatching(scene, radius) {
     // Phaser starts a drag on press, even for a tap. Keep the selection
     // only if the finger stayed close throughout that particular gesture.
     scene.input.on('dragstart', (pointer, sprite) => {
-        if (sprite === scene.sliderKnob) return;
         sprite.wasPicked = picked?.sprite === sprite;
         sprite.moved = false;
         select(null);
@@ -65,13 +64,11 @@ export function createMatching(scene, radius) {
         sprite.setDepth(90);
     });
     scene.input.on('drag', (pointer, sprite, x, y) => {
-        if (sprite === scene.sliderKnob) return;
         if (pointer.getDistance() > 18) sprite.moved = true;
         sprite.setPosition(x, y);
         sprite.glowEffect?.setPosition(x, y);
     });
     scene.input.on('dragend', (pointer, sprite) => {
-        if (sprite === scene.sliderKnob) return;
         const item = scene.items.find(i => i.sprite === sprite);
         if (!item) return;
         sprite.setDepth(0);
