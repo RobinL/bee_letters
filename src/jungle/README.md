@@ -1,4 +1,4 @@
-# Amazon jungle
+# Amazon river, Forest creek and Deep canopy
 
 ## Implementation and verification plan
 
@@ -12,12 +12,28 @@
 8. Pass a rain shower over the river and let the sun set. Check the first crossing, night lighting and the switch back to day.
 9. Write the selected sounds in fireflies. Trace a loop and a dotted i with separate touches and check that the word and sound recordings never overlap.
 10. Leave during growth, play a fresh round, and check the original garden. Run `npm test`, `npm run build` and `npm run build:offline`.
+11. Open each play link from the [main README](../../README.md) in a fresh tab. Check that the game loads only the chosen background, nine pictures and the matching voices. Play again and check for nine different starter words.
+12. Lift a lily pad’s picture from the rim and a basket’s picture from the weave. Release over a wrong answer. Check that each picture meets its moving support on the return journey.
+13. Compare the egg, tadpole and frog stages with the caterpillar, chrysalis and butterfly stages. Check that a tap on the completed creek calls the fish, and a tap in the glade calls the butterflies.
+14. Try **Back**, change only the place and start again. Check all three sounds are unchanged, then use **Clear** and try a full round with new sounds. Repeat with reduced motion.
 
 ## How the jungle varies
 
-Run `planJungle(numberOfPictures, seed)` to reproduce the layout. The result holds the opening scene, the skylight between the trees and one reward per picture. Each patch has its own seed. The river, animal visits, pollinators and drifting petals draw from separate random streams. Playing faster changes which plants grow together without changing the mature layout.
+Run `planJungle(numberOfPictures, seed, background)` with `river`, `creek` or `canopy` to reproduce the layout. For the last two, pass the result and seed to `wetlandPlan` or `forestPlan` respectively. The result holds the opening scene, the skylight between the trees and one reward per picture. Each patch has its own seed. The river, animal visits, pollinators and drifting petals draw from separate random streams. Playing faster changes which plants grow together without changing the mature layout.
 
-The 1344 × 768 river painting and 49 WebP cutouts in `src/assets/images/jungle` were made with the built-in image generator. The painting stays fixed so the falls, the shoreline and the five log positions always line up. The changing frame around it is drawn in the game.
+The three 1344 × 768 paintings and 49 WebP cutouts in `src/assets/images/jungle` were made with the built-in image generator. Each background stays fixed. The game draws and animates the changing vegetation, lighting and wildlife around it.
+
+The season in `seasons.js` connects the width of the canopy opening, the dominant plants, the light and the timing of the rain. Each place remembers its previous seed in the Phaser registry to avoid consecutive rounds with the same season. Macaws, egrets or parakeets cross in a seeded formation. A clearing sky can bring them back after the shower.
+
+### Forest creek
+
+`backwater.js` reflects broken strips of the painted roots in the water. Pockets of frogbit spread on runners along the sides. `wetland.js` plants the banks in drifts of reeds and flowers. The dragonfly follows a live point on a bending stem. The five Victoria leaves in `rafts.js` lean in the current and lift when a picture leaves. `tadpoles.js` scores nursery sites against their full reach and the resting places of the adult frogs.
+
+### Deep canopy
+
+`swings.js` suspends each picture in a woven basket, with the ends of the vines following the moving rim. Two ridges of tree ferns frame the clearing. `forest.js` replaces the water plants with epiphytes and mushrooms. The gills glow when spores rise and at dusk. `butterflies.js` plans flight paths around the earlier arrivals, then finds separate flowers for the adults to sleep on. Reduced motion selects a still frame with space between their wings.
+
+### Shared planting and river life
 
 - **Overhead** — The gap between the tree crowns sets the angle and spread of the light in `light.js`. Narrow gaps support a flowering garland. `canopy.js` grows branches from the painted trunks. Bark, lichen, the animal's feet and a procession of leafcutter ants follow the same curve. `lianas.js` trails fruit, tendrils, queen’s wreath, orchids and flame vines from two intertwined stems.
 - **On the bank** — The planner reserves space for the first passionflower and animal families, then fills the remaining gaps. The first flower opens the actual petals of the matched letter. `flora.js` and `flowers.js` build fronds one leaflet at a time, spread the stamens of powder puffs and open the overlapping bracts of torch ginger. Two frog landings share a clear stretch of water away from the first flower.
@@ -46,7 +62,7 @@ Each of the five logs follows a shared current with a smaller individual drift. 
 
 Each animal has a timed movement cycle with pauses. Painted head and body layers rotate around a species-specific neck joint. Family members share a clock, so a youngster can jump towards a parent as it leans down. Branch hops use the same curve that draws the branch, and frog jumps end with ripples around the landing pad. Reduced motion holds all the logs and animals still.
 
-After the last match, petals from the final letter tumble from the canopy. Tap the canopy for another shower or tap the water to draw the tetras to a ripple. Tap a resting animal to see it respond. These movements wait until the pictures are gone. With reduced motion the animals stay still, the rainbow is static and you can still switch the lighting, replay pictures and trace the lights.
+During play, tap a resting animal or an empty patch of water. The picture and flower hit areas take priority. After the last match, petals from the final letter tumble from the canopy. Tap the canopy for another shower or tap the water to draw the tetras to a ripple. With reduced motion the animals stay still, the rainbow is static and you can still switch the lighting, replay pictures and trace the lights.
 
 To verify, start a jungle round and drag from the log itself. Release over water, an incorrect flower, then the right one. Check the glow and the returning picture stay together. Complete the round, watch the last logs disappear and try the three taps described above. Start another round, then hold the exit control while the plants are still growing and check the original garden. Repeat with reduced motion.
 
@@ -56,4 +72,4 @@ Run `node --test --test-isolation=none` for individual test names and `npm run b
 
 ## Adding a map
 
-Register its preview art and landscape class in `src/maps.js` and include its artwork folder in the Vite configuration. The menu loads the preview textures first. The preloader reuses them when it loads the rest of the selected map. The game calls `grow(flower)` once per correct answer, `update(delta)` each frame and `destroy()` on shutdown.
+Register its preview art and landscape class in `src/maps.js` and include its artwork folder in the Vite configuration. The menu loads the preview textures first. The preloader reuses them when it loads the rest of the selected map. The game calls `grow(flower, picture)` once per correct answer, `update(delta)` each frame and `destroy()` on shutdown.
