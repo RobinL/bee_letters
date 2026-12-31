@@ -7,7 +7,10 @@ import bee1 from '../assets/images/bees/bee_1.png';
 import bee2 from '../assets/images/bees/bee_2.png';
 import flowerBg from '../assets/images/background/flower_background.png';
 
-const gardenArt = import.meta.glob('../assets/images/garden/*.webp', {
+const gardenArt = import.meta.glob([
+    '../assets/images/garden/*.webp',
+    '!../assets/images/garden/{ground,shed,greenhouse,gate,birdhouse,trunk}.webp'
+], {
     eager: true,
     import: 'default'
 });

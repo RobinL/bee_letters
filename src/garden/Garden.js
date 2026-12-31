@@ -42,12 +42,11 @@ export default class Garden {
         this.offsetX = offsetX;
         this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         const seed = Math.floor(Math.random() * 4294967296);
-        this.random = gardenRandom(seed);
-        this.plan = planGarden(total, this.random);
+        this.plan = planGarden(total, gardenRandom(seed));
         this.answered = 0;
         this.textures = [];
         this.growing = [];
-        scene.add.image(offsetX, 0, 'garden-ground').setOrigin(0).setDepth(-6);
+        scene.add.image(offsetX, 0, 'garden-cottage').setOrigin(0).setDepth(-6);
         // Flights must never advance the random stream used for future plants.
         this.wildlife = createWildlife(scene, offsetX, GARDEN_WIDTH, GARDEN_HEIGHT,
             gardenRandom(seed ^ 0x7f71b9cd), this.reducedMotion);
@@ -56,49 +55,55 @@ export default class Garden {
     grow(flower) {
         const patches = this.plan[this.answered++];
         const progress = this.answered / this.plan.length;
-        const paintBloom = copyBloom(this.scene.textures, flower.bloom);
+        const bloom = copyBloom(this.scene.textures, flower.bloom);
         if (!this.reducedMotion) {
-            const { x, y } = patches[0];
+            const { x, y } = patches[0].kind === 'bough' ? { x: 86, y: 45 } : patches[0];
             carryPetal(this.scene, flower, this.offsetX + x, Math.min(y, GARDEN_HEIGHT - 30));
         }
         patches.forEach((patch, i) => {
-            this.plant(patch, paintBloom, progress, 580 + i * 180);
+            this.plant(patch, bloom, progress, 580 + i * 145);
         });
-        if (progress === 1) revealPond(this.scene, this.offsetX, this.reducedMotion, this.random);
+        if (progress === 1) {
+            const { seed, accent } = patches[0];
+            revealPond(this.scene, this.offsetX, this.reducedMotion, gardenRandom(seed), accent);
+        }
     }
 
-    plant(patch, paintBloom, progress, delay) {
+    plant(patch, bloom, progress, delay) {
         const { scene, offsetX } = this;
-        const { x, y, bed, kind } = patch;
+        const { x, y, kind, height, width } = patch;
         const art = name => scene.textures.get(`garden-${name}`).getSourceImage();
-        const { paint, perch } = makePatch(patch, this.random, art, paintBloom);
+        const { paint, perch } = makePatch(patch, art, bloom);
         // Only upload this small rectangle while the plant is growing. Once it
         // matures Phaser draws it as a single, static, non-interactive image.
-        const left = Math.max(0, Math.floor(x - 146));
-        const right = Math.min(GARDEN_WIDTH, Math.ceil(x + 146));
-        const top = Math.max(0, Math.floor(y - (bed === 'side' ? 186 : 250)));
-        const bottom = Math.min(GARDEN_HEIGHT, Math.ceil(y + 24));
+        const bough = kind === 'bough';
+        const margin = kind === 'pots' ? 196 : Math.max(142, width / 2 + 65);
+        const left = Math.max(0, Math.floor(x - margin));
+        const right = bough ? 365 : Math.min(GARDEN_WIDTH, Math.ceil(x + margin));
+        const top = Math.max(0, Math.floor(y - Math.max(215, height + 38)));
+        const bottom = bough ? 248 : Math.min(GARDEN_HEIGHT, Math.ceil(y + 24));
         const key = `garden-patch-${this.textures.length}`;
         const texture = scene.textures.createCanvas(key, right - left, bottom - top);
         this.textures.push(key);
-        const feature = kind === 'hive' || kind === 'toadstool';
+        const feature = ['hive', 'toadstool', 'pots', 'bough'].includes(kind);
+        const depth = kind === 'visitor' ? -4.1 : -5 + y / GARDEN_HEIGHT;
         scene.add.image(offsetX + left, top, key).setOrigin(0)
-            .setDepth(feature ? -3.9 : -5 + y / GARDEN_HEIGHT);
+            .setDepth(feature ? -3.9 : depth);
         const ctx = texture.context;
-        ctx.imageSmoothingQuality = 'high';
         const render = t => {
+            ctx.imageSmoothingQuality = t === 1 ? 'high' : 'low';
             ctx.clearRect(0, 0, texture.width, texture.height);
             ctx.save();
             ctx.translate(x - left, y - top);
             paint(ctx, t);
             ctx.restore();
             texture.refresh();
-            if (t === 1) this.wildlife.visit(perch.x, perch.y, progress);
+            if (t === 1) this.wildlife.visit(perch.x, perch.y, progress, patch);
         };
         if (this.reducedMotion) {
             render(1);
         } else {
-            const duration = kind === 'tree' || kind === 'climber' ? 1860 : 1280;
+            const duration = ['tree', 'climber', 'bough'].includes(kind) || patch.web ? 2040 : 1470;
             this.growing.push({ render, elapsed: -delay, duration, nextFrame: 0 });
         }
     }

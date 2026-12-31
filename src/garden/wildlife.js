@@ -98,7 +98,35 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
     const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
     const clear = point => visitors.every(v => distance(v.to, point) > 90);
 
-    function visit(x, y, progress) {
+    // A brief shower as the bough reaches full flower. Keep the drift over
+    // the fence, well above the pictures even on a small screen.
+    function shedBlossom(patch) {
+        const cherry = patch.species === 'cherry';
+        const family = cherry || patch.species === 'rose' ? 'cosmos'
+            : patch.species === 'wisteria' ? 'flax' : 'daisy';
+        const pieces = Array.from({ length: 9 }, () => {
+            const x = cherry ? patch.x + (random() - 0.5) * patch.height * 0.58 : 35 + random() * (patch.width - 35);
+            const y = cherry ? patch.y - patch.height * (0.6 + random() * 0.26) : 21 + random() * 37;
+            const sprite = scene.add.image(offsetX + x, y, 'bloom-' + family + '-petal-' + choose([1, 2, 3]));
+            sprite.setScale((9 + random() * 6) / sprite.height).setDepth(-2).setAlpha(0);
+            return { sprite, x, y, delay: random() * 0.38, phase: random() * 6.28 };
+        });
+        scene.tweens.addCounter({
+            from: 0, to: 1, duration: 3900,
+            onUpdate(tween) {
+                for (const { sprite, x, y, delay, phase } of pieces) {
+                    const t = Math.max(0, Math.min(1, (tween.getValue() - delay) / 0.62));
+                    const wave = Math.sin(phase + t * 8);
+                    sprite.setPosition(offsetX + x + 41 * t + 16 * wave, y + 128 * t);
+                    sprite.setRotation(phase + t * 5 + wave).setAlpha(0.85 * Math.sin(t * Math.PI));
+                }
+            },
+            onComplete: () => pieces.forEach(({ sprite }) => sprite.destroy())
+        });
+    }
+
+    function visit(x, y, progress, patch) {
+        if (!reducedMotion && (patch.kind === 'bough' || patch.species === 'cherry')) shedBlossom(patch);
         // Keep flights along one border at a time, clear of the draggable pictures.
         x = Math.max(46, Math.min(x, width - 46));
         y = Math.max(62, Math.min(y - 18, height - 43));

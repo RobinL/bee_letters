@@ -1,119 +1,73 @@
-const leafColours = ['#899a53', '#a6ae61', '#748c4e', '#96a960', '#758b59'];
-
-function paintLeaf(ctx, { x, y, angle, size, colour }, growth) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle);
-    ctx.scale(size * growth, size * growth);
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.bezierCurveTo(-6, -6, -3, -10, 1, -15);
-    ctx.quadraticCurveTo(9, -5, 0, 0);
-    ctx.fillStyle = colour;
-    ctx.fill();
-    ctx.strokeStyle = '#495431b0';
-    ctx.lineWidth = 0.9;
-    ctx.stroke();
-    // A pale wash on the sunlit half and a fine pencilled midrib.
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(-1, -7, 1, -15);
-    ctx.quadraticCurveTo(9, -5, 0, 0);
-    ctx.fillStyle = '#fff4a430';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(-1, -7, 1, -13);
-    ctx.moveTo(0, -5);
-    ctx.lineTo(2.5, -8);
-    ctx.moveTo(0, -8);
-    ctx.lineTo(-2, -10);
-    ctx.lineWidth = 0.6;
-    ctx.stroke();
-    ctx.restore();
+// The same branching rules can follow a fence or form a canopy that reaches
+// into the scene. Blossom clusters hang vertically, regardless of branch angle.
+function raceme(brush, origin, length, type) {
+    const { shoot, stamp, head, range } = brush;
+    const dx = range(-9, 9);
+    const line = shoot(origin, { x: origin.x + dx, y: origin.y + length * 0.54 },
+        { x: origin.x + dx * 0.56, y: origin.y + length }, 1.5, 0.24);
+    const count = Math.ceil(length / 4.4);
+    for (let i = 0; i < count; i++) {
+        const t = (i + 1) / count;
+        const p = line(t);
+        const sign = i % 2 === 0 ? -1 : 1;
+        const size = range(11, 16) * (1.1 - t * 0.64);
+        if (type === 'wisteria') {
+            stamp('head-bluebell', p, size, { flip: sign < 0, anchorX: 0.1, anchorY: 0.1,
+                angle: sign * (t - 0.6), duration: 0.14 });
+        } else {
+            head('daisy', { ...p, x: p.x + sign * size * 0.33 }, size * 0.84);
+        }
+    }
 }
 
-// Sample the entire plant once, so leaves stay attached as the stem grows.
-export function makeClimber(random, width, height, paintBloom) {
-    const unit = Math.min(width / 110, height / 170);
-    const stems = [];
-    const leaves = [];
-    const blooms = [];
-    for (const side of [-1, 0, 1]) {
-        const reach = height * (side ? 0.64 + random() * 0.24 : 0.91);
-        const lean = width * (side * 0.3 + (random() - 0.5) * 0.1);
-        const wave = 6 + random() * 6;
-        const dir = random() < 0.5 ? -1 : 1;
-        const delay = side ? random() * 0.18 : 0;
-        const points = [];
-        const nodes = Math.round(reach / (17 * unit));
-        const firstBloom = 2 + Math.floor(random() * 2);
-        for (let i = 0; i <= nodes * 6; i++) {
-            const t = i / (nodes * 6);
-            const x = lean * Math.sin(t * 1.9) + dir * unit * 5 * Math.sin(t * wave);
-            const y = -reach * t;
-            const start = delay + t * 0.58;
-            points.push({ x, y, start });
-            if (!i || i % 6) continue;
-
-            for (const sign of [-1, 1]) {
-                leaves.push({
-                    x, y, start, angle: sign * (0.48 + random() * 0.94),
-                    size: unit * (0.73 + random() * 0.44),
-                    colour: leafColours[Math.floor(random() * leafColours.length)]
-                });
-            }
-            if ((i / 6 - firstBloom) % 3 === 0) {
-                blooms.push({ x, y, start: start + 0.08, diameter: unit * (16 + random() * 9) });
-            }
+function dress(brush, branch, count, type, hanging) {
+    const { leaf, head, range } = brush;
+    const step = hanging ? 3 : 2;
+    const first = Math.floor(range(1, step + 1));
+    for (let i = 0; i < count; i++) {
+        const t = (i + 0.7) / count;
+        const p = branch(t);
+        const size = range(19, 34) * (1 - 0.43 * t);
+        const angle = hanging ? Math.PI / 2 : 0;
+        for (const sign of [-1, 1]) {
+            leaf(type === 'rose' ? 'rose' : 'sprig', p, size, angle + sign * range(0.62, 1.28));
         }
-
-        const tip = points.at(-1);
-        for (let i = 1; i <= 18; i++) {
-            const r = unit * (6 - 0.26 * i);
-            points.push({
-                x: tip.x + dir * (6 * unit - r * Math.cos(i * 0.46)),
-                y: tip.y - r * Math.sin(i * 0.46),
-                start: tip.start + i * 0.01
-            });
+        if ((i - first) % step !== 0) continue;
+        if (type === 'rose') {
+            head('rose', { ...p, at: p.at + 0.13 }, range(19, 34), range(-0.5, 0.5));
+        } else if (type === 'honey' && !hanging) {
+            head('echo', { ...p, at: p.at + 0.12 }, range(18, 27));
+        } else if (hanging || p.y < -82) {
+            raceme(brush, p, range(39, hanging ? 94 : 61), type);
         }
-        stems.push(points);
     }
+}
 
-    return (ctx, growth) => {
-        if (growth <= 0) return;
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(-width / 2, -height, width, height);
-        ctx.clip();
-        ctx.lineCap = ctx.lineJoin = 'round';
-        for (const points of stems) {
-            if (growth <= points[0].start) continue;
-            ctx.beginPath();
-            ctx.moveTo(0, 0);
-            for (let i = 1; i < points.length; i++) {
-                const { x, y, start } = points[i];
-                if (start > growth) {
-                    const prev = points[i - 1];
-                    const t = (growth - prev.start) / (start - prev.start);
-                    ctx.lineTo(prev.x + t * (x - prev.x), prev.y + t * (y - prev.y));
-                    break;
-                }
-                ctx.lineTo(x, y);
-            }
-            ctx.strokeStyle = '#605232';
-            ctx.lineWidth = 2.6 * unit;
-            ctx.stroke();
-            ctx.strokeStyle = '#98934d';
-            ctx.lineWidth = 1.3 * unit;
-            ctx.stroke();
-        }
-        for (const leaf of leaves) {
-            if (growth > leaf.start) paintLeaf(ctx, leaf, Math.min(1, (growth - leaf.start) * 7));
-        }
-        for (const { x, y, start, diameter } of blooms) {
-            if (growth > start) paintBloom(ctx, x, y, diameter * Math.min(1, (growth - start) * 7));
-        }
-        ctx.restore();
-    };
+export function growClimber(brush, { width, height, species }) {
+    const { shoot, range } = brush;
+    for (const side of [-1, 0, 1]) {
+        const reach = height * (side ? range(0.69, 0.9) : 1);
+        const x = side * width * 0.43;
+        const base = { x: range(-12, 12), y: 0, at: Math.abs(side) * 0.08 };
+        const lower = shoot(base, { x: x * 0.67 + range(-24, 24), y: -reach * 0.33 },
+            { x: x * 0.84, y: -reach * 0.64 }, 3.4, 0.29, true);
+        const upper = shoot(lower(1), { x: x + range(-27, 27), y: -reach * 0.81 },
+            { x: x + range(-14, 14), y: -reach }, 2.1, 0.26);
+        dress(brush, lower, 5, species, false);
+        dress(brush, upper, 4, species, false);
+    }
+}
+
+export function growBough(brush, { width, species }) {
+    const { shoot, range } = brush;
+    const limb = shoot({ x: -8, y: range(20, 69) }, { x: width * 0.48, y: -22 },
+        { x: width * 0.72, y: range(15, 52) }, 8, 0.35, true);
+    for (let i = 0; i < 4; i++) {
+        const root = limb(0.05 + i * 0.306);
+        const length = range(61, 96);
+        const branch = shoot(root, { x: root.x + length * 0.55, y: root.y + range(-20, 20) },
+            { x: root.x + length, y: root.y + range(6, 53) }, 3.7, 0.24, true);
+        dress(brush, branch, 7, species, true);
+    }
+    dress(brush, limb, 13, species, true);
 }
