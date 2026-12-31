@@ -44,3 +44,16 @@ const config = {
 await document.fonts?.load('44px Andika').catch(() => {});
 const game = new Phaser.Game(config);
 setupMobileFullscreen();
+
+// A phone can finish resizing its viewport after the orientation event.
+// Read the actual container once it settles so both the drawing and touch
+// coordinates fit on the first turn to landscape, even on a slow frame.
+if (window.ResizeObserver) {
+    const observer = new ResizeObserver(() => {
+        if (!game.scale?.canvas) return;
+        game.scale.getParentBounds();
+        game.scale.refresh();
+    });
+    observer.observe(document.getElementById(config.parent));
+    game.events.once(Phaser.Core.Events.DESTROY, () => observer.disconnect());
+}
