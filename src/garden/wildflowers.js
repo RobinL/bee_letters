@@ -155,6 +155,7 @@ function hearts(brush, images, width, height, x, y) {
         const side = i ? -sign : sign;
         const h = i ? height * range(0.61, 0.77) : height;
         const base = { x: x - side * reach * range(0, 0.26), y, at: i * 0.12 };
+        brush.pivot(base, h);
         const elbow = { x: x - side * reach * range(0.51, 0.77), y: y - h * 0.82 };
         const stem = shoot(base, { x: x - side * reach * range(0.82, 1.08), y: y - h * 0.63 },
             elbow, Math.max(1.55, h * 0.015), 0.38);
@@ -202,6 +203,7 @@ export function wildflowers(brush, type, width, height, x = 0, y = 0) {
         const room = width / 2 + 27 - Math.abs(dx + wind);
         const d = Math.min(30, h * range(0.15, 0.22), room / 1.6);
         const base = { x: x + dx * range(0.36, 0.73), y, at: range(0, 0.12) };
+        brush.pivot(base, h);
         const tip = { x: x + dx + wind, y: y - h + (lace ? d : 3) };
         const bend = { x: base.x + range(-0.06, 0.06) * h, y: y - h * 0.49 };
         const cane = shoot(base, bend, tip, Math.max(1.5, h * (lace ? 0.012 : 0.019)), 0.58);

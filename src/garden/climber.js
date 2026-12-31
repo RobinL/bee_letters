@@ -171,9 +171,14 @@ function dress(brush, branches, species, hanging) {
         }
     }
     for (const p of clusters) {
-        if (cascade) raceme(brush, p, range(39, hanging ? 94 : 61), species);
-        else if (grape) bunch(brush, p, range(23, 32), colour);
-        else if (pea) sweetPeas(brush, p, range(22, 33), colour, p.side, hanging);
+        if (cascade) {
+            const length = range(39, hanging ? 94 : 61);
+            brush.pivot(p, -length);
+            raceme(brush, p, length, species);
+        } else if (grape) {
+            brush.pivot(p, -44);
+            bunch(brush, p, range(23, 32), colour);
+        } else if (pea) sweetPeas(brush, p, range(22, 33), colour, p.side, hanging);
         else if (species === 'clematis') clematis(brush, p, range(26, 40), colour);
         else head(species === 'rose' ? 'rose' : 'echo', p, range(18, 34), range(-0.54, 0.54));
     }

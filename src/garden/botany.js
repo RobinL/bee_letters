@@ -37,6 +37,7 @@ const colours = {
 // flowers start there, even when the whole plant grows in just a second.
 export function makeBrush(random, art, tint) {
     const strokes = [];
+    const pivots = [];
     const tinted = new Map();
     const range = (a, b) => a + (b - a) * random();
     const pick = values => values[Math.floor(random() * values.length)];
@@ -105,14 +106,30 @@ export function makeBrush(random, art, tint) {
             unfold: range(-0.42, 0.42), duration: 0.24 });
     }
 
-    function paint(ctx, t) {
+    function paint(ctx, t, lines = strokes) {
         ctx.lineCap = ctx.lineJoin = 'round';
-        for (const stroke of strokes) stroke(ctx, t);
+        for (const stroke of lines) stroke(ctx, t);
+    }
+
+    // Keep the stem, all of its branches and the attached petals together.
+    // A negative length marks a hanging cluster with its hinge at the top.
+    function pivot(root, length) {
+        pivots.push({ x: root.x, y: root.y, length, start: strokes.length });
+    }
+
+    function takeStems() {
+        const parts = [];
+        for (const { x, y, length, start } of pivots.reverse()) {
+            const lines = strokes.splice(start);
+            parts.push({ x, y, length, paint: (ctx, t) => paint(ctx, t, lines) });
+        }
+        pivots.length = 0;
+        return parts.reverse();
     }
     // Custom strokes share the same draw order and clock as the painted parts.
     // Sample all variation while designing the plant, never while drawing it.
     const custom = draw => strokes.push(draw);
-    return { shoot, stamp, leaf, head, paint, custom, range, pick, random, tint };
+    return { shoot, stamp, leaf, head, paint, pivot, takeStems, custom, range, pick, random, tint };
 }
 
 // Lengths are relative to a mature stem. Basal leaves fan out from the crown
@@ -197,6 +214,7 @@ export function flowerGroup(brush, type, width, height, x = 0, y = 0) {
         const d = size * range(0.81, 1.06) * Math.sqrt(h / height);
         const sign = dx > 0 ? 1 : -1;
         const base = { x: x + dx * range(0.37, 0.84), y, at: range(0, 0.19) };
+        brush.pivot(base, h);
         const tip = { x: x + dx + wind, y: y - h + d * 0.58 };
         if (!highest || highest.y > tip.y) highest = tip;
         if (form.basal) {

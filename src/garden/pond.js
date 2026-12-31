@@ -63,7 +63,32 @@ function addFrog(scene, garden, side, reducedMotion) {
     scene.time.delayedCall(3400, hop);
 }
 
-export function revealPond(scene, offsetX, reducedMotion, random, accent, pool) {
+// Pairs of short brush strokes on the open water, behind the ducks. Reuse
+// the shapes as the breeze carries each faint reflection across the surface.
+function sunlitRipples(scene, garden, flock, pool, breeze) {
+    const sites = [[-135, 9], [-83, 59], [-19, -19], [36, 78], [79, 24], [137, -3]];
+    const ripples = sites.map(([x, y], i) => {
+        const light = scene.add.graphics();
+        light.lineStyle(1.4, 0xfffbea, 0.88);
+        light.beginPath().moveTo(-15, 0).lineTo(-6, 0.8).lineTo(6, -0.5).lineTo(13, 0).strokePath();
+        light.lineStyle(1.1, 0xfffbea, 0.68);
+        light.beginPath().moveTo(2, 4).lineTo(9, 4.5).lineTo(16, 4).strokePath();
+        garden.addAt(light, garden.getIndex(flock));
+        return { light, x, y, phase: i * 2.4, speed: 0.93 + i * 0.086 };
+    });
+    return () => {
+        for (const { light, x, y, phase, speed } of ripples) {
+            const wind = breeze.wind(pool.x + x * pool.size, pool.y + y * pool.size);
+            const angle = breeze.time * speed + phase;
+            const glint = Math.max(0, Math.sin(angle)) ** 2;
+            light.setPosition(x + wind * 7, y - Math.cos(angle) * 1.9)
+                .setScale(0.41 + glint * 0.59, 1)
+                .setAlpha(glint * (0.42 + 0.34 * Math.abs(wind)));
+        }
+    };
+}
+
+export function revealPond(scene, offsetX, reducedMotion, random, accent, pool, breeze) {
     const { x, y, size: scale } = pool;
     const side = -pool.side;
     const pond = scene.add.image(0, 0, 'garden-pond').setDisplaySize(644, 270).setFlipX(side > 0);
@@ -75,6 +100,7 @@ export function revealPond(scene, offsetX, reducedMotion, random, accent, pool) 
     const point = new Phaser.Math.Vector2();
     plantBanks(scene, garden, random, reducedMotion, accent, side);
     addFrog(scene, garden, side, reducedMotion);
+    const shimmer = !reducedMotion && breeze ? sunlitRipples(scene, garden, flock, pool, breeze) : null;
 
     // A shared path measured by distance keeps the ducklings in line through turns.
     const family = [[0, 82], [74, 39], [122, 42], [170, 36]].map(([gap, width], i) => {
@@ -88,6 +114,7 @@ export function revealPond(scene, offsetX, reducedMotion, random, accent, pool) 
     });
 
     function paddle(lap) {
+        shimmer?.();
         family.forEach(({ group, duck, ripple, lag }, i) => {
             const position = (1.43 + lap - lag) % 1;
             const { x, y } = route.getPointAt(position, point);
@@ -101,8 +128,9 @@ export function revealPond(scene, offsetX, reducedMotion, random, accent, pool) 
     }
 
     paddle(0);
-    if (reducedMotion) return;
+    if (reducedMotion) return garden;
     garden.setAlpha(0).setScale(0.82 * scale);
     scene.tweens.add({ targets: garden, delay: 350, duration: 1250, alpha: 1, scale, ease: 'Sine.easeOut' });
     scene.tweens.addCounter({ from: 0, to: 1, duration: 19500, repeat: -1, onUpdate: tween => paddle(tween.getValue()) });
+    return garden;
 }

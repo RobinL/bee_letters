@@ -2,6 +2,40 @@ import { GARDEN_HEIGHT, GARDEN_WIDTH, gardenRandom, planGarden } from './plantin
 import { copyBloom, makePatch } from './plants.js';
 import { createWildlife } from './wildlife.js';
 import { revealPond } from './pond.js';
+import { Breeze } from './breeze.js';
+
+// Measure each painted silhouette once at quarter scale. A flower stem and
+// a whole tree can share the same patch, but need very different sizes of
+// texture. Leave a small gutter for unfolding leaves and filtered edges.
+function measure(ctx, paint, bough) {
+    const { width, height } = ctx.canvas;
+    const x = bough ? 12 : width / 2;
+    const y = bough ? 12 : height - 14;
+    ctx.clearRect(0, 0, width, height);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(0.25, 0.25);
+    paint(ctx, 1);
+    ctx.restore();
+    const pixels = ctx.getImageData(0, 0, width, height).data;
+    let left = width, right = 0, top = height, bottom = 0;
+    for (let row = 0; row < height; row++) {
+        for (let col = 0; col < width; col++) {
+            if (!pixels[(row * width + col) * 4 + 3]) continue;
+            left = Math.min(left, col);
+            top = Math.min(top, row);
+            right = Math.max(right, col);
+            bottom = Math.max(bottom, row);
+        }
+    }
+    // Some privacy modes return an empty readback. In that case keep the
+    // whole sampled area, so drawing the garden never depends on trimming.
+    if (right < left) return { left: -x * 4, top: -y * 4, width: width * 4, height: height * 4 };
+    return {
+        left: (left - x) * 4 - 10, top: (top - y) * 4 - 10,
+        width: (right - left + 1) * 4 + 20, height: (bottom - top + 1) * 4 + 20
+    };
+}
 
 // Follow a single painted petal from the new letter flower to the soil.
 function carryPetal(scene, flower, x, y) {
@@ -46,10 +80,15 @@ export default class Garden {
         this.answered = 0;
         this.textures = [];
         this.growing = [];
+        this.breeze = this.reducedMotion ? null : new Breeze(offsetX, seed);
+        const sample = document.createElement('canvas');
+        sample.width = 136;
+        sample.height = 96;
+        this.sample = sample.getContext('2d', { willReadFrequently: true });
         scene.add.image(offsetX, 0, 'garden-cottage').setOrigin(0).setDepth(-6);
         // Flights must never advance the random stream used for future plants.
         this.wildlife = createWildlife(scene, offsetX, GARDEN_WIDTH, GARDEN_HEIGHT,
-            gardenRandom(seed ^ 0x7f71b9cd), this.reducedMotion);
+            gardenRandom(seed ^ 0x7f71b9cd), this.reducedMotion, this.breeze);
     }
 
     grow(flower) {
@@ -65,41 +104,40 @@ export default class Garden {
         });
         if (progress === 1) {
             const { seed, accent, pool } = patches[0];
-            revealPond(this.scene, this.offsetX, this.reducedMotion, gardenRandom(seed), accent, pool);
+            const pond = revealPond(this.scene, this.offsetX, this.reducedMotion, gardenRandom(seed), accent, pool, this.breeze);
+            this.breeze?.plane(pond, { bed: 'bank' });
         }
     }
 
     plant(patch, bloom, progress, delay) {
         const { scene, offsetX } = this;
-        const { x, y, kind, height, width } = patch;
+        const { x, y, kind } = patch;
         const art = name => scene.textures.get(name.startsWith('bloom-') ? name : `garden-${name}`).getSourceImage();
-        const { paint, perch } = makePatch(patch, art, bloom);
-        // Only upload this small rectangle while the plant is growing. Once it
-        // matures Phaser draws it as a single, static, non-interactive image.
-        const bough = kind === 'bough';
-        const margin = kind === 'pots' ? 196 : Math.max(142, width / 2 + 65);
-        const left = Math.max(0, Math.floor(x - margin));
-        const right = bough ? Math.ceil(width + 40) : Math.min(GARDEN_WIDTH, Math.ceil(x + margin));
-        const top = Math.max(0, Math.floor(y - Math.max(215, height + 52)));
-        const bottom = bough ? 248 : Math.min(GARDEN_HEIGHT, Math.ceil(y + 24));
-        const key = `garden-patch-${this.textures.length}`;
-        const texture = scene.textures.createCanvas(key, right - left, bottom - top);
-        this.textures.push(key);
+        const { paint, perch, stems } = makePatch(patch, art, bloom, !this.reducedMotion);
         const feature = ['hive', 'toadstool', 'pots', 'bough'].includes(kind);
         // The far lip tucks behind the water, the near lip overlaps it.
         const depth = kind === 'visitor' ? -3.95 : -5 + y / GARDEN_HEIGHT;
-        scene.add.image(offsetX + left, top, key).setOrigin(0)
-            .setDepth(feature ? -3.9 : depth);
-        const ctx = texture.context;
+        const group = scene.add.container(offsetX + x, y).setDepth(feature ? -3.9 : depth);
+        const plane = this.breeze?.plane(group, patch);
+        if (!stems.length || kind === 'bough' || kind === 'climber') this.breeze?.hinge(group, patch);
+
+        // Separate the tall stems from the shorter companions. Trusses hang
+        // in front of their supporting branches and move with that parent.
+        const base = { x: 0, y: 0, paint };
+        const parts = stems[0]?.length < 0 ? [base, ...stems] : [...stems, base];
+        let tallest = 0;
+        const layers = parts.map(part => {
+            const layer = this.layer(group, part, kind === 'bough');
+            if (part !== base) this.breeze.hinge(layer.image, patch, part);
+            if (part.length > tallest) {
+                plane.stalk = layer.image;
+                tallest = part.length;
+            }
+            return layer;
+        });
         const render = t => {
-            ctx.imageSmoothingQuality = t === 1 ? 'high' : 'low';
-            ctx.clearRect(0, 0, texture.width, texture.height);
-            ctx.save();
-            ctx.translate(x - left, y - top);
-            paint(ctx, t);
-            ctx.restore();
-            texture.refresh();
-            if (t === 1 && kind !== 'grove') this.wildlife.visit(perch.x, perch.y, progress, patch);
+            for (const layer of layers) layer.render(t);
+            if (t === 1 && kind !== 'grove') this.wildlife.visit(perch.x, perch.y, progress, patch, plane);
         };
         if (this.reducedMotion) {
             render(1);
@@ -109,7 +147,33 @@ export default class Garden {
         }
     }
 
+    // Each part stays on its own pivot. Only growth uploads pixels. After
+    // that the renderer can move the cached paintings with ordinary transforms.
+    layer(group, part, bough) {
+        const { left, top, width, height } = measure(this.sample, part.paint, bough);
+        const key = `garden-patch-${this.textures.length}`;
+        const texture = this.scene.textures.createCanvas(key, width, height);
+        this.textures.push(key);
+        const image = this.scene.add.image(part.x, part.y, key)
+            .setDisplayOrigin(part.x - left, part.y - top);
+        group.add(image);
+        const ctx = texture.context;
+        ctx.translate(-left, -top);
+        return {
+            image,
+            render(t) {
+                ctx.imageSmoothingQuality = t === 1 ? 'high' : 'low';
+                ctx.clearRect(left, top, texture.width, texture.height);
+                ctx.save();
+                part.paint(ctx, t);
+                ctx.restore();
+                texture.refresh();
+            }
+        };
+    }
+
     update(delta) {
+        this.breeze?.update(delta, this.scene.input);
         for (let i = this.growing.length - 1; i >= 0; i--) {
             const patch = this.growing[i];
             patch.elapsed += delta;
@@ -123,6 +187,7 @@ export default class Garden {
     }
 
     destroy() {
+        this.breeze = null;
         this.wildlife.destroy();
         this.growing.length = 0;
         this.textures.forEach(key => this.scene.textures.remove(key));

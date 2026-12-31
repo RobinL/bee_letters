@@ -65,6 +65,7 @@ export function rayFlowers(brush, type, width, height, x, y) {
     const lean = range(-0.16, 0.16);
     const headSize = Math.min(height * (dahlia ? 0.37 : cosmos ? 0.23 : 0.33), width * 0.6, 77);
     const base = { x, y };
+    brush.pivot(base, height);
     const reach = Math.min(width * 0.47, height * 0.44);
     const ends = [];
     function shootTo(root, dx, h, size, bud) {

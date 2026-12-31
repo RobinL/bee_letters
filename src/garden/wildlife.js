@@ -90,9 +90,42 @@ function paintAtlas(textures) {
     atlas.refresh();
 }
 
-export function createWildlife(scene, offsetX, width, height, random, reducedMotion) {
+// A tiny pair of dandelion seeds drifts over the fence, even while the
+// garden is bare. Keep their flight well above the picture area.
+function dandelions(scene, offsetX, breeze) {
+    const seeds = [0, 1].map(i => {
+        const seed = scene.add.graphics().setDepth(-2).setAlpha(0);
+        seed.lineStyle(1.25, 0x735332, 0.8).lineBetween(0, 0, 0, 10);
+        seed.fillStyle(0x905333).fillEllipse(0, 12, 3.4, 6);
+        for (let j = -6; j <= 6; j++) {
+            const x = Math.sin(j * 0.235) * 12, y = -Math.cos(j * 0.19) * 9;
+            seed.lineStyle(1, 0xfffcec, 0.85).lineBetween(0, 0, x, y);
+            seed.fillStyle(0xfffcec, 0.88).fillCircle(x, y, 1.2);
+        }
+        return seed.setScale(1 - i * 0.24);
+    });
+    return () => {
+        const t = breeze.time;
+        for (const [i, seed] of seeds.entries()) {
+            const age = (t + i * 1.5) % 22;
+            if (age > 14) {
+                seed.setVisible(false);
+                continue;
+            }
+            const x = 49 + age * 47 + i * 17;
+            const y = 103 + 4 * age - 33 * i + 23 * Math.sin(age * 0.69 + i + breeze.phase);
+            const gust = breeze.wind(x, y);
+            seed.setVisible(true).setPosition(offsetX + x + 16 * gust - 4 * breeze.lookX, y)
+                .setRotation(0.42 + 0.45 * gust + 0.24 * Math.sin(1.85 * age))
+                .setAlpha(0.8 * Math.min(1, age / 2, (14 - age) / 3));
+        }
+    };
+}
+
+export function createWildlife(scene, offsetX, width, height, random, reducedMotion, breeze) {
     const visitors = [];
     const perches = [];
+    const driftSeeds = reducedMotion ? null : dandelions(scene, offsetX, breeze);
     const colours = Math.floor(random() * WINGS.length);
     const choose = list => list[Math.floor(random() * list.length)];
     const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -117,7 +150,8 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
                 for (const { sprite, x, y, delay, phase } of pieces) {
                     const t = Math.max(0, Math.min(1, (tween.getValue() - delay) / 0.62));
                     const wave = Math.sin(phase + t * 8);
-                    sprite.setPosition(offsetX + x + 41 * t + 16 * wave, y + 128 * t);
+                    const drift = 41 + 26 * breeze.wind(x, y);
+                    sprite.setPosition(offsetX + x + drift * t + 16 * wave, y + 128 * t);
                     sprite.setRotation(phase + t * 5 + wave).setAlpha(0.85 * Math.sin(t * Math.PI));
                 }
             },
@@ -125,7 +159,7 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
         });
     }
 
-    function visit(x, y, progress, patch) {
+    function visit(x, y, progress, patch, plane) {
         if (!reducedMotion && (patch.kind === 'bough' || patch.species === 'cherry')) shedBlossom(patch);
         // Keep flights along one border at a time, clear of the draggable pictures.
         x = Math.max(46, Math.min(x, width - 46));
@@ -134,7 +168,7 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
             : x < 105 ? 'left' : x > width - 105 ? 'right' : null;
         if (!side) return;
         if (x > width - 350) y = Math.max(90, y);
-        const to = { x, y, side };
+        const to = { x, y, side, plane };
         perches.push(to);
         const index = visitors.length;
         if (index === ARRIVALS.length || progress < ARRIVALS[index] || !clear(to)) return;
@@ -160,8 +194,17 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
             phase: random() * 6.28, flight: 0, pause: 900 + random() * 1700 });
     }
 
+    // Follow a perch as its stem bends, fading the influence of the old
+    // perch as the insect flies to the new one.
+    function perchX({ x, y, plane }) {
+        const stalk = plane.stalk ?? plane.object;
+        const reach = plane.y + (plane.stalk?.y ?? 0) - y;
+        return x + plane.dx + reach * Math.sin(stalk.rotation);
+    }
+
     function update(delta) {
         if (reducedMotion) return;
+        driftSeeds();
         for (const v of visitors) {
             v.elapsed += delta;
             v.age += delta;
@@ -178,11 +221,12 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
             const arc = Math.sin(t * Math.PI);
             const blend = 0.5 - 0.5 * Math.cos(t * Math.PI);
             const time = v.age / 1000 + v.phase;
-            const x = v.from.x + (v.to.x - v.from.x) * blend + 5 * Math.sin(3 * time);
+            const x = perchX(v.from) * (1 - blend) + perchX(v.to) * blend + 5 * Math.sin(3 * time);
             const lift = v.to.side === 'bottom' ? 15 : 24;
             // Dip gently below the volume and back controls on the upper right.
             const ceiling = Math.min(87, 87 + (x - width + 350) * 0.4);
-            const y = Math.max(ceiling, v.from.y + (v.to.y - v.from.y) * blend - arc * lift + 4 * Math.cos(time * (v.bee ? 6 : 4)));
+            const y = Math.max(ceiling, (v.from.y + v.from.plane.dy) * (1 - blend)
+                + (v.to.y + v.to.plane.dy) * blend - arc * lift + 4 * Math.cos(time * (v.bee ? 6 : 4)));
             v.group.setPosition(offsetX + x, y).setAlpha(Math.min(1, v.age / 600));
             v.group.rotation = 0.18 * Math.sin(3 * time) + (v.bee ? -0.15 : 0.58 * arc * Math.sign(v.to.x - v.from.x));
             if (v.bee) {

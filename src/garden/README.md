@@ -11,7 +11,10 @@ The garden belongs to one round. A new round starts bare with a new seed. The pl
 5. Build the flower groups from timed stems, leaves and petals. Compare several seeds in mid-growth and at maturity, looking for clipped tips, repeated shapes and hidden flowers.
 6. Bring bees and butterflies to established flowers. Check both normal and reduced-motion settings.
 7. Reward the last answer with a pond on the newly vacant lawn. Check each bank design, including the frog's route from its rock to the lily pad. Leave during growth and check that the next round starts bare.
-8. Run `node --test` and `npm run build`. Play a whole round with drag and drop and check that the completed garden stays visible.
+8. Separate stems and hanging flower clusters at their attachment points. Watch a gust pass across the beds and check that roots stay planted and clusters swing from their branches.
+9. Move the pointer from one side to the other and brush the flowers. Check that the foreground shifts more than the pond, the letters stay fixed and the view settles after touch release.
+10. Start a round with reduced motion enabled. Check that the finished garden stays still when the pointer moves.
+11. Run `node --test` and `npm run build`. Play a whole round with drag and drop and check that the completed garden stays visible.
 
 ## How the garden varies
 
@@ -19,4 +22,10 @@ The garden belongs to one round. A new round starts bare with a new seed. The pl
 
 Each patch has a separate seed. `botany.js` traces stems as quadratic curves. Every point has an arrival time so shoots, leaves and blooms can unfold in sequence. `rayFlowers.js` projects individual painted petals at different angles. `wildflowers.js` builds spires, hearts and lace from small florets. `climber.js` trains vines over branches and arches, and `trees.js` grows wood, foliage, blossom and fruit. `meadow.js` adds grass and distant greenery.
 
-`Garden.js` redraws only the patches still growing, then keeps each finished painting as a Phaser texture for the rest of the round. To reproduce a layout in tests, call `planGarden(numberOfPictures, gardenRandom(seed))`. The matched letter flowers and the flight paths of the insects have their own variation.
+To reproduce a layout in tests, call `planGarden(numberOfPictures, gardenRandom(seed))`. The matched letter flowers and the flight paths of the insects have their own variation.
+
+## How the garden moves
+
+`Garden.js` measures each stem or cluster once, then paints it into a cropped Phaser texture. Only growing plants need repainting. Once a plant matures, `breeze.js` rotates its layers around their roots or branches. Nearby plants share gusts, with a spring at each pivot to vary the response by species and length.
+
+The pond and its banks share the same parallax distance. The foreground moves farther, while the shed, fence, pictures and letters stay fixed. The game reads the reduced motion preference at the start of each round and paints whole patches immediately when enabled.

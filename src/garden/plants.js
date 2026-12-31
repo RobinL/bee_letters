@@ -111,16 +111,18 @@ function shadow(ctx, radius) {
 
 // All choices are made once, including the order of brush strokes. A patch
 // can be painted at any point in its life without changing its neighbours.
-export function makePatch(patch, art, bloom) {
+export function makePatch(patch, art, bloom, animated) {
     const { kind, x, y, height, width, species, insect } = patch;
     const random = gardenRandom(patch.seed);
     const brush = makeBrush(random, key => key === 'echo' ? bloom : art(key), patch.tint);
     const { stamp, range } = brush;
     let perch = { x: 0, y: -height * 0.72 };
     let tree, web;
+    let stems = [];
     const grounded = kind !== 'bough' && kind !== 'pots' && kind !== 'grove';
     if (kind === 'bough') {
         growBough(brush, patch);
+        if (animated) stems = brush.takeStems();
         perch = { x: width / 2, y: 118 };
     } else if (kind === 'pots') {
         plantShed(brush, species);
@@ -145,6 +147,14 @@ export function makePatch(patch, art, bloom) {
         if (kind === 'climber') growClimber(brush, patch);
         if (kind === 'arch') growArch(brush, patch);
         if (kind === 'flowers') perch = flowerGroup(brush, species, width, height);
+        if (animated) {
+            if (tree) {
+                stems.push({ x: 0, y: 0, length: height, paint: tree });
+                tree = null;
+            } else if (height > 84) {
+                stems = brush.takeStems();
+            }
+        }
         companions(brush, patch);
         if (patch.skirt) meadow(brush, width * 1.16, 39, 10);
         if (kind === 'hive' || kind === 'toadstool') {
@@ -156,6 +166,7 @@ export function makePatch(patch, art, bloom) {
             { angle: range(-0.5, 0.5), flip: x > 672 });
     }
     return {
+        stems,
         perch: { x: x + perch.x, y: y + perch.y },
         paint(ctx, t) {
             if (grounded) shadow(ctx, Math.min(width * 0.8, 106) * Math.min(1, t * 2));
