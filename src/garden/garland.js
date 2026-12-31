@@ -35,8 +35,8 @@ export function garland(scene, total, seed, scale) {
         texture.refresh();
     }
 
-    function paint() {
-        if (!image?.visible || drawn === blooms.length) return;
+    function paint(forPrint = false) {
+        if ((!forPrint && !image?.visible) || drawn === blooms.length) return;
         const ctx = texture.context;
         const leaf = scene.textures.get('garden-leaf-rose').getSourceImage();
         while (drawn < blooms.length) {
@@ -66,6 +66,14 @@ export function garland(scene, total, seed, scale) {
         append(bloom) {
             blooms.push(bloom);
             paint();
+        },
+        print(ctx, x, y) {
+            if (!image) {
+                create();
+                image.setVisible(false);
+            }
+            paint(true);
+            ctx.drawImage(texture.context.canvas, x, y, width, 112);
         }
     };
 }

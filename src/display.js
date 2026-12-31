@@ -15,6 +15,9 @@ export function surface(width, height, box, density = window.devicePixelRatio) {
 // Use the actual space left after browser chrome and the safe area. Changing
 // orientation adjusts the camera and input transform without restarting play.
 export function fitCamera(scene, size, width, height, left = 0) {
+    // The ResizeObserver can beat Phaser's next bounds poll, especially
+    // if the tour is paused. Fit the CSS canvas to this orientation now.
+    scene.scale.getParentBounds();
     if (scene.scale.width !== size.width || scene.scale.height !== size.height) {
         scene.scale.setGameSize(size.width, size.height);
     } else scene.scale.refresh();

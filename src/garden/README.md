@@ -20,6 +20,7 @@ The garden belongs to one round. A new round starts bare with a new seed. The pl
 14. Turn a phone upright mid-round. The five pictures move to the paper tray and the letter flowers to the bottom row. Try tapping a picture and then its flower. Turn sideways during a drag and check that the picture returns to the board.
 15. Reload after several matches and choose **Continue**. Check the picture order, flower chain, score and plants. A completed round or an explicit change of sounds clears the save. Browsers that block tab storage can play without it.
 16. Try the magnifier after the last match. Pan across the fence and interact with the final feature. Start another round and confirm that the full board and normal touch targets return.
+17. When the garden has finished growing, select the picture icon. Check that the postcard includes all three sounds, their pictures, and the chain of earned flowers. Save the picture, close the card, and check that the garden moves again.
 
 ## Finale and tour plan
 

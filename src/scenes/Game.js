@@ -11,6 +11,7 @@ import { stopMusic } from '../music.js';
 import { attachPictureInput } from './pictureInput.js';
 import { explore, prompts } from '../garden/explore.js';
 import { garland } from '../garden/garland.js';
+import { attachPostcard } from '../garden/postcard.js';
 
 const ORBIT_PICTURE_DIAGONAL = 40;
 const ORBIT_FLOWER_GAP = 6;
@@ -18,6 +19,7 @@ const board = document.getElementById('board');
 const controls = document.getElementById('play-bar');
 const again = document.getElementById('again');
 const look = document.getElementById('look');
+const picture = document.getElementById('picture');
 const count = document.getElementById('count');
 const tip = document.getElementById('tip');
 const leave = document.getElementById('leave');
@@ -100,6 +102,7 @@ export default class Game extends Phaser.Scene {
         watchSize(this, board, bounds => this.resizeBoard(bounds));
         for (const picture of this.tray.slots.values()) this.spawnItem(picture);
         this.setupControls();
+        attachPostcard(this, picture);
         this.showHint();
         this.events.once('shutdown', () => this.cleanupScene());
     }
@@ -192,6 +195,7 @@ export default class Game extends Phaser.Scene {
         tip.textContent = message;
         count.textContent = garden.answered + ' / ' + garden.plan.length;
         again.hidden = look.hidden = !this.gameComplete;
+        picture.hidden = !this.gameComplete || this.waitingForEnding;
         if (!layout) return;
         const centre = SIDEBAR + GARDEN_WIDTH / 2;
         const middle = GARDEN_HEIGHT + (layout.garlandY - GARDEN_HEIGHT) * 0.45;

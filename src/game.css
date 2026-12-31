@@ -250,7 +250,7 @@ h2:after { transform: scaleX(-1); }
 #score img { width: 2.3em; transform: rotate(-14deg); }
 #count { font-weight: bold; font-variant-numeric: tabular-nums; }
 #tip { font-size: .94em; color: var(--warm); padding-left: .65em; }
-#play-bar #again { font-size: 1em; padding: 0 .95em; height: 37px; min-height: 37px; }
+#play-bar #again { font-size: 1em; padding: 0 .95em; }
 #volume { width: clamp(65px, 9vw, 140px); height: 44px; accent-color: var(--dark); }
 #music[aria-pressed=true] .off, #music[aria-pressed=false] .on { display: none; }
 #music svg, .fullscreen-icon svg { width: 24px; height: 24px; }
@@ -281,7 +281,7 @@ h2:after { transform: scaleX(-1); }
 #leave h2:before, #leave h2:after { display: none; }
 #leave form { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }
 #leave button { min-height: 44px; font-size: 17px; }
-#leave::backdrop { background: #18250f60; }
+#leave::backdrop, #postcard::backdrop { background: #18250f80; }
 @media (max-width: 780px) {
     #tip, #volume { display: none; }
 }
@@ -299,4 +299,32 @@ h2:after { transform: scaleX(-1); }
 #look svg { width: 23px; height: 23px; }
 @media (max-width: 735px) {
     #play-bar:has(#again:not([hidden])) #score { display: none; }
+}
+
+/* The card is an ordinary picture, including the long-press menu on iOS. */
+#postcard {
+    padding: 0;
+    margin: auto;
+    width: min(95vw, calc((94dvh - 54px) * 1.25), 1140px);
+    max-width: 100%;
+    max-height: 95dvh;
+    background: var(--paper);
+    color: var(--dark);
+    border: 1px solid var(--edge);
+    border-radius: 12px;
+    box-shadow: 0 8px 32px #33250b52;
+}
+#postcard form, #postcard button, #postcard a { display: flex; align-items: center; }
+#postcard form { padding: 4px 4px 4px 4%; gap: 5px; border-bottom: 1px solid var(--edge); }
+#postcard button { width: 44px; height: 44px; justify-content: center; }
+#postcard a { margin-left: auto; gap: 6px; font-size: clamp(14px, 4vw, 17px); min-height: 44px; text-decoration: none; }
+#postcard h2 { margin-right: auto; font-size: clamp(20px, 5.8vw, 28px); }
+#postcard h2:before, #postcard h2:after { display: none; }
+#postcard div { margin: 2em; text-align: center; }
+#postcard img { width: 100%; display: block; -webkit-touch-callout: default; user-select: auto; -webkit-user-select: auto; }
+@media (max-width: 930px) {
+    #play-bar:has(#picture:not([hidden])) #tip { display: none; }
+}
+@media (max-width: 430px) {
+    #play-bar:has(#picture:not([hidden])) #back span { display: none; }
 }
