@@ -16,7 +16,8 @@ export async function buildArtPacks(root, letters) {
     }
     const unused = ['ground', 'shed', 'greenhouse', 'gate', 'birdhouse', 'trunk', 'bluetit', 'robin'];
     const shared = ['leaf-rose', 'daisy', 'poppy'];
-    const patch = ['grass', 'sage', 'primrose', 'fern', 'head-daisy', 'head-allium', 'leaf-lance', 'leaf-sword', 'leaf-round'];
+    const patch = ['grass', 'sage', 'primrose', 'fern', 'head-daisy', 'head-allium', 'leaf-lance', 'leaf-sword', 'leaf-round',
+        'leaf-heart', 'leaf-rose', 'leaf-fern', 'leaf-oak', 'head-poppy'];
     const aquatic = ['angelfish', 'caiman', 'capybara', 'discus', 'egret', 'lily', 'otter', 'pad', 'spoonbill', 'tetra', 'turtle'];
     for (const folder of ['garden', 'patch', 'reef', 'jungle']) {
         for (const file of (await fs.readdir(path.join(images, folder))).sort()) {

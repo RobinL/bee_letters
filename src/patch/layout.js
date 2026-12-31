@@ -105,7 +105,17 @@ function backBeds(add, palette, { choose, shuffle, range }) {
     }
 }
 
-function borders(add, palette, rows, { choose, range }) {
+const companions = {
+    allotment: { spires: ['sunflower', 'sunflower', 'coneflower'], flowers: ['poppy', 'daisy', 'marigold'] },
+    'potting-shed': { spires: ['hollyhock', 'dahlia', 'sunflower'], flowers: ['cosmos', 'dahlia', 'poppy'] },
+    boathouse: { spires: ['cosmos', 'hollyhock', 'coneflower'], flowers: ['cornflower', 'daisy', 'borage'] }
+};
+
+function borders(add, palette, rows, { choose, range }, setting) {
+    const { spires, flowers } = companions[setting];
+    const tall = choose(spires);
+    const short = choose(flowers);
+    const accents = () => choose([short, short, palette.flower, ...flowers]);
     const flower = () => choose(['marigold', 'borage', 'daisy', palette.flower, palette.flower]);
     function drift(x, y, w, h, species) {
         const low = species === 'chives' && y <= 353;
@@ -117,8 +127,8 @@ function borders(add, palette, rows, { choose, range }) {
             add(flower(), x(a + range(-12, 12)), a < 50 ? 343 : a < 160 ? 245 : 228,
                 87, range(27, 42), { companion: true });
         }
-        add('sunflower', x(range(68, 91)), 654, 142, range(151, 203), { companion: true });
-        add(flower(), x(184), 651, 114, range(95, 137), { companion: true });
+        add(right ? choose(spires) : tall, x(range(68, 91)), 654, 142, range(151, 193), { companion: true });
+        add(accents(), x(184), 651, 114, range(95, 137), { companion: true });
         for (const centre of [73, 206, 345, right ? 435 : 488]) {
             drift(x(centre), centre < 90 ? 256 : 229, range(118, 157), range(23, 33), choose(palette.herbs));
         }
@@ -131,7 +141,7 @@ function borders(add, palette, rows, { choose, range }) {
     const basil = choose(rows.filter(row => row !== dill));
     for (const row of rows) {
         const { x, width, count } = row;
-        const herb = row === dill ? 'dill' : row === basil ? 'basil' : flower();
+        const herb = row === dill ? 'dill' : row === basil ? 'basil' : accents();
         add(herb, x - width * count * 0.45, 646, 83, range(herb === 'dill' ? 104 : 83, 119), { companion: true });
         drift(x, 651, width * count + 18, range(36, 61), choose(palette.herbs));
     }
@@ -230,7 +240,7 @@ function pictures({ choose, shuffle, range }) {
 
 export function planPatch(total, seed) {
     const { plots, rows, palette, add } = beds(seed);
-    borders(add, palette, rows, choices(seed ^ 0xc340b238));
+    borders(add, palette, rows, choices(seed ^ 0xc340b238), settingFor(seed));
     const slots = pictures(choices(seed ^ 0x39636deb));
     const answers = schedule(plots, total, choices(seed ^ 0xb018b42c));
     return { plots, rows, planting: palette.name, setting: settingFor(seed), answers, slots };
