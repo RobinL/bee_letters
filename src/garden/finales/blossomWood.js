@@ -1,10 +1,12 @@
+import { variantFor } from '../variations.js';
+
 // Interpolate through the forks so a daughter branch always starts on
 // the parent. The same samples carry the grain, taper and growth clock.
 function through(a, b, c, d, t) {
     return b + t * 0.5 * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) - a + d)));
 }
 
-export function cherrySkeleton(random) {
+export function cherrySkeleton(random, variant) {
     const range = (a, b) => a + (b - a) * random();
     const wood = [], sprays = [];
     const root = { x: range(632, 662), y: 496, at: 0 };
@@ -13,7 +15,7 @@ export function cherrySkeleton(random) {
     const drop = range(-12, 28);
     const tilt = range(-0.09, 0.13);
     const fullness = range(0.85, 1.09);
-    const habit = ['spreading', 'vase', 'weeping'][Math.floor(random() * 3)];
+    const habit = variantFor('blossom', random, variant);
     const spread = habit === 'vase' ? range(0.71, 0.84) : range(0.91, 1.04);
     const weight = habit === 'vase' ? range(-93, -52) : habit === 'weeping' ? range(24, 54) : 0;
     // Shift neighbouring branches together. Some crowns are quite

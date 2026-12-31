@@ -1,51 +1,8 @@
+import { makeNest } from './nest.js';
 import { cherrySkeleton, paintWood } from './blossomWood.js';
 import { cherryCanopy } from './blossomPetals.js';
 
 const ease = n => Math.sin(Math.min(1, Math.max(0, n)) * Math.PI / 2);
-
-// Tuck the eggs into the bowl between two layers of woven grass.
-function makeNest(random) {
-    const image = document.createElement('canvas');
-    image.width = 160;
-    image.height = 104;
-    const ctx = image.getContext('2d');
-    ctx.setTransform(2, 0, 0, 2, 80, 77);
-    ctx.lineCap = 'round';
-    function oval(x, y, rx, ry, a, colour) {
-        ctx.fillStyle = colour;
-        ctx.strokeStyle = '#62402a';
-        ctx.lineWidth = 0.7;
-        ctx.beginPath();
-        ctx.ellipse(x, y, rx, ry, a, 0, 2 * Math.PI);
-        ctx.fill();
-        ctx.stroke();
-    }
-    oval(0, -8, 25, 10, 0, '#a3703c');
-    oval(0, -15, 26, 6, 0, '#58342a');
-    for (let i = -1; i <= 1; i++) {
-        const x = i * 11, y = i ? -17 : -20;
-        const wash = ctx.createRadialGradient(x - 2, y - 4, 0, x, y, 9);
-        wash.addColorStop(0, '#fffef1');
-        wash.addColorStop(0.55, '#99d5d5');
-        wash.addColorStop(1, '#489094');
-        oval(x, y, 5.8, 8.6, i * 0.34, wash);
-        ctx.fillStyle = '#75473491';
-        for (let k = 0; k < 12; k++) {
-            ctx.fillRect(x + random() * 7 - 3.5, y + random() * 9 - 5, 1.1, 1.1);
-        }
-    }
-    for (let i = 0; i < 78; i++) {
-        const depth = random(), w = 22 + random() * 13 - depth * 8;
-        const y = -17 + 11 * depth;
-        ctx.lineWidth = 0.7 + random() * 1.35;
-        ctx.strokeStyle = ['#593728', '#d6a461', '#90713e', '#763c20', '#ffdf89'][i % 5];
-        ctx.beginPath();
-        ctx.moveTo(-w, y + random() * 9 - 5);
-        ctx.quadraticCurveTo(0, y + 8 + random() * 7, w, y + random() * 13 - 7);
-        ctx.stroke();
-    }
-    return image;
-}
 
 function shade(ctx, x, y, w, h, colour) {
     ctx.save();
@@ -100,22 +57,25 @@ function underTree(random, art, root) {
     };
 }
 
-export function makeBlossom(random, art) {
-    const { root, wood, sprays, nest, habit } = cherrySkeleton(random);
+export function makeBlossom(random, art, light, variant) {
+    const { root, wood, sprays, nest, habit } = cherrySkeleton(random, variant);
     const tree = paintWood(wood, random);
     const canopy = cherryCanopy(sprays, nest, random, art, habit);
-    const eggs = makeNest(random);
+    const eggs = makeNest(random, nest);
     const ground = underTree(random, art, root);
     return {
+        variant: habit,
         flowers: canopy.flowers,
         petal: canopy.petal,
-        paint(ctx, t) {
+        nest: eggs,
+        paint(ctx, t, live) {
             if (t <= 0) return;
             ground.below(ctx, t);
             canopy.behind(ctx, t);
             tree(ctx, t);
             const s = ease((t - nest.at - 0.21) / 0.23);
-            if (s) ctx.drawImage(eggs, nest.x - 40 * s, nest.y - 9 - 38 * s, 80 * s, 52 * s);
+            if (s && !live) ctx.drawImage(eggs.still, eggs.x - eggs.width * s / 2, eggs.y - eggs.base * s,
+                eggs.width * s, eggs.height * s);
             ground.above(ctx, t);
             canopy.above(ctx, t);
         }

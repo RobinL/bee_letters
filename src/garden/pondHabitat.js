@@ -1,13 +1,14 @@
-const habitats = ['spring', 'bridge', 'duckhouse', 'willow', 'marsh'];
+import { variantFor } from './variations.js';
+
 const bump = n => Math.exp(-n * n);
 
 // Coordinates are relative to the same point on the lawn as the original
 // pond. Keep a deep oval free for swimmers. Beyond it the two banks follow
 // independent curves, with inlets at the spring and beneath the bridge.
-export function pondHabitat(random, side, light) {
+export function pondHabitat(random, side, light, variant) {
     const seed = Math.floor(random() * 4294967296);
     const phase = random() * Math.PI * 2;
-    const kind = habitats[Math.floor(random() * habitats.length)];
+    const kind = variantFor('pond', random, variant);
     const radius = (kind === 'bridge' ? 275 : 282) + 23 * random();
     const slope = 25 * random() - 12.5;
     const lobes = 5 + 5 * random();

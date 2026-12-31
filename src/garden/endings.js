@@ -1,5 +1,6 @@
 import { gardenRandom } from './planting.js';
 import { painting } from './painting.js';
+import { hatch } from './finales/nest.js';
 import { makeBlossom } from './finales/blossom.js';
 import { makeOrchard } from './finales/orchard.js';
 import { turnSails } from './finales/millBreeze.js';
@@ -9,9 +10,9 @@ import { makeWindmill } from './finales/windmill.js';
 const painters = { blossom: makeBlossom, orchard: makeOrchard, windmill: makeWindmill };
 export const ENDING_TIME = 8200;
 
-export function designEnding(textures, kind, seed) {
+export function designEnding(textures, kind, seed, light, variant) {
     const art = key => textures.get(key.startsWith('bloom-') ? key : 'garden-' + key).getSourceImage();
-    return painters[kind](gardenRandom(seed ^ 0xa341316c), art);
+    return painters[kind](gardenRandom(seed ^ 0xa341316c), art, light, variant);
 }
 
 function canvas(garden, key, width, height, scale) {
@@ -98,9 +99,10 @@ function driftingBlossom(garden, group, flowers, seed, [rim, pink, light]) {
 
 // A single painting sits behind the foreground flowers and in front of the
 // fence. Crop to the largest possible silhouette to limit texture uploads.
-export function revealEnding(garden, kind, seed) {
+export function revealEnding(garden, kind, seed, requested) {
     const { scene, offsetX, breeze, wildlife } = garden;
-    const { paint, flowers, sails, petal, harvest } = designEnding(scene.textures, kind, seed);
+    let { paint, flowers, sails, petal, harvest, nest, variant } =
+        designEnding(scene.textures, kind, seed, garden.place.light, requested);
     const group = scene.add.container(offsetX, 0).setDepth(-4.35);
     breeze?.plane(group, { bed: 'bank' });
     const left = 128, top = 32;
@@ -108,23 +110,37 @@ export function revealEnding(garden, kind, seed) {
     const ctx = texture.context;
     ctx.translate(-left, -top);
     group.add(scene.add.image(left, top, texture.key).setScale(1 / garden.paintScale).setOrigin(0));
-    const picking = harvest && !garden.reducedMotion;
+    const live = !garden.reducedMotion;
+    const chicks = live && nest ? hatch(garden, group, nest) : null;
+    const movable = live && !!(harvest || nest);
     const feature = sails ? turnSails(garden, group, sails)
         : petal ? driftingBlossom(garden, group, flowers, seed, petal)
-        : picking ? orchardPicking(garden, group, harvest) : null;
+        : live && harvest ? orchardPicking(garden, group, harvest) : null;
     let progress = 0;
     garden.animate(t => {
         progress = t;
         ctx.clearRect(left, top, texture.width, texture.height);
         ctx.save();
         ctx.imageSmoothingQuality = t < 1 ? 'low' : 'high';
-        paint(ctx, t, t === 1 && picking);
+        paint(ctx, t, t === 1 && movable);
         ctx.restore();
         texture.refresh();
         if (t === 1) {
+            // Keep the live parts and the finished image. The many little
+            // source canvases for bark, flowers and grain can now be freed.
+            paint = null;
             wildlife.visit(flowers, 1, { x: 0, y: 0, bed: 'finale' }, group, []);
+            chicks?.update(0, 1);
             feature?.update(0, 1);
         }
     }, 540, ENDING_TIME - 540);
-    return { group, tap: feature?.tap, update(delta) { feature?.update(delta, progress); } };
+    return {
+        variant,
+        group,
+        tap: chicks ? (x, y) => chicks.tap(x, y) || feature?.tap(x, y) : feature?.tap,
+        update(delta) {
+            chicks?.update(delta, progress);
+            feature?.update(delta, progress);
+        }
+    };
 }

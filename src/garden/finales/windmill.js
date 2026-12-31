@@ -1,4 +1,5 @@
 import { windmillArt } from './windmillArt.js';
+import { variantFor } from '../variations.js';
 
 // Coordinates are relative to the step of the mill. Each roof has its own
 // bearing height, so keep the hub on its pin as the house proportions vary.
@@ -65,11 +66,10 @@ function growBank(random, kind, side, rows) {
     }
 }
 
-export function windmillLayout(random) {
+export function windmillLayout(random, variant) {
     const x = Math.round(612 + random() * 34);
     const y = Math.round(414 + random() * 10);
-    const families = Object.keys(mills);
-    const kind = families[Math.floor(random() * families.length)];
+    const kind = variantFor('windmill', random, variant);
     const { pin, eaves, paints, drifts } = mills[kind];
     const colour = paints[Math.floor(random() * paints.length)];
     const facing = random() < 0.5 ? -1 : 1;
@@ -114,8 +114,8 @@ function ease(t, start, duration) {
     return n * n * (3 - 2 * n);
 }
 
-export function makeWindmill(random, art, light) {
-    const plan = windmillLayout(random);
+export function makeWindmill(random, art, light, variant) {
+    const plan = windmillLayout(random, variant);
     plan.warmth = light === 'dusk' ? 1 : light === 'gold' ? 0.52 : 0;
     const { x, y, sails, facing, width, height, eaves, rows, blooms, verge } = plan;
     const { beam, body, cap, earth, gate, crops, corn } = windmillArt(random, art, plan);
@@ -130,6 +130,7 @@ export function makeWindmill(random, art, light) {
     }
     const leaf = art('leaf-oak'), poppy = art('head-poppy');
     return {
+        variant: plan.kind,
         flowers: blooms.filter(p => p.poppy).map(({ x, y }) => ({ x, y })),
         sails: {
             ...sails, beam,

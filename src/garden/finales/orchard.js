@@ -1,5 +1,6 @@
 import { colourWash, makeBrush } from '../botany.js';
 import { orchardArt } from './orchardArt.js';
+import { cropFor, espalier, trainingFrame } from './fruitTrees.js';
 import { treeLayer } from './treeLayer.js';
 
 const phase = (t, start, duration) => Math.max(0, Math.min(1, (t - start) / duration));
@@ -156,7 +157,7 @@ function treePlan(tree, range, pick, foliage) {
                 bright: Math.cos(a) > 0.1
             });
         }
-        const count = apple ? 4 : 3;
+        const count = tree.trained ? 1 : apple ? 4 : 3;
         for (let i = 0; i < count; i++) {
             const fx = x + range(-0.34, 0.34) * width, fy = y + range(-0.21, 0.39) * height;
             const size = (apple ? 1.14 : pear ? 0.83 : 0.93) * range(0.78, 1.13);
@@ -166,29 +167,33 @@ function treePlan(tree, range, pick, foliage) {
         }
     }
 
-    // A high leader on the pear, a broad goblet on the apple, and two
-    // arching plum boughs with the outer tips bowed by their crop.
-    const lean = range(-0.055, 0.055);
-    const trunk = arm({ x: 0, y: 0, at: 0 }, lean, pear ? 0.38 : 0.31, 0.055, -lean * 0.85);
-    const leader = arm(trunk[10], -lean, 0.63, 0.026, range(-0.05, 0.05));
-    const top = arm(leader[10], lean, 0.86, 0.016, 0.04);
-    cluster(top[10], pear ? 0.81 : 1.1, true);
-    cluster(leader[9], 1.18, false);
-    for (const side of [-1, 1]) {
-        const armHeight = pear ? range(0.39, 0.46) : apple ? range(0.31, 0.4) : range(0.33, 0.43);
-        const elbow = arm(trunk[pick([5, 7, 8])], side * 0.21, armHeight, 0.029, -side * 0.025);
-        const reach = arm(elbow[10], side * range(0.33, 0.39), apple || pear ? range(0.46, 0.57) : range(0.4, 0.46),
-            0.018, side * (apple || pear ? 0.034 : 0.079));
-        const shoot = arm(reach[6], side * (pear ? 0.18 : 0.26), range(0.59, 0.67), 0.012, side * 0.04);
-        const middle = arm(leader[3], side * 0.13, range(0.52, 0.61), 0.018, -side * 0.043);
-        const high = arm(leader[8], side * (pear ? 0.11 : 0.23), range(0.71, 0.82), 0.016, -side * 0.03);
-        cluster(shoot[10], 1.17, false);
-        cluster(high[10], pear ? 0.85 : 1.07, true);
-        cluster(reach[10], 0.91, true);
-        cluster(middle[10], 0.83, true);
-        if (!pear) {
-            const twig = arm(elbow[6], side * range(0.12, 0.24), range(0.41, 0.49), 0.011, side * 0.033);
-            cluster(twig[10], 0.61, true);
+    if (tree.trained) {
+        espalier(arm, cluster, range);
+    } else {
+        // A high leader on the pear, a broad goblet on the apple, and two
+        // arching plum boughs with the outer tips bowed by their crop.
+        const lean = range(-0.055, 0.055);
+        const trunk = arm({ x: 0, y: 0, at: 0 }, lean, pear ? 0.38 : 0.31, 0.055, -lean * 0.85);
+        const leader = arm(trunk[10], -lean, 0.63, 0.026, range(-0.05, 0.05));
+        const top = arm(leader[10], lean, 0.86, 0.016, 0.04);
+        cluster(top[10], pear ? 0.81 : 1.1, true);
+        cluster(leader[9], 1.18, false);
+        for (const side of [-1, 1]) {
+            const armHeight = pear ? range(0.39, 0.46) : apple ? range(0.31, 0.4) : range(0.33, 0.43);
+            const elbow = arm(trunk[pick([5, 7, 8])], side * 0.21, armHeight, 0.029, -side * 0.025);
+            const reach = arm(elbow[10], side * range(0.33, 0.39), apple || pear ? range(0.46, 0.57) : range(0.4, 0.46),
+                0.018, side * (apple || pear ? 0.034 : 0.079));
+            const shoot = arm(reach[6], side * (pear ? 0.18 : 0.26), range(0.59, 0.67), 0.012, side * 0.04);
+            const middle = arm(leader[3], side * 0.13, range(0.52, 0.61), 0.018, -side * 0.043);
+            const high = arm(leader[8], side * (pear ? 0.11 : 0.23), range(0.71, 0.82), 0.016, -side * 0.03);
+            cluster(shoot[10], 1.17, false);
+            cluster(high[10], pear ? 0.85 : 1.07, true);
+            cluster(reach[10], 0.91, true);
+            cluster(middle[10], 0.83, true);
+            if (!pear) {
+                const twig = arm(elbow[6], side * range(0.12, 0.24), range(0.41, 0.49), 0.011, side * 0.033);
+                cluster(twig[10], 0.61, true);
+            }
         }
     }
     // A few of the lowest fruits let go near the end and bounce on the turf.
@@ -200,7 +205,7 @@ function treePlan(tree, range, pick, foliage) {
         low.ground = range(22, 34);
         if (side === tree.basketSide) {
             low.land = side * 136;
-            low.ground = -2;
+            low.ground = 15;
             low.basket = true;
         } else if (apple) {
             // Roll out from behind the ladder and stop beside its inner foot.
@@ -283,6 +288,7 @@ function crown(ctx, t, plan, tiles, meadow) {
 }
 
 function paintTree(ctx, t, plan, tree, tiles, meadow, picking) {
+    plan.frame?.(ctx, t);
     crown(ctx, t, plan, tiles, meadow);
     meadow.paint(ctx, t);
     const { basketSide, species } = tree;
@@ -294,11 +300,6 @@ function paintTree(ctx, t, plan, tree, tiles, meadow, picking) {
         ctx.translate(x, 41);
         ctx.scale(gather, gather);
         ctx.drawImage(tiles.handle, -62, -83, 124, 94);
-        for (let i = -2; i <= 2; i++) {
-            const s = open(t, 0.71 + 0.023 * (i + 2), 0.11);
-            const kind = i % 2 ? 'pear' : i ? 'apple' : 'plum';
-            sprite(ctx, tiles.fruit[kind][1], i * 17, -41 + 1.3 * i * i, i * 0.38, 36 * s, 44 * s);
-        }
         ctx.restore();
     }
 
@@ -383,9 +384,13 @@ function roots(random, art, tree) {
     return { flowers: brush.flowers, paint: brush.paint, green, grass: turf.paint };
 }
 
-export function makeOrchard(random, art) {
+export function makeOrchard(random, art, light, variant) {
     const layout = orchardLayout(random);
-    const tiles = orchardArt(random);
+    const { kind, fruit: crop } = cropFor(random, light, variant);
+    const tiles = orchardArt(random, crop);
+    if (crop.apple !== 'orange' && random() < 0.59) {
+        layout[random() < 0.6 ? 1 : 0].trained = true;
+    }
     tiles.sprig = art('leaf-sprig');
     tiles.sun = colourWash(tiles.sprig, '#a5b53b', 0.8, '#ffe97b3c', 42, 64);
     const range = (a, b) => a + (b - a) * random();
@@ -394,11 +399,14 @@ export function makeOrchard(random, art) {
     const trees = layout.map(tree => {
         const { x, y, species } = tree;
         const lime = art('lime'), oak = art('oak');
-        const shades = species === 'plum' ? ['#2b654f', '#307452', '#80aa61']
+        const shades = ['orange', 'lemon'].includes(crop[species]) ? ['#154c3b','#347752','#90b04e']
+            : crop[species] === 'peach' ? ['#475d3c','#759648','#d0bd63']
+            : species === 'plum' ? ['#2b654f', '#307452', '#80aa61']
             : species === 'apple' ? ['#286042', '#6d9031', '#c4bf50'] : ['#43743b', '#61963a', '#a9cd5c'];
         const foliage = shades.map((colour, i) => colourWash(i === 2 ? lime : oak, colour, 0.89,
             ['#273f444d', null, '#ffe76729'][i], 150, 122));
         const plan = treePlan(tree, range, pick, foliage);
+        if (tree.trained) plan.frame = trainingFrame(tree);
         const meadow = roots(random, art, tree);
         meadow.flowers.forEach((p, i) => {
             if (i % 4 === 1 || i % 4 === 2) flowers.push({ x: p.x + x, y: p.y + y });
@@ -407,10 +415,11 @@ export function makeOrchard(random, art) {
     });
     const apple = layout.find(tree => tree.basketSide);
     return {
+        variant: kind,
         flowers,
         harvest: {
             x: apple.x + apple.basketSide * 136, y: apple.y,
-            fruit: tiles.fruit, rim: tiles.rim,
+            fruit: tiles.fruit, rim: tiles.rim, flower: tiles.flower,
             sites: trees.flatMap(({ tree, plan }) => plan.fruit.filter(f => !f.drop).map(f => ({
                 x: tree.x + f.x, y: tree.y + f.y + 3 * f.size, kind: tree.species,
                 size: f.size, flip: f.flip, turn: f.turn

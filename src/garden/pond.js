@@ -163,10 +163,10 @@ function ducks(scene, flock, route, image, habitat) {
 
 const rise = t => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, t)));
 
-export function revealPond(scene, offsetX, reducedMotion, random, accent, pool, breeze, light) {
+export function revealPond(scene, offsetX, reducedMotion, random, accent, pool, breeze, light, variant) {
     const { x, y, size: scale } = pool;
     const side = -pool.side;
-    const habitat = pondHabitat(random, side, light);
+    const habitat = pondHabitat(random, side, light, variant);
     const pond = scene.add.image(0, 0, 'garden-pond');
     const flock = scene.add.container();
     const group = scene.add.container(offsetX + x, y, [pond])
@@ -181,7 +181,7 @@ export function revealPond(scene, offsetX, reducedMotion, random, accent, pool, 
     if (reducedMotion) {
         prepare(true);
         birds.paddle(0);
-        return { group, update() {}, tap: () => false };
+        return { variant: habitat.kind, group, update() {}, tap: () => false };
     }
 
     // Between the pond and the birds, even when another bank grows in front.
@@ -234,5 +234,5 @@ export function revealPond(scene, offsetX, reducedMotion, random, accent, pool, 
     // Keep the last letter's own frame clear of bank painting. A normal
     // update will start the first layer while the pond is still hidden.
     group.setAlpha(0).setScale(scale * 0.82);
-    return { group, update, tap };
+    return { variant: habitat.kind, group, update, tap };
 }

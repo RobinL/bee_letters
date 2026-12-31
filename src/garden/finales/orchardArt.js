@@ -46,24 +46,49 @@ const paints = {
     green: ['#eeef72', '#93ae36', '#557128'],
     apple: ['#ffad5a', '#ed482c', '#a0272a'],
     pear: ['#fff48d', '#ffd242', '#bd7430'],
-    plum: ['#bca1c9', '#82529f', '#3f2c60']
+    plum: ['#bca1c9', '#82529f', '#3f2c60'],
+    pippin: ['#ffffc5', '#f7df52', '#e5852a'],
+    redPear: ['#ffdb94', '#ee7048', '#9a2933'],
+    mirabelle: ['#ffef9c', '#fbb730', '#c47721'],
+    orange: ['#ffd95a', '#ff9025', '#bf4815'],
+    lemon: ['#ffffbf', '#ffe130', '#c69c18'],
+    peach: ['#ffdea2', '#ffa66d', '#d2413c'],
+    cherries: ['#ff9e8b', '#df2e37', '#841c37']
 };
 
 // The origin is the top of the stem. Leave it attached while the fruit swells.
 function fruit(kind, ripe) {
     return tile(36, 44, ctx => {
         ctx.translate(18, 19);
-        const pear = kind === 'pear', plum = kind === 'plum';
+        const pear = kind === 'pear' || kind === 'redPear', plum = kind === 'plum' || kind === 'mirabelle';
         const tone = paints[ripe ? kind : 'green'];
         const wash = ctx.createRadialGradient(-4, -3, 0, 0.5, -1, 11);
         wash.addColorStop(0, tone[0]);
         wash.addColorStop(0.5, tone[1]);
         wash.addColorStop(1, tone[2]);
-        const body = pear ? 'M0 -12C-4 -12 -3 -7 -7 0C-15 15 15 15 7 0C4 -6 5 -12 0 -12Z'
+        if (kind === 'cherries') {
+            for (const side of [-1, 1]) {
+                shape(ctx, 'M0 -16Q'+side*10+' -6 '+side*7+' '+(side>0?6:1), null, '#557031', 1.7);
+                ctx.save();
+                ctx.translate(side*7,side>0?8:2);
+                const skin = ctx.createRadialGradient(-2,-3,0,0,-1,8);
+                tone.forEach((colour,i) => skin.addColorStop(i/2,colour));
+                shape(ctx, 'M0 -5C-12 -10 -8 9 0 8Q8 8 7 -2Q6 -7 0 -5Z',skin,'#6c2c30');
+                shape(ctx,'M-4 -1L-3 -3',null,'#ffffffbd',1.8);
+                ctx.restore();
+            }
+            shape(ctx, 'M-1 -14Q-8 -19 -15 -12Q-9 -7 -1 -14Z', '#799d3a', '#3f6529');
+            return;
+        }
+        const body = kind === 'orange' ? 'M0 -10C-15 -11 -15 12 0 12C15 12 15 -11 0 -10Z'
+            : kind === 'lemon' ? 'M-1 -13L3 -10Q11 -5 7 5L2 10L0 14L-4 10Q-13 -1 -4 -10Z'
+            : kind === 'peach' ? 'M0 -9C-14 -12 -15 5 0 12C13 7 15 -12 0 -9Z'
+            : pear ? 'M0 -12C-4 -12 -3 -7 -7 0C-15 15 15 15 7 0C4 -6 5 -12 0 -12Z'
             : plum ? 'M0 -9C-11 -11 -10 10 -1 10C9 10 12 -10 0 -9Z'
             : 'M0 -8C-15 -13 -12 4 -6 9Q-4 11 0 9Q6 12 9 4C14 -6 10 -12 0 -8Z';
         shape(ctx, body, wash, plum ? '#412d48' : '#883f28', 1.1);
-        if (plum) shape(ctx, 'M0 -8Q6 -3 1 8', null, '#382b588e', 0.9);
+        if (plum || kind === 'peach') shape(ctx, 'M0 -8Q6 -3 1 8', null,
+            kind === 'plum' ? '#382b588e' : '#9b473990', 0.9);
         shape(ctx, pear ? 'M-5 2L-4 0' : 'M-6 -3Q-6 -5 -4 -5', null, '#fff7d7d1', 2.2);
         shape(ctx, 'M0 -18Q-3 -14 0 -8', null, '#513919', 1.55);
         shape(ctx, 'M-1 -13Q4 -20 13 -15Q8 -8 -1 -13Z', '#7f9d36', '#415622', 0.9);
@@ -208,10 +233,10 @@ function basket(front) {
     });
 }
 
-export function orchardArt(random) {
+export function orchardArt(random, crop) {
     const fruitTiles = {};
-    for (const kind of ['apple', 'pear', 'plum']) {
-        fruitTiles[kind] = [fruit(kind, false), fruit(kind, true)];
+    for (const [tree, kind] of Object.entries(crop)) {
+        fruitTiles[tree] = [fruit(kind, false), fruit(kind, true)];
     }
     const tiles = { flower: blossom(), ladder: ladder(), rim: basket(true), handle: basket(false),
         grain: barkGrain(), shade: dapple(random) };

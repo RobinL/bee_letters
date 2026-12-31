@@ -1,6 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { basketPath } from './harvest.js';
+import { basketPath, basketSlots } from './harvest.js';
+
+test('six simultaneous picks have distinct places and a busy slot cannot be reused', () => {
+    const reserve = basketSlots(618, 473);
+    const slots = Array.from({ length: 6 }, reserve);
+    assert.equal(reserve(), undefined);
+    assert.equal(new Set(slots).size, slots.length);
+    for (const slot of slots) {
+        assert.ok(Math.abs(slot.x - 618) < 41 && slot.y <= 475 && slot.y > 447);
+        const rest = basketPath({ x: 912, y: 353, turn: 0.3 }, slot, 1.6);
+        assert.equal(rest.x, slot.x);
+        assert.equal(rest.y, slot.y);
+    }
+    slots[3].busy = false;
+    assert.equal(reserve(), slots[3]);
+});
 
 test('picked fruit leaves its branch, bounces above the basket and settles behind the rim', () => {
     const basket = { x: 625, y: 483 };
