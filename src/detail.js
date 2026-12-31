@@ -129,9 +129,9 @@ export function detailCache(scene) {
         // Spend the rest on the centre, in half steps. A crowded fruit bed
         // can have more than sixty overlapping layers in a single view.
         const base = scene.garden.paintScale;
-        let budget = base < 1 ? 4200000 : 7500000;
+        let budget = scene.displayDensity > 1.1 && base >= 1 ? 15500000 : base < 1 ? 4200000 : 7500000;
         for (const entry of nearby) {
-            const first = detailSize(entry.w, entry.h, Math.min(density, base < 1 ? 1 : 1.5));
+            const first = detailSize(entry.w, entry.h, Math.min(density, Math.floor(base * 2 + 1) / 2));
             if (first.scale <= base || first.pixels > budget) {
                 entry.target = null;
                 continue;

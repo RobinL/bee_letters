@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { BEE_FLIGHT_DURATION, ORBIT_PERIOD, VOICE_DEFAULT_VOLUME } from '../config.js';
 import { pictureTray, roundMemory } from '../roundMemory.js';
-import { fitCamera, surface, watchSize } from '../display.js';
+import { normalView, surface, watchSize } from '../display.js';
 import { SIDEBAR, playLayout } from '../playLayout.js';
 import { createVoice } from '../voice.js';
 import { maps } from '../maps.js';
@@ -103,9 +103,11 @@ export default class Game extends Phaser.Scene {
         this.tray = pictureTray(this.round);
         const box = { width: board.clientWidth, height: board.clientHeight };
         const { width, height } = playLayout(box);
+        const size = surface(width, height, box);
+        this.displayDensity = size.density;
         this.detail = detailCache(this);
         this.garden = new Landscape(this, SIDEBAR, this.tray.total, {
-            seed: this.round.seed, ending: this.round.ending, background, paintScale: surface(width, height, box).paintScale
+            seed: this.round.seed, ending: this.round.ending, background, paintScale: size.paintScale
         });
         prepareHalos(this.textures);
         this.paper = this.add.image(0, 0, 'flower_bg').setOrigin(0).setDepth(-1);
@@ -134,7 +136,20 @@ export default class Game extends Phaser.Scene {
         const layout = playLayout(box);
         const { width, height, left, portrait, diameter } = layout;
         const size = surface(width, height, box);
-        fitCamera(this, size, width, height, left);
+        const sharper = this.displayDensity > 1.1;
+        normalView(this, size, width, height, left);
+        if (sharper !== (this.displayDensity > 1.1)) {
+            const resolution = this.displayDensity > 1.1 ? 2 : 1;
+            // Phaser's Canvas renderer reads the texture source. setResolution
+            // alone only updates the text style used by the WebGL renderer.
+            const labels = this.flowers.map(flower => flower.letterText);
+            labels.push(this.caption, this.award.first);
+            for (const label of labels) {
+                label.frame.source.resolution = resolution;
+                label.setResolution(resolution);
+            }
+            this.garden.wildlife?.detail?.(this.explorer.zoomed ? 2 : 1);
+        }
         this.explorer.resize();
         this.layout = { ...layout, fit: size.fit };
         this.garden.resize?.(this.layout);
@@ -187,6 +202,7 @@ export default class Game extends Phaser.Scene {
             const shell = this.garden.target?.(0, 0, i, letter);
             const bloom = shell ?? createBloom(this, 0, 0, 300, style, petalRandom(seed, turn < 0 ? -i - 1 : turn));
             const letterText = this.add.text(0, 0, letter, {
+                resolution: this.displayDensity > 1.1 ? 2 : 1,
                 fontSize: (shell ? [0, 88, 72, 59] : [0, 105, 88, 74])[letter.length] + 'px',
                 fontFamily: 'Andika, Arial, sans-serif', color: shell ? '#403631' : '#ffffff',
                 stroke: '#352316', strokeThickness: shell ? 1 : 9
@@ -197,11 +213,13 @@ export default class Game extends Phaser.Scene {
 
     createCaption() {
         this.caption = this.add.text(0, 0, '', {
+            resolution: this.displayDensity > 1.1 ? 2 : 1,
             fontSize: '50px', fontFamily: 'Andika, Arial, sans-serif',
             color: '#604622', align: 'center'
         }).setOrigin(0.5).setDepth(4);
         this.award = this.add.container(0, 0).setVisible(false).setDepth(4);
         const title = this.add.text(0, 0, this.garden.message ?? this.place.title, {
+            resolution: this.displayDensity > 1.1 ? 2 : 1,
             fontSize: '83px', fontFamily: 'Georgia, serif', color: '#39582f'
         }).setOrigin(0.5);
         this.award.add(title);
@@ -432,6 +450,7 @@ export default class Game extends Phaser.Scene {
     showCompletionMessage() {
         if (this.layout.portrait) return;
         const message = this.add.text(SIDEBAR + 0.39 * GARDEN_WIDTH, 37, this.garden.message ?? this.place.title, {
+            resolution: this.displayDensity > 1.1 ? 2 : 1,
             fontSize: '34px', fontFamily: 'Andika, Arial, sans-serif',
             color: '#47512c', stroke: '#fff8df', strokeThickness: 7
         }).setOrigin(0.5).setDepth(500);

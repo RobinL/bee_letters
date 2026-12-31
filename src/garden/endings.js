@@ -106,11 +106,11 @@ export function revealEnding(garden, kind, seed, requested) {
     const group = scene.add.container(offsetX, 0).setDepth(-4.35);
     breeze?.plane(group, { bed: 'bank' });
     const left = 128, top = 32;
-    // The finale spans most close views. Finish it once at 1512 × 864 so
+    // The finale spans most close views. Finish it once at 1.5× or higher so
     // panning can reuse the same bark, flowers and foliage at every zoom.
     // Growing frames keep the smaller texture and its incremental tree layers.
-    const finalScale = 1.5;
-    const scale = garden.reducedMotion || garden.instant ? finalScale : garden.paintScale;
+    const finalScale = Math.max(1.5, garden.paintScale);
+    const scale = garden.reducedMotion || garden.instant ? finalScale : Math.min(1, garden.paintScale);
     let texture = canvas(garden, 'garden-ending', 1008, 576, scale);
     const image = scene.add.image(left, top, texture.key).setScale(1 / scale).setOrigin(0);
     group.add(image);

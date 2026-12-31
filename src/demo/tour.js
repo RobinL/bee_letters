@@ -4,7 +4,7 @@ import { arrangePetals, BLOOM_STYLES } from '../flowerBloom.js';
 import { preparePictures, installPictures } from '../assets/packs.js';
 import { copyBloom } from '../garden/plants.js';
 import { ENDINGS, GARDEN_HEIGHT, GARDEN_WIDTH, gardenRandom } from '../garden/planting.js';
-import { fitCamera, surface, watchSize } from '../display.js';
+import { normalView, surface, watchSize } from '../display.js';
 import { painting, releasePainting } from '../garden/painting.js';
 import { explore, prompts } from '../garden/explore.js';
 import { gardenDeck, places, placeFor, seedIn } from '../garden/places.js';
@@ -113,14 +113,17 @@ class Tour extends Phaser.Scene {
             history.replaceState(null, '', url);
         }
         const ending = ENDINGS.includes(selection) ? selection : ENDINGS[0];
-        const restore = () => fitCamera(this, this.size, GARDEN_WIDTH, GARDEN_HEIGHT);
+        const restore = () => {
+            this.size = surface(GARDEN_WIDTH, GARDEN_HEIGHT, { width: stage.clientWidth, height: stage.clientHeight });
+            normalView(this, this.size, GARDEN_WIDTH, GARDEN_HEIGHT);
+        };
         this.explorer = explore(this, look, restore, () => true, () => {
             this.showHint();
             this.redraw();
         });
-        watchSize(this, stage, box => {
+        this.garden = null;
+        watchSize(this, stage, () => {
             if (this.explorer.zoomed) return this.explorer.resize();
-            this.size = surface(GARDEN_WIDTH, GARDEN_HEIGHT, box);
             restore();
             // Resizing clears a canvas. Repaint the still frame before
             // WebKit composites this orientation.

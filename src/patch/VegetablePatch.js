@@ -35,7 +35,7 @@ export default class VegetablePatch extends Landscape {
         bed.texture.refresh();
         // Give the pebbles their own thin strip. This can stay sharp at
         // the roots without allocating another full-sized garden.
-        const soil = this.canvas(1344, 100, 0, 668, -5.98, 1.5);
+        const soil = this.canvas(1344, 100, 0, 668, -5.98, Math.max(1.5, this.paintScale));
         paintSoil(soil.ctx, this.seed);
         soil.texture.refresh();
         this.labels = new Map();

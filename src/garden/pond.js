@@ -9,9 +9,11 @@ import { pondFish, pondFrog, ripples, rippleWidth } from './pondLife.js';
 function prepareShore(scene, group, pond, habitat) {
     const key = 'garden-pond-shore';
     const canvas = document.createElement('canvas');
-    canvas.width = 736;
-    canvas.height = 368;
+    const scale = Math.max(1, scene.garden.paintScale);
+    canvas.width = 736 * scale;
+    canvas.height = 368 * scale;
     const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
     ctx.translate(368, 212);
     const art = name => scene.textures.get('garden-' + name).getSourceImage();
     const layers = paintShore(ctx, habitat, art);
@@ -25,7 +27,7 @@ function prepareShore(scene, group, pond, habitat) {
             if (!finish) return false;
         }
         scene.textures.addImage(key, canvas);
-        pond.setTexture(key).setOrigin(0.5, 212 / 368);
+        pond.setTexture(key).setOrigin(0.5, 212 / 368).setScale(1 / scale);
         scene.detail?.track(pond, pen => {
             pen.translate(368, 212);
             return paintShore(pen, habitat, art);
