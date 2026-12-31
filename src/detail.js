@@ -84,9 +84,14 @@ export function detailCache(scene) {
     function focus(next) {
         // The 22-unit margin in plan() is also a safe zone for minor
         // adjustments. Check both edges, including during a pinch.
-        if (view && next && (view.density === next.density || (!dirty && sameLevel(next.density))) &&
-            Math.abs(next.x - view.x) + Math.abs(next.width - view.width) / 2 < 20 &&
-            Math.abs(next.y - view.y) + Math.abs(next.height - view.height) / 2 < 20) return;
+        if (view && next) {
+            // Once both views need the finest brush, continued magnification
+            // can't invalidate it. Don't postpone sharpening until release.
+            const saturated = view.density >= limit() && next.density >= limit();
+            if ((saturated || view.density === next.density || (!dirty && sameLevel(next.density))) &&
+                Math.abs(next.x - view.x) + Math.abs(next.width - view.width) / 2 < 20 &&
+                Math.abs(next.y - view.y) + Math.abs(next.height - view.height) / 2 < 20) return;
+        }
         // While a wheel or pinch is changing the scale, keep the current
         // paintings on screen. Don't flip between two scales with every
         // slight shift of the fingertips at a half-step boundary.
@@ -94,7 +99,7 @@ export function detailCache(scene) {
             settling = travel = 0;
             moved = false;
             density = null;
-        } else if (view.density !== next.density) {
+        } else if (view.density !== next.density && Math.min(view.density, next.density) < limit()) {
             settling = 2;
         } else {
             moved = true;

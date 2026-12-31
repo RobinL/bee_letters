@@ -147,6 +147,15 @@ test('detail follows visible plants, invalidates on picking and frees the extra 
     cache.focus({ x: 80, y: 55, density: 7, width: 200, height: 140 });
     scene.events.emit('postupdate');
     assert.equal(cache.pixels, 100 * 80 * 25);
+    // Continuous magnification should show a newly entered plant without
+    // waiting for release if the desired detail level is already known.
+    const bloom = image(200);
+    for (let i = 0; i < 10; i++) {
+        cache.focus({ x: 174 + i, y: 55, density: 7 + i / 10, width: 200 - i, height: 140 });
+        scene.events.emit('postupdate');
+    }
+    assert.notEqual(bloom.texture.key, 'ordinary');
+    bloom.emit('destroy');
     const fine = a.texture.key;
     for (const density of [5, 4.06, 3.98, 6]) {
         cache.focus({ x: 80, y: 55, density, width: 200, height: 140 });
