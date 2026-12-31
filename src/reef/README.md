@@ -16,7 +16,13 @@ Choose **Coral reef** or **Garden** on the sound picker. The first visit selects
 
 To reproduce a layout, call `planReef(numberOfDistinctPictures, seed)` in `layout.js`. The planner chooses one of eight combinations of corals and colours. It builds the wall and the foreground ridge before allocating the rewards. The same plan positions the rocks under the growing colonies. A separate random stream for each colony keeps its shape independent of animation speed. Five loosely spaced slots reserve room for the pulsing picture bubbles.
 
-The watercolour lagoon and individual paintings in `src/assets/images/reef` were generated using the original garden illustration as the style reference. The scene assembles the lagoon and rock shelves once per round. The painters in `coral.js` and `tidepool.js` build a small drawing function for each reward. Passing it a growth fraction between zero and one reveals the colony in stages. Once it reaches full size, the game only moves the cached texture. Nearby fronds bend in the same current and react to the player's finger.
+The watercolour lagoon and individual paintings in `src/assets/images/reef` were generated using the original garden illustration as the style reference. The scene assembles the lagoon and rock shelves once per round. The painters in `coral.js` and `tidepool.js` build a small drawing function for each reward. Passing it a growth fraction between zero and one reveals the colony in stages. Once it reaches full size, the game reuses the cached texture.
+
+## Water movement
+
+`sunlight.js` separates the warm brushstrokes of the eight light shafts from the blue wash at the start of the round. The shafts share one half-resolution texture. Two travelling surface waves change each shaft's position, angle, width and brightness. The game only updates the transforms and opacity during play. If the lagoon painting changes, update the beam positions and slopes to follow the new brushstrokes.
+
+Nearby sea fans, anemones and seaweed share a current. Their tips move more than their bases, and a passing finger stirs the water. Hard corals and rocks stay still. Reduced motion keeps the original painting and skips both effects.
 
 `wildlife.js` keeps territorial fish close to the colonies that attracted them. In some rounds a group of jellyfish joins them. The final match adds an arch, a pinnacle, twin coral outcrops or a low crescent and brings a turtle, manta ray or whale shark into the foreground. Reduced motion shows the rewards immediately as still paintings.
 

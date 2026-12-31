@@ -1,0 +1,110 @@
+import { WIDTH } from './layout.js';
+
+// The brushstrokes in lagoon.webp run diagonally down to the left. Trace
+// each shaft from its x at y=80, following its slope, spread and falloff.
+const shafts = [
+    { x: 206, slope: 0.83, radius: 24, end: 194 },
+    { x: 298, slope: 0.86, radius: 23, end: 238 },
+    { x: 396, slope: 0.82, radius: 45, end: 320 },
+    { x: 478, slope: 0.69, radius: 33, end: 307 },
+    { x: 536, slope: 0.61, radius: 26, end: 346 },
+    { x: 584, slope: 0.53, radius: 20, end: 256 },
+    { x: 804, slope: 0.50, radius: 39, end: 348 },
+    { x: 944, slope: 0.53, radius: 22, end: 253 }
+];
+const W = 168, H = 176; // half-resolution frames, four across
+const pivot = 128;
+const sun = [255, 245, 205];
+
+function smooth(t) {
+    const u = Math.max(0, Math.min(1, t));
+    return u * u * (3 - 2 * u);
+}
+
+// Lift just the warm pigment out of the water once. The blue wash, paper
+// grain, bubbles and shadows stay still. Invert source-over so that drawing
+// the light in its original position restores the original painting.
+function separateLight(water, atlas, flipped) {
+    shafts.forEach(({ x, slope, radius, end }, i) => {
+        const start = (i % 4) * W + Math.floor(i / 4) * H * W * 4;
+        for (let y = 8; y < end; y += 2) {
+            const centre = pivot * 2 - (y - 80) * slope;
+            const spread = radius + 0.078 * Math.max(0, y - 80);
+            const edge = smooth((end - y) / 93);
+            const crest = (0.36 + 0.64 * smooth((y - 8) / 54)) * smooth((y - 8) / 20);
+            const from = Math.max(2, Math.floor((centre - spread) / 2));
+            for (let u = from; u < W - 1 && u * 2 < centre + spread; u++) {
+                const px = x - pivot * 2 + u * 2;
+                const at = (y * WIDTH + (flipped ? WIDTH - px - 2 : px)) * 4;
+                const side = smooth(Math.min((1 - Math.abs(u * 2 - centre) / spread) * 2.4,
+                    (W - 1 - u) / 8));
+                // Warm white has more red than blue. Ambient light gets
+                // warmer towards the sand, even outside the sunbeams.
+                const warmth = (water[at] + water[at + 4] - water[at + 2] - water[at + 6]) / 2
+                    + 61 - y * 0.057;
+                const light = Math.min(0.76, Math.max(0, warmth / 108)) * edge * side * crest;
+                if (!light) continue;
+                const index = 4 * (start + (y / 2) * W * 4 + u);
+                atlas[index + 3] = 255 * light / 0.8;
+                const fraction = light / (1 - light);
+                for (let c = 0; c < 3; c++) {
+                    atlas[index + c] = sun[c];
+                    const p = at + c;
+                    const q = p + WIDTH * 4;
+                    const average = (water[p] + water[p + 4] + water[q] + water[q + 4]) / 4;
+                    const amount = fraction * (average - sun[c]);
+                    water[p] += amount;
+                    water[p + 4] += amount;
+                    water[q] += amount;
+                    water[q + 4] += amount;
+                }
+            }
+        }
+    });
+}
+
+// A long swell and a shorter ripple travel along the surface at different
+// speeds. The changing slope steers the light. As adjacent paths converge,
+// a shaft narrows and brightens. The deepest end sweeps the farthest.
+export function refract({ image, x, anchor }, time, sign) {
+    const swell = time * 0.86 - x * 0.014;
+    const ripple = time * 1.63 - x * 0.039;
+    const focus = 0.66 * Math.cos(swell) + 0.34 * Math.cos(ripple);
+    const slope = 0.054 * Math.sin(swell) + 0.026 * Math.sin(ripple);
+    image.x = anchor - sign * (4.1 * Math.sin(swell) + 1.7 * Math.cos(ripple));
+    image.y = 80 + 1.25 * Math.cos(swell);
+    image.rotation = sign * slope;
+    image.scaleX = sign * 2 * (1 - 0.078 * focus);
+    image.alpha = 0.8 + 0.18 * focus;
+}
+
+export function createSunlight(reef, water) {
+    const { scene, offsetX, plan: { seed } } = reef;
+    const texture = reef.canvas('reef-sunlight', W * 4, H * 2);
+    const flipped = Boolean(seed & 1);
+    const sign = flipped ? -1 : 1;
+    const strip = water.getImageData(0, 0, WIDTH, 2 * H);
+    const atlas = texture.context.createImageData(W * 4, H * 2);
+    separateLight(strip.data, atlas.data, flipped);
+    water.putImageData(strip, 0, 0);
+    texture.context.putImageData(atlas, 0, 0);
+    texture.refresh();
+
+    const beams = shafts.map(({ x, slope, radius, end }, i) => {
+        const anchor = offsetX + (flipped ? WIDTH - x : x);
+        // Crop the clear ends so short rays cost less to draw on phones.
+        const left = Math.max(0, Math.floor(pivot - ((end - 80) * (slope + 0.078) + radius) / 2) - 1);
+        const width = W - left;
+        const height = Math.ceil(end / 2);
+        texture.add('ray' + i, 0, (i % 4) * W + left, Math.floor(i / 4) * H, width, height);
+        const image = scene.add.image(anchor, 80, texture.key, 'ray' + i)
+            .setOrigin((pivot - left) / width, 40 / height).setDepth(-5.99).setScale(2);
+        return { image, anchor, x };
+    });
+    const phase = (seed % 1000) / 40;
+    function shine(seconds) {
+        for (const beam of beams) refract(beam, seconds + phase, sign);
+    }
+    shine(0);
+    return shine;
+}

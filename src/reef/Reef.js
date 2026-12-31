@@ -4,10 +4,10 @@ import { paintShelf } from './rocks.js';
 import { createWildlife } from './wildlife.js';
 import { paintings } from './art.js';
 import { paintBubble, paintPanel, paintPearl, createShell } from './shells.js';
+import { createFrond } from './current.js';
+import { createSunlight } from './sunlight.js';
 import { drift } from './jellies.js';
 import { randomStream } from './random.js';
-
-const soft = new Set(['anemone', 'fan', 'ribbons', 'kelp']);
 
 export default class Reef {
     constructor(scene, offsetX, total) {
@@ -25,7 +25,10 @@ export default class Reef {
         this.seconds = 0;
         this.wake = 0;
         this.pointerX = null;
-        this.canvas('reef-water', WIDTH, HEIGHT, ctx => paintLagoon(ctx, this.plan, this.art));
+        this.canvas('reef-water', WIDTH, HEIGHT, ctx => {
+            paintLagoon(ctx, this.plan, this.art);
+            if (!this.reducedMotion) this.shine = createSunlight(this, ctx);
+        });
         scene.add.image(offsetX, 0, 'reef-water').setOrigin(0).setDepth(-6);
         this.canvas('reef-panel', offsetX, HEIGHT, ctx => paintPanel(ctx, offsetX, seed, this.art));
         scene.add.image(0, 0, 'reef-panel').setOrigin(0).setDepth(-1.5);
@@ -133,10 +136,10 @@ export default class Reef {
         }
     }
 
-    // Paint growing colonies into tight local textures. Once mature only
-    // the transform changes, including for sea fans moving in the current.
+    // Soft colonies bend their cached painting in the current. Only
+    // growing colonies need to repaint the texture.
     settle(patch, delay = 0, onComplete) {
-        const { x, y, width, height, species } = patch;
+        const { x, y, width, height } = patch;
         const key = 'reef-colony-' + this.textures.length;
         const w = Math.ceil(width) + 24;
         const h = Math.ceil(height) + 24;
@@ -155,9 +158,8 @@ export default class Reef {
             texture.refresh();
             if (t === 1) onComplete?.();
         }
-        if (!this.reducedMotion && soft.has(species)) {
-            this.fronds.push({ image, tip: y - height * 0.74, phase: (x + y * 0.5) / 135, bend: species === 'fan' ? 0.021 : 0.059 });
-        }
+        const sway = !this.reducedMotion && createFrond(this.scene, image, patch);
+        if (sway) this.fronds.push({ x: this.offsetX + x, tip: y - height * 0.74, sway });
         if (!delay || this.reducedMotion) render(1);
         else this.growing.push({ elapsed: -delay, duration: 700 + height * 4, render, next: 0 });
     }
@@ -175,6 +177,7 @@ export default class Reef {
     update(delta) {
         if (this.reducedMotion) return;
         this.seconds += delta / 1000;
+        this.shine(this.seconds);
         this.drift?.(this.seconds);
         // Neighbouring fans lean into the same swell. A passing finger
         // stirs the water near the tips without taking over drag input.
@@ -184,12 +187,9 @@ export default class Reef {
         const dx = active && this.pointerX !== null ? pointer.x - this.pointerX : 0;
         this.pointerX = active ? pointer.x : null;
         this.wake = Math.max(-1, Math.min(1, this.wake * Math.exp(-delta / 215) + dx / 112));
-        for (const { image, phase, bend, tip } of this.fronds) {
-            const radius = Math.hypot(pointer.x - image.x, pointer.y - tip);
-            const push = Math.max(0, 1 - radius / 170) * this.wake;
-            const rotation = bend * (Math.sin(this.seconds * 1.32 + phase)
-                + 0.38 * Math.sin(this.seconds * 2.2 + phase * 2) + 1.75 * push);
-            image.rotation += (rotation - image.rotation) * (1 - Math.exp(-delta / 94));
+        for (const { x, tip, sway } of this.fronds) {
+            const radius = Math.hypot(pointer.x - x, pointer.y - tip);
+            sway(this.seconds, delta, Math.max(0, 1 - radius / 170) * this.wake);
         }
         for (const { image, x, phase, speed } of this.bubbles) {
             image.setPosition(x + 12 * Math.sin(phase + this.seconds), HEIGHT - (phase + this.seconds * speed) % (HEIGHT + 10));
@@ -208,6 +208,7 @@ export default class Reef {
 
     destroy() {
         this.wildlife.destroy();
+        this.shine = null;
         this.drift = null;
         this.growing.length = this.fronds.length = this.bubbles.length = 0;
         for (const key of this.textures) this.scene.textures.remove(key);
