@@ -1,5 +1,12 @@
 const phase = (t, start, end) => Math.max(0, Math.min(1, (t - start) / (end - start)));
 
+// A later flower can drop without setting fruit. Keep the first fruit
+// at each position instead of asking a child to pick two overlapping
+// centres. Work in plant coordinates so the breeze cannot change yield.
+export function roomToSet(crop, x, y, gap) {
+    return crop.every(f => Math.hypot(f.x - x, f.y - y) >= gap);
+}
+
 function blossom(image, x, y, h, angle) {
     return (ctx, t, start, close) => {
         if (t <= start || t >= close + 0.045) return;
@@ -35,7 +42,7 @@ export function bush({ species, cultivar = species, height, width, pickSide = 0 
     const green = aubergine ? null : art(long ? 'young-' + cultivar : 'green-' + species);
     const ripe = art(cultivar);
     const bloom = art(species + '-flower');
-    const flowers = [], fruits = [];
+    const flowers = [], fruits = [], picks = [];
     const scale = height / 160;
     if (tomato) {
         const tilt = range(-0.07, 0.07);
@@ -114,12 +121,14 @@ export function bush({ species, cultivar = species, height, width, pickSide = 0 
             const angle = -sign * (j === 1 ? 0.33 : range(-0.31, 0.19));
             const flower = blossom(bloom, x, terminal.y, (tomato ? 18 : 24) * scale, angle);
             flowers.push({ x, y: terminal.y, open, close });
-            fruits.push({
-                x: x - Math.sin(angle) * 0.44 * h, y: terminal.y + Math.cos(angle) * 0.44 * h,
-                key: cultivar, angle, height: h, late,
+            const cx = x - Math.sin(angle) * 0.44 * h;
+            const cy = terminal.y + Math.cos(angle) * 0.44 * h;
+            const set = !late && roomToSet(picks, cx, cy, scale * (tomato ? 13 : 18));
+            const fruit = {
+                x: cx, y: cy, key: cultivar, angle, height: h,
                 draw(ctx, t) {
                     flower(ctx, t, terminal.at, close);
-                    if (t <= close) return;
+                    if (t <= close || (!set && !setting)) return;
                     const size = h * Math.sqrt(phase(t, close, setting ? close + 0.21 : Math.min(1, close + 0.128)));
                     const colour = setting ? 0 : green ? phase(t, Math.min(0.95, close + 0.129), Math.min(1, close + 0.162)) : 1;
                     ctx.save();
@@ -129,11 +138,13 @@ export function bush({ species, cultivar = species, height, width, pickSide = 0 
                     ripen(ctx, green, ripe, size, colour);
                     ctx.restore();
                 }
-            });
+            };
+            fruits.push(fruit);
+            if (set) picks.push(fruit);
         }
     }
     const rank = fruit => fruit.y - pickSide * fruit.x * 0.6 - fruit.height * 0.5;
-    const picks = fruits.filter(f => !f.late).sort((a, b) => rank(a) - rank(b));
+    picks.sort((a, b) => rank(a) - rank(b));
     const harvest = picks[0];
     return {
         flowers, harvest, picks,

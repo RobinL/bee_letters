@@ -90,3 +90,24 @@ test('the top trusses keep flowers and developing fruit when the ripe crop is go
         assert.ok(remaining.includes(species + '-flower'));
     }
 });
+
+test('neighbouring trusses and paired cucumber stems leave room for each pick', () => {
+    const widths = { cucumber: 61, 'pea-pod': 71, 'bean-pod': 60 };
+    const image = key => widths[key] ? { key, width: widths[key], height: 192 } : art(key);
+    const gaps = { cucumber: 10, pea: 12, bean: 12, tomato: 8, aubergine: 11, pepper: 11 };
+    const seen = new Set();
+    for (let seed = 230; seed < 410; seed++) {
+        for (const plot of planPatch(9, seed).plots) {
+            const gap = gaps[plot.species];
+            if (!gap) continue;
+            seen.add(plot.species);
+            const { picks } = makeCrop(plot, image);
+            for (const [i, a] of picks.entries()) {
+                for (const b of picks.slice(i + 1)) {
+                    assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= gap, plot.species + ' in garden ' + seed);
+                }
+            }
+        }
+    }
+    assert.equal(seen.size, Object.keys(gaps).length);
+});

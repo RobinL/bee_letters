@@ -114,7 +114,10 @@ function cucumber(crop, width, height) {
             if (i > 0) tendril(brush, node, -sign, size * 0.68, net.grip, false);
             if (i === 4 || i === 6) {
                 const at = Math.max(node.at, i === 4 ? 0.43 : 0.49) + (side !== crop.early ? 0.014 : 0);
-                const x = node.x + (i === 6 ? side : -side) * range(13, 22) * scale;
+                // Keep the pair that hangs towards the middle of the net on
+                // opposite sides, even where both stems wind inwards.
+                const reach = (i === 6 ? 1 : -1) * range(13, 22) * scale;
+                const x = side * Math.max(17 * scale, side * node.x + reach);
                 const tip = shoot({ ...node, at }, { x, y: node.y - 7 }, { x, y: node.y + 5 }, 2, 0.056)(1);
                 const length = Math.min(height * range(0.31, 0.38), -tip.y + 3);
                 setFruit(crop, tip, length, sign * range(-0.33, 0.04), sign, true);

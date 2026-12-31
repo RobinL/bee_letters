@@ -1,5 +1,6 @@
 import { makeBrush } from '../garden/botany.js';
 import { gardenRandom } from '../garden/planting.js';
+import { roomToSet } from './fruit.js';
 
 const progress = (t, start, duration) => Math.max(0, Math.min(1, (t - start) / duration));
 
@@ -204,10 +205,11 @@ function fruit({ brush, art, species, flowers, pods }, tip, side, size, podLengt
     const angle = range(-0.27, 0.02);
     const stem = bean ? 0.39 : 0.24;
     const offset = (0.5 - stem) * pod.width / pod.height;
+    const x = tip.x + side * podLength * (Math.cos(angle) * offset - Math.sin(angle) * 0.46);
+    const y = tip.y + podLength * (Math.sin(angle) * offset + Math.cos(angle) * 0.46);
+    if (!roomToSet(pods, x, y, 12)) return;
     pods.push({
-        x: tip.x + side * podLength * (Math.cos(angle) * offset - Math.sin(angle) * 0.46),
-        y: tip.y + podLength * (Math.sin(angle) * offset + Math.cos(angle) * 0.46),
-        key, height: podLength, angle: side * angle, flipX: side < 0,
+        x, y, key, height: podLength, angle: side * angle, flipX: side < 0,
         paint(ctx, t) {
             if (t <= close) return;
             const length = progress(t, close, 0.123);
