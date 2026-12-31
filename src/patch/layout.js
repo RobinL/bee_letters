@@ -83,11 +83,11 @@ function backBeds(add, palette, { choose, shuffle, range }) {
         const x = a => side ? 1344 - a : a;
         // The outside frames can overhang the fence returns. Leave extra
         // shoulder room for fruiting bushes between the two tall frames.
-        const row = side ? [103, 257, 412] : [118, 299, 474];
+        const row = side ? [97, 258, 419] : [118, 299, 474];
         row.forEach((centre, i) => {
             const kind = places[side * 3 + i];
             const species = kind ?? bushes.pop();
-            const y = (i ? 219 : 236) + range(-3, 3);
+            const y = (i ? 219 : 228) + range(-3, 3);
             const woody = orchardKinds.includes(species) || species === 'grape';
             const support = !!kind && species !== 'sweetcorn';
             const frameWidth = side && species !== 'cucumber' ? 176 : 207;
@@ -98,7 +98,7 @@ function backBeds(add, palette, { choose, shuffle, range }) {
                 { woody, support, pickSide: i === 0 ? (side ? -1 : 1) : 0, cultivar: variety(species) });
         });
         const short = bushes.pop();
-        add(short, x(82), 308, 148, range(106, 117), { cultivar: variety(short) });
+        add(short, x(82), 314, 148, range(103, 112), { cultivar: variety(short) });
         const pot = pots.pop();
         add(pot, x(96), range(447, 458), 176, range(132, 147), { pot: true, cultivar: variety(pot) });
     }
