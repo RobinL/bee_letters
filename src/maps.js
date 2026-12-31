@@ -5,7 +5,7 @@ export const maps = {
         load: () => import('./garden/Garden.js')
     },
     reef: {
-        name: 'Coral reef', title: 'You grew a reef!', hint: 'Tap a fish · Tap water for plankton',
+        name: 'Coral reef', title: 'You grew a reef!', hint: 'Tap reef life · Tap water for plankton',
         panel: 'reef-panel', load: () => import('./reef/Reef.js')
     },
     patch: {

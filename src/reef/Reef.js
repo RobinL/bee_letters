@@ -10,6 +10,7 @@ import { createFrond } from './current.js';
 import { createSunlight } from './sunlight.js';
 import { drift } from './jellies.js';
 import { plankton } from './plankton.js';
+import { specimen } from './specimens.js';
 import { fieldGuide } from './guide.js';
 import { reefDeck, waterFor, waters } from './waters.js';
 import { createInvertebrates } from './worms.js';
@@ -34,6 +35,7 @@ export default class Reef {
         this.slots = bubbleSlots(seed);
         this.occupied = this.slots.slice(0, total);
         this.shells = new Map();
+        this.specimens = [];
         this.answered = 0;
         this.textures = [];
         this.growing = [];
@@ -227,7 +229,7 @@ export default class Reef {
                 surface.setSize(width, height);
             }
         } : null);
-        const worms = this.worms;
+        const { worms, specimens } = this;
         function render(t) {
             ctx.imageSmoothingQuality = t === 1 ? 'high' : 'low';
             ctx.clearRect(0, 0, w + 1, h + 1);
@@ -238,6 +240,7 @@ export default class Reef {
             texture.refresh();
             if (t === 1) {
                 detail?.(true);
+                specimens.push(specimen(patch, surface.depth, ctx.canvas, paint));
                 worms.settle(patch);
                 onComplete?.();
             }
@@ -300,6 +303,7 @@ export default class Reef {
         this.drift = null;
         this.growing.length = this.fronds.length = this.bubbles.length = 0;
         this.shells.clear();
+        this.specimens.length = 0;
         for (const key of this.textures) releasePainting(this.scene.textures, key);
         this.textures.length = 0;
     }

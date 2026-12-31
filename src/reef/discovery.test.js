@@ -3,6 +3,7 @@ import test from 'node:test';
 import { reefDeck, waterFor } from './waters.js';
 import { planReef } from './layout.js';
 import { randomStream } from './random.js';
+import { specimen, colonyAt } from './specimens.js';
 import { bloom } from './plankton.js';
 import { neighbours, fieldNotes } from './guide.js';
 
@@ -37,7 +38,36 @@ test('the field guide cycles through the animals present, once per species', () 
     assert.equal(neighbours(animals, turtle.key, 1), big);
     assert.equal(neighbours(animals, big.key, -1), turtle);
     assert.equal(neighbours([], small.key, 1), undefined);
-    assert.equal(Object.keys(fieldNotes).length, 26);
+    for (let seed = 0; seed < 64; seed++) {
+        const { opening, answers, finale, guest } = planReef(9, seed);
+        for (const p of [...opening, ...answers.flat(), ...finale]) {
+            assert.ok(fieldNotes[p.species], p.species);
+        }
+        assert.ok(fieldNotes[guest]);
+    }
+});
+
+test('touch through a gap reaches the lower colony and reuses both silhouettes', () => {
+    const patch = { x: 400, y: 280, width: 180, height: 120 };
+    const lower = specimen({ ...patch, species: 'sponge' }, -5, 'solid');
+    const upper = specimen({ ...patch, species: 'fan' }, -4, 'lacy');
+    let reads = 0;
+    const mask = {
+        clearRect() {},
+        drawImage(image) { this.image = image; },
+        getImageData(x, y, width, height) {
+            reads++;
+            const data = new Uint8Array(width * height * 4).fill(255);
+            if (this.image === 'lacy') data[(16 * width + 16) * 4 + 3] = 0;
+            return { data };
+        }
+    };
+    assert.equal(colonyAt([lower, upper], 400, 220, mask), lower);
+    assert.equal(colonyAt([upper, lower], 400, 220, mask), lower);
+    assert.equal(colonyAt([lower, upper], 430, 220, mask), upper);
+    assert.equal(colonyAt([upper, lower], 430, 220, mask), upper);
+    assert.equal(colonyAt([lower, upper], 200, 220, mask), undefined);
+    assert.equal(reads, 2);
 });
 
 test('a drifting cloud stays within feeding depth and a bite removes only the nearest speck', () => {

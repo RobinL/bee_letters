@@ -30,23 +30,100 @@ async function resume(page, state) {
     await page.waitForSelector('#play-bar:not([hidden])');
     await page.waitForSelector('#loading-status', { state: 'hidden' });
     const layout = playLayout(await page.locator('#board').boundingBox());
-    const canvas = await page.locator('#board canvas').boundingBox();
+    const canvas = await page.locator('#board > canvas').boundingBox();
     const tap = ({ x, y }) => page.touchscreen.tap(
         canvas.x + (x - layout.left) / layout.width * canvas.width,
         canvas.y + y / layout.height * canvas.height);
     return { layout, canvas, tap };
 }
 
-async function checkPatch(page) {
-    const saved = { ...round, map: 'patch', quick: true, seed: 3, matches: [] };
-    const patch = pictureTray(saved);
-    while (patch.slots.size > 1) {
-        const { slot, key, targets } = patch.slots.values().next().value;
+async function lastPicture(page, map, seed) {
+    const saved = { ...round, map, quick: true, seed, matches: [] };
+    const tray = pictureTray(saved);
+    while (tray.slots.size > 1) {
+        const { slot, key, targets } = tray.slots.values().next().value;
         saved.matches.push({ slot, key, letter: targets[0], style: 'daisy' });
-        patch.deal(slot);
+        tray.deal(slot);
     }
-    const { layout, canvas, tap } = await resume(page, saved);
-    const last = patch.slots.values().next().value;
+    const last = tray.slots.values().next().value;
+    return { saved, last, ...await resume(page, saved) };
+}
+
+async function checkReef(page) {
+    const { saved, last, canvas, layout, tap } = await lastPicture(page, 'reef', 14);
+    const phone = page.viewportSize();
+    const score = page.locator('#count');
+    const look = page.locator('#look');
+    const card = page.locator('.reef-guide');
+    const ready = () => page.waitForSelector('#look[aria-pressed="false"]');
+    const zoomed = () => page.waitForSelector('#look[aria-pressed="true"]');
+
+    // Start a pinch on a selected shell. Its release must not consume
+    // the final picture, even after turning the phone sideways.
+    const letter = layout.flower(saved.letters.indexOf(last.targets[0]));
+    await tap(layout.picture(last.slot));
+    const session = await page.context().newCDPSession(page);
+    const x = canvas.x + (letter.x - layout.left) * canvas.width / layout.width;
+    const y = canvas.y + letter.y * canvas.height / layout.height;
+    const side = x < phone.width / 2 ? 1 : -1;
+    const touch = (type, points) => session.send('Input.dispatchTouchEvent', {
+        type, touchPoints: points.map((dx, id) => ({ x: x + dx * side, y, id }))
+    });
+    await touch('touchStart', [0]);
+    await touch('touchStart', [0, 58]);
+    await touch('touchMove', [-25, 105]);
+    await touch('touchEnd', []);
+    await session.detach();
+    await zoomed();
+    await page.setViewportSize({ width: phone.height, height: phone.width });
+    await page.waitForFunction(() => document.querySelector('#board > canvas').width >
+        document.querySelector('#board > canvas').height);
+    await page.locator('#closer').tap();
+    await page.locator('#wider').tap();
+    await zoomed();
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Escape');
+    await ready();
+    assert.equal(await score.textContent(), '8 / 9');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'board');
+    await page.setViewportSize(phone);
+    await page.waitForFunction(() => document.querySelector('#board > canvas').width <
+        document.querySelector('#board > canvas').height);
+    await tap(layout.picture(last.slot));
+    await tap(letter);
+    await page.waitForSelector('#picture:visible');
+    assert.equal(await score.textContent(), '9 / 9');
+    await card.waitFor();
+    assert.equal(await card.locator('strong').textContent(), 'octopus');
+    await card.getByRole('button', { name: 'Next discovery' }).tap();
+    assert.notEqual(await card.locator('strong').textContent(), 'octopus');
+    await card.locator('.animal').tap();
+    await zoomed();
+    assert.equal(await card.isHidden(), true);
+    await look.tap();
+    await ready();
+
+    // The still guest is easy to find in the centre of the channel.
+    await tap({ x: layout.left + 742, y: 380 });
+    await card.waitFor();
+    assert.equal(await card.locator('strong').textContent(), 'octopus');
+    await card.getByRole('button', { name: 'Close card' }).tap();
+    await page.keyboard.press('g');
+    await card.waitFor();
+    await page.keyboard.press('ArrowRight');
+    assert.notEqual(await card.locator('strong').textContent(), 'octopus');
+    await page.keyboard.press('Escape');
+    assert.equal(await card.isHidden(), true);
+    await page.locator('#again').tap();
+    await page.waitForFunction(() => document.querySelector('#count').textContent === '0 / 9');
+    assert.equal(await card.count(), 1);
+    assert.equal(await card.isHidden(), true);
+    await page.locator('#back').tap();
+    await page.waitForSelector('#menu:visible');
+}
+
+async function checkPatch(page) {
+    const { saved, last, layout, canvas, tap } = await lastPicture(page, 'patch', 3);
     await tap(layout.picture(last.slot));
     await tap(layout.flower(saved.letters.indexOf(last.targets[0])));
     await page.waitForSelector('#picture:visible');
@@ -156,6 +233,7 @@ async function check(page, url) {
     }
     await page.locator('#clear').tap();
     assert.equal(await page.locator('#start').isDisabled(), true);
+    await checkReef(page);
     await checkPatch(page);
 
     async function match(state) {
@@ -224,7 +302,7 @@ try {
     });
     page.setDefaultTimeout(45000);
     await check(page, server.resolvedUrls.local[0]);
-    console.log('Phone checks passed for four places, swipe harvest, packets, magnifier, replanting, touch, reload, rotation, postcard, replay, pause and garden variants.');
+    console.log('Phone checks passed for four places, pinch zoom, reef field guide, swipe harvest, packets, magnifier, replanting, touch, reload, rotation, postcard, replay, pause and garden variants.');
 } finally {
     await browser?.close();
     await server.close();
