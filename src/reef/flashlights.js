@@ -1,3 +1,4 @@
+import { dangerAt } from './escape.js';
 import { randomStream } from './random.js';
 
 const tau = Math.PI * 2;
@@ -126,10 +127,10 @@ export function lanternSchool(seed) {
         const dy = (i % 2 ? 34 : -28) + 17 * Math.sin(i * 0.83 + phase) + 17 * (random() - 0.5);
         return { x: 672 + step, y: 157 + dy, dx: step, dy, phase: random() * tau,
             width, height: width * 0.43, turn: sign, angle: random() * 0.31 - 0.15, alpha: 1,
-            lamp: 1, key: 'flashlight', portrait };
+            lamp: 1, flight: 0, key: 'flashlight', portrait };
     });
     let time = 0, tug = 0;
-    function advance(dt, light) {
+    function advance(dt, light, visitors = []) {
         if (!dt) return;
         time += dt;
         tug += ((light ? 1 : 0) - tug) * (1 - Math.exp(-3 * dt));
@@ -139,17 +140,34 @@ export function lanternSchool(seed) {
         const y = ty + (clamp(light?.y ?? ty, 103, 518) - ty) * tug;
         for (let i = 0; i < row.length; i++) {
             const f = row[i], t = time + f.phase;
-            const dx = x + f.dx + 13 * Math.sin(t * 1.17) - f.x;
-            const dy = y + f.dy + 18 * Math.cos(t * 1.49) - f.y;
+            // Blink and run. Turn the light away, change course in the
+            // dark, then flash again a little way from the last sighting.
+            // Commit to one side of a snout until the dart is over.
+            f.flight = Math.max(0, f.flight - dt);
+            if (!f.flight) {
+                for (const v of visitors) {
+                    if (v.alpha < 0.1 || dangerAt(f.x, f.y, v) < 0.3) continue;
+                    const nose = v.width * v.turn * 0.4;
+                    const side = f.y - v.y - nose * (v.pitch || 0);
+                    f.hideX = clamp(f.x + (f.x < v.x + nose ? -87 : 87), 50, 1294);
+                    f.hideY = clamp(f.y + (side < 0 && f.y > 130 ? -118 : 118), 48, 595);
+                    f.flight = 0.86;
+                    break;
+                }
+            }
+            const escaping = f.flight > 0.34;
+            const dx = (escaping ? f.hideX : x + f.dx + 13 * Math.sin(t * 1.17)) - f.x;
+            const dy = (escaping ? f.hideY : y + f.dy + 18 * Math.cos(t * 1.49)) - f.y;
             const distance = Math.hypot(dx, dy);
-            const speed = Math.min(2.1, (158 + tug * 62) / Math.max(1, distance));
+            const speed = Math.min(escaping ? 5 : 2.1, (escaping ? 326 : 158 + tug * 62) / Math.max(1, distance));
             f.x += dx * speed * dt;
             f.y += dy * speed * dt;
             const facing = Math.abs(dx) < 7 ? Math.sign(f.turn) : Math.sign(dx);
             f.turn += (facing - f.turn) * (1 - Math.exp(-8 * dt));
             f.angle = clamp(dy / (52 + Math.abs(dx)), -0.52, 0.52);
             const blink = (time * 0.83 + i * 0.089 + 0.042 * Math.sin(t)) % 1;
-            f.lamp = clamp(26 * Math.abs(blink - 0.68) - 1.2, 0, 1);
+            f.lamp = escaping ? clamp((0.57 - f.flight) * 14, 0, 1)
+                : clamp(26 * Math.abs(blink - 0.68) - 1.2, 0, 1);
         }
     }
     return { row, advance };
@@ -196,7 +214,7 @@ export function flashlightFish(reef) {
         row: school.row,
         update(dt, light, alpha) {
             time += dt;
-            school.advance(dt, light);
+            school.advance(dt, light, reef.wildlife.visitors);
             for (const pose of poses) pose(time, alpha);
         }
     };

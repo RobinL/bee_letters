@@ -284,5 +284,5 @@ export function createWildlife(scene, offsetX, seed, reducedMotion, plan, invert
         rigs.clear();
     }
 
-    return { grow, visit, finish, update, nearest, sightings, detail, feed, channel, destroy };
+    return { grow, visit, finish, update, nearest, sightings, detail, feed, channel, destroy, visitors: migrations.visitors };
 }

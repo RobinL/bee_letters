@@ -44,3 +44,22 @@ test('flashlight fish follow a stroke of light, then return to the upper water',
         }
     }
 });
+
+test('a flashlight fish goes dark and darts across a shark’s path, then lights up again', () => {
+    const school = lanternSchool(37);
+    const fish = school.row[3];
+    const { x, y } = fish;
+    const shark = { species: 'reefShark', x: x - 100, y: y - 30, width: 250, height: 71, turn: 1, alpha: 1 };
+    const quiet = lanternSchool(37);
+    quiet.advance(0.05, null, [{ ...shark, species: 'manta' }, { ...shark, alpha: 0 }]);
+    assert.equal(quiet.row[3].flight, 0);
+    school.advance(0.05, null, [shark]);
+    assert.equal(fish.lamp, 0);
+    assert.ok(fish.y > y);
+    for (let i = 0; i < 8; i++) school.advance(0.05, null, [shark]);
+    assert.equal(fish.lamp, 1);
+    assert.ok(fish.y > y + 70);
+    for (let i = 0; i < 95; i++) school.advance(0.05);
+    assert.equal(fish.flight, 0);
+    assert.ok(fish.y < 235);
+});

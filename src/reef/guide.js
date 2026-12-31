@@ -5,7 +5,7 @@ import { colonyAt } from './specimens.js';
 // The name on a card belongs to a real sighting in the painting. Prefer
 // things a child can see. A grown-up can read the observation aloud.
 export const fieldNotes = {
-    flashlight: ['flashlight fish', 'The lights under its eyes blink. Can you find them in the dark?'],
+    flashlight: ['flashlight fish', 'Watch the lights under its eyes. It can turn them off to escape a shark.'],
     shrimp: ['cleaner shrimp', 'Its long feelers beckon fish for a clean.'],
     worm: ['Christmas tree worm', 'Its two spirals catch tiny bits of food.'],
     reefShark: ['reef shark', 'Watch the little fish scatter as the shark swims by.'],
