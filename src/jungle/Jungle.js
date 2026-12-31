@@ -102,6 +102,9 @@ export default class Jungle extends Landscape {
         // The shared close view distinguishes taps from pans. In the
         // full view, touches can also trace a letter or slide along the vine.
         this.ending = {
+            // The nest, butterfly host and tadpole pool all have a
+            // clearing reserved for them among the surrounding plants.
+            closeUp: () => this.story.closeUp?.() ?? this.story.clearing,
             tap: (x, y) => {
                 if (scene.explorer?.zoomed) this.explore(x - offsetX, y);
                 return true;

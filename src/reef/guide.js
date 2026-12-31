@@ -248,6 +248,8 @@ export function fieldGuide(reef) {
     }
     return {
         update, close, arrange,
+        closeUp: () => current?.follow() ??
+            reef.wildlife.sightings(reef.drift).find(a => a.key === reef.plan.guest),
         stop: close,
         get following() { return following; },
         down(x, y) { starting = find(x, y); },

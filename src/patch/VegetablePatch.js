@@ -11,7 +11,7 @@ import { sow, water } from './planting.js';
 import { createVisitors } from './visitors.js';
 import { createHarvest } from './harvest.js';
 import { patchArt } from './watercolours.js';
-import { liftPoint, pickingPoints, pickingTarget, sweptFruit } from './picking.js';
+import { harvestFocus, liftPoint, pickingPoints, pickingTarget, sweptFruit } from './picking.js';
 import { createBirds } from '../garden/birds.js';
 import { feederPath } from './feeders.js';
 import { rabbitGame } from './rabbit.js';
@@ -191,6 +191,7 @@ export default class VegetablePatch extends Landscape {
         this.remaining = 0;
         for (const plant of this.plants.values()) this.remaining += plant.points.length;
         this.ending = {
+            closeUp: () => harvestFocus(this.plants.values()),
             tap: (x, y) => this.pickAt(x, y),
             sweep: (a, b, radius) => this.sweep(a, b, radius)
         };

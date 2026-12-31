@@ -24,6 +24,8 @@ Drag a picture onto a matching flower or shell. You can also tap a picture and t
 
 Tap the magnifier to see what just grew. Pinch or scroll the wheel over a particular spot to zoom there. Drag to explore and use the minus and plus buttons to change the scale. **Done** restores the picture tray and score. The same controls work after the final match and in the Garden tour.
 
+When the round is over, the magnifier finds the reef visitor or an unpicked crop. In the jungle, use it to find the nest, a butterfly or the little frogs on the creek. The zoom buttons keep that spot in view until you move away.
+
 With the board focused, use **←** and **→** to choose a picture. Use **↑** and **↓** to hear sounds, then **Enter** to try the match. You can also choose the first, second or third sound directly with **1**, **2** or **3**. Use **Escape** to cancel. In a close-up, **+** and **−** change the scale, the arrows pan and **0** or **Escape** returns to the whole scene.
 
 ## Discover the reef

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { makeCrop } from './crops.js';
 import { planPatch } from './layout.js';
-import { liftPoint, pickingPoints, pickingTarget, sweptFruit } from './picking.js';
+import { harvestFocus, liftPoint, pickingPoints, pickingTarget, sweptFruit } from './picking.js';
 import { stamps } from './recordPaint.js';
 
 const art = key => ({ key, width: key.endsWith('potato') ? 93 : 42, height: 60 });
@@ -32,6 +32,20 @@ test('a tap at every ripe centre in the breeze lifts that exact item from its pa
                     && Math.abs(p.y - item.y) < 1e-6 && Math.abs(p.height - item.height) < 1e-6), description);
             }
         }
+    }
+});
+
+test('each harvest close-up finds an unpicked fruit until only the basket remains', () => {
+    for (const seed of [1, 16, 93, 740]) {
+        const plants = ediblePlots(seed);
+        const total = plants.reduce((sum, plant) => sum + plant.points.length, 0);
+        for (let i = 0; i < total; i++) {
+            const { x, y } = harvestFocus(plants.values());
+            const { plant, fruit } = pickingTarget(plants, x, y);
+            assert.ok(!plant.picked?.has(fruit));
+            (plant.picked ??= new Set()).add(fruit);
+        }
+        assert.deepEqual(harvestFocus(plants.values()), { x: 672, y: 408 });
     }
 });
 

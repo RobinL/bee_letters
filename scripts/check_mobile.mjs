@@ -172,7 +172,7 @@ async function checkPatch(page) {
     await tap(basket);
     await page.waitForFunction(() => document.querySelector('#tip').textContent.includes('what grew'));
     await page.locator('#look').tap();
-    const view = closeView(canvas.width / canvas.height, 619, 325);
+    const view = closeView(canvas.width / canvas.height, 672, 408);
     await page.touchscreen.tap(
         canvas.x + canvas.width * (0.5 + (672 - view.x) / view.width),
         canvas.y + canvas.height * (0.5 + (408 - view.y) / view.height));

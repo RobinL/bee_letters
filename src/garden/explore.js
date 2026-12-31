@@ -33,7 +33,7 @@ export function explore(scene, button, restore, active = () => true, changed = (
     const more = document.getElementById('closer');
     const less = document.getElementById('wider');
     const events = new AbortController();
-    let view, held, pinch;
+    let view, held, pinch, subject;
 
     function indicate() {
         const title = !view ? 'Look closer' : scene.items?.length ? 'Resume matching'
@@ -55,6 +55,7 @@ export function explore(scene, button, restore, active = () => true, changed = (
     }
 
     function show(x, y, factor, at) {
+        subject = null;
         const entering = !view;
         if (entering) {
             scene.resetInput?.();
@@ -79,7 +80,7 @@ export function explore(scene, button, restore, active = () => true, changed = (
 
     function reset() {
         if (!view) return;
-        view = held = pinch = null;
+        view = held = pinch = subject = null;
         scene.detail?.focus(null);
         scene.garden.wildlife?.detail?.(1);
         scene.garden.guide?.close();
@@ -89,22 +90,31 @@ export function explore(scene, button, restore, active = () => true, changed = (
         changed();
     }
 
+    // A subject near an edge cannot sit in the middle of the widest
+    // view. Keep its real position across button zooms and rotations.
+    // A pan, wheel or pinch calls show directly, releasing that focus.
+    function focus(x, y, factor) {
+        show(x, y, factor);
+        subject = { x, y };
+    }
+
     function open() {
         if (scene.leaving || !scene.garden) return;
+        // The centre is kept clear for matching. Frame the latest
+        // reward during play and a discovery once the tray is empty.
+        const target = scene.items?.length ? scene.garden.lookAt : scene.garden.ending?.closeUp?.();
         scene.garden.guide?.close();
         const mill = scene.chapter === 'windmill' || scene.finishedWith === 'windmill';
-        // During a round the centre is kept clear for pictures. Start
-        // on the latest reward, especially in a narrow portrait window.
-        const recent = scene.items?.length && scene.garden.lookAt;
-        if (recent && Number.isFinite(recent.x) && Number.isFinite(recent.y)) show(recent.x, recent.y);
-        else show(scene.map === 'reef' ? 672 : 619, mill ? 282 : 325);
+        if (Number.isFinite(target?.x) && Number.isFinite(target.y)) focus(target.x, target.y);
+        else focus(scene.map === 'reef' ? 672 : 619, mill ? 282 : 325);
     }
 
     function adjust(factor) {
         if (!view) return open();
         scene.garden.guide?.stop();
         if (view.zoom <= 1.01 && factor < 1) return reset();
-        show(view.x, view.y, view.zoom * factor);
+        const { x, y } = subject ?? view;
+        focus(x, y, view.zoom * factor);
     }
 
     indicate();
@@ -255,10 +265,11 @@ export function explore(scene, button, restore, active = () => true, changed = (
             cancel();
             if (view) {
                 fit();
-                show(view.x, view.y, view.zoom);
+                const { x, y } = subject ?? view;
+                focus(x, y, view.zoom);
             }
         },
-        reset, focus: show,
+        reset, focus,
         get view() { return view; },
         get zoomed() { return !!view; },
         get panning() { return !!pinch || !!held?.moved; }
