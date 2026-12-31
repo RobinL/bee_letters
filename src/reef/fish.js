@@ -272,7 +272,7 @@ export function swimmer(scene, rig, offset, z, bounds) {
     const image = scene.add.image(0, 0, artKey(species)).setDepth(z);
     cull(image, rig.still ? null : rig);
     if (rig.thumbnail) rig.details.push(close => {
-        image.setTexture(close ? artKey(species) : rig.thumbnail);
+        image.setTexture(close || scene.displayDensity > 1.1 ? artKey(species) : rig.thumbnail);
         if (rig.still && bounds.width) image.setDisplaySize(bounds.width, bounds.height);
     });
     if (rig.still) {
