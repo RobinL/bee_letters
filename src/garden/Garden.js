@@ -129,7 +129,8 @@ export default class Garden {
         // Separate the tall stems from the shorter companions. Trusses hang
         // in front of their supporting branches and move with that parent.
         const base = { x: 0, y: 0, paint };
-        const parts = stems[0]?.length < 0 ? [base, ...stems] : [...stems, base];
+        const aboveLeaves = stems[0]?.length < 0 || kind === 'understory';
+        const parts = aboveLeaves ? [base, ...stems] : [...stems, base];
         let tallest = 0;
         const layers = parts.map(part => {
             const layer = this.layer(group, part, kind === 'bough');

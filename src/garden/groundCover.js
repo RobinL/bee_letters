@@ -1,12 +1,13 @@
 // Fern pinnae open in pairs just behind a coiled growing tip. Each frond
 // arches a little further out of the crown than the one before it.
-export function fern({ range, shoot, stamp, custom }, x, h) {
+export function fern({ range, shoot, stamp, custom, pivot }, x, h) {
     const lean = range(-0.16, 0.16);
     for (const i of [-2, 2, -1, 1, 0]) {
         const side = Math.sign(i || lean) || 1;
         const dx = (i * 0.31 + lean) * h;
         const length = (1.16 - i * i * 0.135) * h * range(0.89, 1.05);
         const from = { x: x + i * 3, y: 0, at: range(0.04, 0.24) };
+        pivot(from, length);
         const stem = shoot(from, { x: x + dx * 0.23, y: -length * 0.9 },
             { x: x + dx, y: -length }, 1.65, 0.58);
         const rows = Math.round(range(9, 14));
@@ -49,10 +50,11 @@ export function fern({ range, shoot, stamp, custom }, x, h) {
 
 // Place each tuft of a dandelion clock on a golden-angle spiral around a
 // sphere. The seeds on the far side open first and show through the rest.
-export function dandelion({ range, shoot, leaf, custom }, x, h) {
+export function dandelion({ range, shoot, leaf, custom, pivot }, x, h) {
     const from = { x, y: 0, at: 0.1 };
     for (let i = -3; i <= 3; i++) leaf('oak', from, h * range(0.49, 0.8), i * 0.38);
     const radius = h * range(0.136, 0.174);
+    pivot(from, h);
     const p = shoot(from, { x: x + range(-23, 23), y: -h * 0.52 },
         { x, y: -h }, 1.8, 0.46)(1);
     const tufts = [];

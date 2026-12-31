@@ -81,6 +81,26 @@ test('even the tallest front stems stay within five pixels and low ground cover 
     assert.equal(leaves.rotation, 0);
 });
 
+test('individual fronds and the dandelion move less than two pixels around fixed roots', () => {
+    const breeze = new Breeze(448, 741);
+    const pointer = input();
+    const fern = { ...patch, kind: 'understory', bed: 'near', detail: 'fern', height: 110 };
+    const left = { rotation: 0 }, right = { rotation: 0 }, seed = { rotation: 0 };
+    breeze.hinge(left, fern, { x: -3, length: 116 });
+    breeze.hinge(right, fern, { x: 3, length: 92 });
+    breeze.hinge(seed, { ...fern, detail: 'clock' });
+    let peak = 0, separation = 0;
+    for (let i = 0; i < 1800; i++) {
+        pointer.activePointer.x = 1120 + 160 * Math.sin(i / 17);
+        breeze.update(1000 / 60, pointer);
+        peak = Math.max(peak, Math.abs(left.rotation * 116), Math.abs(right.rotation * 92),
+            Math.abs(seed.rotation * 110));
+        separation = Math.max(separation, Math.abs(left.rotation - right.rotation));
+    }
+    assert.ok(peak > 1 && peak < 2);
+    assert.ok(separation > 0.001);
+});
+
 test('each joint keeps its own brush strokes and leaves the undergrowth separate', () => {
     const brush = makeBrush(() => 0.5, null, 0);
     const painted = [];

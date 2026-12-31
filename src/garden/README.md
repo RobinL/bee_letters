@@ -34,4 +34,8 @@ To reproduce a layout in tests, call `planGarden(numberOfPictures, gardenRandom(
 
 The pond and its banks share the same parallax distance. The nearest plants move up to 3.2 pixels from centre, while the shed, fence, pictures and letters stay fixed. The game reads the reduced motion preference at the start of each round and paints whole patches immediately when enabled.
 
-The first correct answer opens the feeder. One bird visits at a time, with five species taking turns. One seed drifts above the fence at a time. A bee, a butterfly and a dragonfly take turns flying between perches, while a ladybird walks across a bloom. The dragonfly stays near the pond.
+Individual fern fronds, dandelion stems and flowers catch short ripples of wind. The longer stems respond more slowly. The undergrowth beneath them stays anchored to the soil.
+
+The first correct answer opens the feeder. One bird visits at a time. Each of the 13 British garden birds gets a turn before the order is shuffled again. `birdArt.js` paints the feathers, bills and markings once per round. `birds.js` animates the parts and adjusts each feeding pose to reach the tray.
+
+One seed drifts above the fence at a time. A bee, a butterfly and a dragonfly take turns flying between perches, while a ladybird walks across a bloom. The dragonfly stays near the pond.

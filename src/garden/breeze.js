@@ -20,6 +20,7 @@ function flex(patch, length) {
     if (patch.kind === 'tree') return patch.species === 'willow' ? 0.016 : 0.01;
     if (patch.kind === 'bough') return 0.006;
     if (patch.kind === 'climber') return 0.009;
+    if (patch.kind === 'understory' && patch.detail) return patch.detail === 'fern' ? 0.012 : 0.017;
     if (patch.kind === 'meadow' || patch.kind === 'drift') return 0.017;
     if (patch.kind !== 'flowers') return 0;
     const stiff = ['sunflower', 'rose', 'dahlia'].includes(patch.species);
@@ -65,8 +66,9 @@ export class Breeze {
         if (!bend) return;
         const phase = this.phase + patch.seed * 0.000000011 + x * 0.11 + length * 0.073;
         const speed = 8.5 - Math.min(4, Math.abs(length) * 0.017) + Math.sin(phase);
+        const delicate = length < 0 || patch.kind === 'flowers' || patch.kind === 'understory';
         this.stems.push({
-            object, bend, speed, phase, velocity: 0,
+            object, bend, speed, phase, delicate, velocity: 0,
             x: patch.x + x, y: patch.y + y - length * 0.82
         });
     }
@@ -97,8 +99,15 @@ export class Breeze {
         this.cursorX = active ? x : null;
         for (const stem of this.stems) {
             const reach = active ? Math.max(0, 1 - ((x - stem.x) ** 2 + (y - stem.y) ** 2) / 150 ** 2) : 0;
-            const flutter = 0.065 * Math.sin(this.time * 2.1 + stem.phase);
-            const force = this.wind(stem.x, stem.y) + flutter + 0.53 * this.push * reach;
+            const wind = this.wind(stem.x, stem.y);
+            let flutter = 0.065 * Math.sin(this.time * 2.1 + stem.phase);
+            if (stem.delicate) {
+                // A passing gust catches the tips at slightly different times.
+                // Leave the large silhouettes, drag response and travel caps alone.
+                const ripple = Math.sin(this.time * stem.speed * 0.45 - stem.x * 0.031 + stem.phase);
+                flutter += wind * (0.12 + 0.28 * ripple);
+            }
+            const force = wind + flutter + 0.53 * this.push * reach;
             const target = stem.bend * clamp(force);
             const spring = stem.speed * (target - stem.object.rotation);
             stem.velocity += dt * stem.speed * (spring - 1.4 * stem.velocity);

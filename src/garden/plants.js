@@ -121,6 +121,7 @@ export function makePatch(patch, art, bloom, animated) {
         perch = { x: -36, y: -68 };
     } else if (kind === 'understory') {
         undergrowth(brush, patch);
+        if (animated && patch.detail) stems = brush.takeStems();
         if (patch.web) web = makeWeb(random, 138, 116);
     } else if (kind === 'drift') {
         perch = flowerGroup(brush, species, width, height);

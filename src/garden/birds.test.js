@@ -3,8 +3,9 @@ import test from 'node:test';
 import { birdVisits, flightPath } from './birds.js';
 import { gardenRandom } from './planting.js';
 
-test('all five feeder visitors take turns with no repeats between cycles', () => {
-    const species = ['blackbird', 'blueTit', 'goldfinch', 'robin', 'sparrow'];
+test('all thirteen British garden birds take turns with no repeats between cycles', () => {
+    const species = ['blackbird', 'blueTit', 'bullfinch', 'chaffinch', 'coalTit', 'goldfinch',
+        'greatSpottedWoodpecker', 'greatTit', 'greenfinch', 'houseSparrow', 'longTailedTit', 'nuthatch', 'robin'];
     const visit = birdVisits(gardenRandom(8137));
     let last;
     for (let i = 0; i < 100; i++) {
