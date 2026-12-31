@@ -181,7 +181,7 @@ export function createHarvest(scene, offsetX, seed, reducedMotion) {
 
     update(0);
     return {
-        pick, update,
+        pick, update, side,
         empty() {
             flights.length = 0;
             pile.removeAll(true);

@@ -12,6 +12,7 @@ import { createVisitors } from './visitors.js';
 import { createHarvest } from './harvest.js';
 import { patchArt } from './watercolours.js';
 import { liftPoint, pickingPoints, pickingTarget } from './picking.js';
+import { rabbitGame } from './rabbit.js';
 import { nextSowing, wateringTime } from './secondSowing.js';
 import { createPackets } from './packets.js';
 
@@ -158,6 +159,7 @@ export default class VegetablePatch extends Landscape {
         this.harvest = createHarvest(this.scene, this.offsetX, this.seed, instant);
         this.packets = createPackets(this);
         this.season = 0;
+        this.rabbit = rabbitGame(this, this.harvest.side);
         this.can = this.scene.add.image(this.offsetX + 762, 266, 'patch-can')
             .setDepth(-1.1).setVisible(false);
         this.can.setScale(118 / this.can.width);
@@ -169,9 +171,13 @@ export default class VegetablePatch extends Landscape {
             const example = [...this.plants.values()].find(p => roots.includes(p.plot.species) && !p.picked);
             if (example) this.pick(example);
         };
-        if (instant) show();
+        if (instant) {
+            show();
+            this.rabbit.start();
+        }
         else {
             this.example = show;
+            this.invite = true;
             // Include the example flight when deciding if a postcard is ready.
             this.growing.push({ elapsed: -1610, duration: 1450, untilPaint: 0, render: () => {
                 this.example?.();
@@ -186,7 +192,7 @@ export default class VegetablePatch extends Landscape {
             this.resow();
             return true;
         }
-        if (this.packets.tap(x, y)) return true;
+        if (this.rabbit.tap(x, y) || this.packets.tap(x, y)) return true;
         if (x < 0 || x > 1344 || y < 0 || y > 768) return false;
         const basket = Math.abs(x - 672) <= 130 && y > 302 && y < 516;
         if (basket && !this.remaining) {
@@ -205,7 +211,10 @@ export default class VegetablePatch extends Landscape {
             return false;
         }
         this.example = null;
-        if (this.remaining) this.pick(target.plant, target.fruit);
+        if (this.remaining) {
+            this.pick(target.plant, target.fruit);
+            this.rabbit.picked(target.fruit);
+        }
         this.packets.show(target.fruit, target.plant);
         return true;
     }
@@ -217,6 +226,7 @@ export default class VegetablePatch extends Landscape {
         this.can.setVisible(false);
         this.season++;
         this.harvest.empty();
+        this.rabbit.hide();
         this.gathering = false;
         this.queue = null;
         this.example = null;
@@ -250,6 +260,8 @@ export default class VegetablePatch extends Landscape {
             }
         }
         this.packets.resow();
+        if (this.reducedMotion) this.rabbit.start();
+        else this.invite = true;
         this.scene.showHint();
     }
 
@@ -257,6 +269,8 @@ export default class VegetablePatch extends Landscape {
     gather() {
         if (this.gathering) return;
         this.gathering = true;
+        this.invite = false;
+        this.rabbit.hide();
         this.packets.hide();
         this.example = null;
         const remaining = [...this.plants.values()].filter(p => p.points.length && p.picked?.size !== p.points.length);
@@ -318,10 +332,15 @@ export default class VegetablePatch extends Landscape {
         this.visitors.update(delta, flowers, foliage);
         this.harvest?.update(delta);
         this.packets?.update(growthDelta);
+        if (this.invite && !this.growing.length) {
+            this.invite = false;
+            this.rabbit.start();
+        }
+        this.rabbit?.update(delta);
     }
 
     destroy() {
-        this.ending = this.example = this.queue = this.replay = this.packets = null;
+        this.ending = this.example = this.queue = this.replay = this.packets = this.rabbit = null;
         this.harvest?.destroy();
         this.visitors?.destroy();
         this.plants.clear();

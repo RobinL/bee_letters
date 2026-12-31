@@ -151,7 +151,7 @@ export function createPackets(patch) {
         update(delta) { lens?.update(delta); },
         hide() {
             if (!open) return;
-            if (lens) {
+            if (lens && !patch.remaining) {
                 lens.hide();
                 patch.hint = 'Tap the basket to see what grew';
                 patch.scene.showHint();
