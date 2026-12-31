@@ -6,7 +6,18 @@ import { directPlay, maps } from './maps.js';
 import { preparePictures } from './assets/packs.js';
 import paper from './assets/images/background/flower_background.png';
 
-registerSW();
+const direct = directPlay(location.search);
+// The update helper normally reloads the page when a new worker takes
+// over. In a quick round that would lose the one-use play link and any
+// matches made since opening it. Update in the background instead.
+if (direct && import.meta.env.PROD && import.meta.env.MODE !== 'offline' && 'serviceWorker' in navigator) {
+    const installed = navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('./sw.js').then(registration => {
+        // A second register() for the same URL may reuse the old worker
+        // without checking the server when the last visit was recent.
+        if (installed && !registration.installing) return registration.update();
+    }).catch(() => {});
+} else registerSW();
 setupMobileFullscreen();
 document.documentElement.style.setProperty('--paper-texture', 'url("' + paper + '")');
 
@@ -66,12 +77,12 @@ async function start(letters, settings, saved) {
     }
 }
 
-const direct = directPlay(location.search);
 if (direct) {
     // A link starts a quick round once. Refreshing it later must still
     // offer Continue, including after switching to another place.
     const url = new URL(location.href);
     url.searchParams.delete('play');
+    if (url.pathname.endsWith('/play.html')) url.pathname = url.pathname.slice(0, -'play.html'.length);
     history.replaceState(history.state, '', url);
 }
 const showMenu = soundPicker(start, warm, direct);

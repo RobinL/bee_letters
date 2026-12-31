@@ -16,10 +16,11 @@ try {
         Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 });
         Object.defineProperty(navigator, 'deviceMemory', { value: undefined });
     });
-    await page.goto(server.resolvedUrls.local[0] + '?play=reef', { waitUntil: 'domcontentloaded' });
+    await page.goto(server.resolvedUrls.local[0] + 'play.html?play=reef', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#play-bar:visible');
     await page.waitForSelector('#loading-status', { state: 'hidden' });
 
+    assert.equal(page.url(), server.resolvedUrls.local[0]);
     const canvas = page.locator('#board > canvas');
     async function nativeSize() {
         await page.waitForFunction(() => {

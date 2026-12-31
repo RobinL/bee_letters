@@ -13,7 +13,7 @@ Drag a picture onto a matching flower or shell. You can also tap a picture and t
 | Jungle · Forest creek | Flowering lily pads | Tadpoles grow legs and hop between leaves |
 | Jungle · Deep canopy | Hanging baskets | A caterpillar pupates and butterflies emerge |
 
-**All pictures** plays the complete set for your three sounds. **9 pictures** gives each sound a turn and favours new words on replay. Append `?play=garden`, `?play=reef`, `?play=patch`, `?play=jungle`, `?play=creek` or `?play=canopy` to the game URL to start a short round with s, a and t. **Garden tour** opens the four Garden endings and their variations.
+**All pictures** plays the complete set for your three sounds. **9 pictures** gives each sound a turn and favours new words on replay. Append `?play=garden`, `?play=reef`, `?play=patch`, `?play=jungle`, `?play=creek` or `?play=canopy` to the game URL to start a short round with s, a and t. For a shared link to the latest release, use `play.html?play=reef` or substitute another place. The game can update in the background without interrupting a direct round. **Garden tour** opens the four Garden endings and their variations.
 
 - Use the speaker to mute the music. The spoken sounds stay audible.
 - The arrow returns to the picker. If you reload a tab during play, choose **Continue** to resume your last match.

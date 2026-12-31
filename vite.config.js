@@ -89,6 +89,19 @@ export default defineConfig(({ mode, command }) => {
         },
         plugins: [
             letterManifestPlugin(),
+            // Older installations serve their cached picker for /?play=…
+            // until the next worker activates. Give shared links a fresh
+            // entry document with the same hashed game assets.
+            mode !== 'offline' && {
+                name: 'quick-play-entry',
+                apply: 'build',
+                generateBundle: {
+                    order: 'post',
+                    handler(_, bundle) {
+                        this.emitFile({ type: 'asset', fileName: 'play.html', source: bundle['index.html'].source });
+                    }
+                }
+            },
             VitePWA({
                 injectRegister: null,
                 registerType: 'autoUpdate',
