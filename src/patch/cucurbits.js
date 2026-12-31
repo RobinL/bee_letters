@@ -32,7 +32,7 @@ function flower(crop, point, size, angle, close) {
 function setFruit(crop, joint, length, angle, side, mature) {
     const { species, key, green, ripe, fruits } = crop;
     const hanging = species === 'cucumber';
-    const round = species === 'pumpkin' || species === 'watermelon';
+    const round = species === 'pumpkin' || species === 'watermelon' || key === 'pattypan';
     const { x, y, at } = joint;
     const close = at + 0.146;
     const swell = close + (mature ? 0.173 : 0.24);
@@ -153,6 +153,13 @@ function courgette(crop, width, height) {
     for (const side of [early, -early]) {
         const node = crown(side === early ? 0.3 : 0.65);
         const at = side === early ? 0.44 : 0.616;
+        if (crop.key === 'pattypan') {
+            const h = height * (side === early ? range(0.39, 0.48) : range(0.24, 0.3));
+            const tip = shoot({ ...node, at }, { x: side * 17, y: -37 },
+                { x: side * range(34, 49), y: 20 - h * 0.95 }, 5, 0.058)(1);
+            setFruit(crop, tip, h, side * range(-0.16, 0.16), side, side === early);
+            continue;
+        }
         const tip = shoot({ ...node, at }, { x: side * 8, y: -35 },
             { x: side * 15, y: -33 }, 5, 0.058)(1);
         setFruit(crop, tip, width * (side === early ? range(0.28, 0.33) : range(0.2, 0.265)),

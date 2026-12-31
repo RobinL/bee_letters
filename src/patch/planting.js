@@ -26,6 +26,10 @@ function seedDrawing(scene, species) {
 }
 
 function plantingMaterial(scene, { species, cultivar }) {
+    if (species === 'garlic') {
+        const clove = scene.add.image(0, 0, 'patch-clove');
+        return { sprite: clove, size: 35 / clove.height, turns: 3 };
+    }
     if (species === 'potato') {
         const tuber = scene.add.image(0, 0, 'patch-' + cultivar);
         return { sprite: tuber, size: 40 / tuber.width, turns: 4 };

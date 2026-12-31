@@ -13,7 +13,7 @@ import { createHarvest } from './harvest.js';
 import { patchArt } from './watercolours.js';
 import { liftPoint, pickingPoints, pickingTarget } from './picking.js';
 import { rabbitGame } from './rabbit.js';
-import { nextSowing, wateringTime } from './secondSowing.js';
+import { nextSowing, sprinkle, wateringRoute } from './secondSowing.js';
 import { createPackets } from './packets.js';
 
 export default class VegetablePatch extends Landscape {
@@ -188,7 +188,7 @@ export default class VegetablePatch extends Landscape {
 
     pickAt(worldX, y) {
         const x = worldX - this.offsetX;
-        if (this.can.visible && Math.abs(worldX - this.can.x) < 70 && Math.abs(y - this.can.y) < 49) {
+        if (!this.remaining && this.can.visible && Math.abs(worldX - this.can.x) < 70 && Math.abs(y - this.can.y) < 49) {
             this.resow();
             return true;
         }
@@ -231,6 +231,7 @@ export default class VegetablePatch extends Landscape {
         this.queue = null;
         this.example = null;
         this.hint = null;
+        const route = this.reducedMotion ? null : wateringRoute(this.plan.plots, this.season);
         for (const [bed, plant] of this.plants) {
             if (bed.companion) continue;
             const plot = nextSowing(bed, this.season);
@@ -250,15 +251,11 @@ export default class VegetablePatch extends Landscape {
             if (this.reducedMotion) grow(1);
             else {
                 grow(0);
-                const { delay, duration } = wateringTime(plot);
+                const { delay, duration } = route.times.get(bed);
                 this.growing.push({ elapsed: -delay, duration, untilPaint: 0, render: grow });
             }
         }
-        if (!this.reducedMotion) {
-            for (const [x, y, delay] of [[328, 220, 0], [1060, 220, 540], [672, 676, 1330]]) {
-                this.scene.time.delayedCall(delay, () => water(this.scene, this.offsetX + x, y, x < 672));
-            }
-        }
+        if (route) this.sprinkle = sprinkle(this, route);
         this.packets.resow();
         if (this.reducedMotion) this.rabbit.start();
         else this.invite = true;
@@ -306,6 +303,7 @@ export default class VegetablePatch extends Landscape {
         this.updateSoil(delta);
         if (this.reducedMotion) return;
         super.update(delta, growthDelta);
+        if (this.sprinkle && !this.sprinkle(growthDelta)) this.sprinkle = null;
         if (this.queue) {
             this.queue.elapsed += Math.min(80, delta);
             while (this.queue.elapsed >= 0 && this.queue.remaining.length) {

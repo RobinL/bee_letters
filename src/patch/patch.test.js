@@ -100,7 +100,7 @@ test('seeds reproduce both the beds and timing while varying the layout between 
     }
     assert.ok(mixes.size > 28);
     assert.equal(schemes.size, 4);
-    assert.equal(species.size, 33);
+    assert.equal(species.size, 34);
     for (const key of ['purple-carrot', 'green-courgette', 'red-onion', 'orange-pepper', 'roma-tomato']) {
         assert.ok(varieties.has(key), key);
     }
@@ -143,7 +143,7 @@ test('only insect-visited crops offer nectar and every pick starts within reach 
             const fruit = ![...greens, ...roots, ...alliums, 'sweetcorn', 'grape'].includes(plot.species);
             assert.equal(flowers.some(f => f.open < f.close && f.open < 0.8), fruit);
             assert.ok(inReach(plot, harvest));
-            if ([...roots, 'onion', 'potato'].includes(plot.species)) assert.ok(harvest.y > 0);
+            if ([...roots, 'onion', 'garlic', 'potato'].includes(plot.species)) assert.ok(harvest.y > 0);
             else assert.ok(harvest.y < 0);
         }
     }

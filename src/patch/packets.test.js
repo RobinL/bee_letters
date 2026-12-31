@@ -75,5 +75,5 @@ test('the glass keeps every variety in view and replays picked plants without re
             assert.deepEqual(stamps(crop, 1, picked), bare);
         }
     }
-    assert.equal(keys.size, 43);
+    assert.equal(keys.size, 48);
 });

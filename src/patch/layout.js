@@ -75,6 +75,7 @@ function backBeds(add, palette, { choose, shuffle, range }) {
     const peppers = shuffle(['pepper', 'gold-pepper', 'orange-pepper']);
     function variety(key) {
         if (key === 'tomato') return tomatoes.pop();
+        if (key === 'aubergine') return choose(['aubergine', 'aubergine', 'striped-aubergine']);
         if (key === 'pepper') return peppers.pop();
         if (key === 'grape') return choose(['grape', 'green-grape']);
         return key;
@@ -149,7 +150,7 @@ function beds(seed) {
     for (const x of [range(128, 139), range(1205, 1216)]) {
         const species = runners.pop();
         const cultivar = species === 'pumpkin' ? choose(['pumpkin', 'pumpkin', 'butternut'])
-            : species === 'courgette' ? choose(['green-courgette', 'courgette']) : species;
+            : species === 'courgette' ? choose(['green-courgette', 'courgette', 'pattypan']) : species;
         add(species, x, range(690, 704), 282, range(122, 154), { cultivar, depthY: 662 });
     }
     const front = choices(seed ^ 0x782df24a);

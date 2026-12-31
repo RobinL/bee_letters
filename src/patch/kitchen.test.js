@@ -24,7 +24,7 @@ test('leek shanks lengthen and onion bulbs swell before the whole plant is lifte
         const young = at(0.32), filling = at(0.61), ripe = at(1);
         assert.ok(young.height < filling.height && filling.height < ripe.height);
         assert.ok(young.width < filling.width && filling.width < ripe.width);
-        if (plot.species === 'onion') {
+        if (plot.species !== 'leek') {
             assert.ok(ripe.y > 0 && ripe.y < ripe.height * 0.5);
             assert.ok(young.width / young.height < 0.25 * ripe.width / ripe.height);
         } else {

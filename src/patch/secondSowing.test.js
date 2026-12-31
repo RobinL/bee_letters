@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planPatch } from './layout.js';
 import { makeCrop } from './crops.js';
-import { nextSowing, wateringTime } from './secondSowing.js';
+import { nextSowing, wateringRoute } from './secondSowing.js';
 import { pickingPoints, pickingTarget } from './picking.js';
 import { stamps } from './recordPaint.js';
 
@@ -14,6 +14,7 @@ test('new sowings rotate annual varieties by row and keep permanent fruit trees'
         const original = structuredClone(beds);
         for (const season of [1, 2, 3]) {
             const rows = new Map();
+            const route = wateringRoute(plots, season);
             for (const bed of beds) {
                 const plot = nextSowing(bed, season);
                 if (bed.woody) assert.equal(plot, bed);
@@ -23,8 +24,10 @@ test('new sowings rotate annual varieties by row and keep permanent fruit trees'
                     rows.set(plot.row, plot.cultivar);
                 }
                 assert.deepEqual(plot, nextSowing(bed, season));
-                const { delay, duration } = wateringTime(plot);
-                assert.ok(delay >= 0 && duration > 0 && delay + duration < 6500);
+                const { delay, duration } = route.times.get(bed);
+                const { x, y } = route.at(delay - 325);
+                assert.ok(Math.hypot(x - bed.x, y - bed.y) < 0.001);
+                assert.ok(delay >= 0 && duration > 0 && delay + duration < 10000);
                 const crop = makeCrop(plot, art);
                 const points = pickingPoints(crop, art);
                 const plant = { plot, crop, points, image: { rotation: 0 } };

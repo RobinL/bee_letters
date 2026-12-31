@@ -109,3 +109,7 @@ Transparent watercolour sheet in the style of the allotment. Separate cutouts of
 ## Potting shed and boathouse
 
 Two edits of the original allotment. Preserve the warm picture-book watercolour, coloured pencil contours, bare soil and clear lawn. Keep every bed and the building footprint in place. For the inland garden paint a pale blue potting shed with roses, a tiled roof, terracotta pots, a low brick wall, fields and a windmill. For the coastal garden paint a blue boat shed with a striped gable, an old lifebuoy, oars, a weathered fence and a distant lighthouse overlooking chalk cliffs and sailing boats.
+
+## New varieties
+
+Another transparent sheet in the style of the onion, broccoli, aubergine, beetroot and courgette cutouts. Illustrate a white garlic bulb with violet papery ridges, a single rosy clove, a lime green Romanesco head with conical spiral florets, a purple and cream striped aubergine, a golden beetroot and a scallop-edged yellow pattypan squash. Straight upright, stems above and roots below, warm botanical watercolour with pencil hatching.
