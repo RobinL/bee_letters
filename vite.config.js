@@ -92,7 +92,8 @@ export default defineConfig({
             registerType: 'autoUpdate',
             // index.html links the manifest in public/ for dev and production.
             manifest: false,
-            includeAssets: ['manifest.webmanifest', 'pwa-*.png', 'apple-touch-icon.png', 'assets/andika-*.woff2']
+            includeAssets: ['manifest.webmanifest', 'pwa-*.png', 'apple-touch-icon.png'],
+            workbox: { globPatterns: ['**/*.{js,css,html,woff2}'] }
         }),
         imagetools({
             defaultDirectives: (url) => {
