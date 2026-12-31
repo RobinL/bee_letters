@@ -20,40 +20,47 @@ export function drawPlumes(ctx, seed, colour) {
         ctx.translate(side * 4, -1);
         ctx.rotate(side * (0.27 + rand() * 0.076));
         ctx.scale(side, 0.91 + 0.09 * rand());
-        const turns = 4.35 + rand() * 0.24;
+        const turns = 4.28 + rand() * 0.31;
         ctx.strokeStyle = ink[1];
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 3.7;
         ctx.beginPath();
         ctx.moveTo(0, 0);
         ctx.lineTo(0, -29);
         ctx.stroke();
-        // Draw each turn from the back to the front. The outer halves of
-        // the radioles face up and carry a narrow band of lighter pigment.
+        // The back half of each turn shows through the fringes of the
+        // front. Short, pale side branches catch the light at the tips.
         for (let i = 0; i < turns; i++) {
-            const hairs = 74 - i * 10;
-            const bands = Array.from({ length: 6 }, () => new Path2D());
-            for (let j = 0; j < hairs; j++) {
-                const turn = (i + j / hairs) / turns;
-                if (turn > 1) break;
-                const a = 2 * Math.PI * j / hairs;
-                const x = Math.cos(a), z = Math.sin(a);
-                const length = (1 - turn) * 10.4 + 2 + rand() * 1.42;
-                const y = -turn * 32;
-                for (let k = 0; k < 3; k++) {
-                    const r = [0.9, 0.55, 1][k];
-                    const from = [0.11, 0.32, 0.9][k];
-                    const bright = rand() < (i % 2 ? 0.92 : 0.46);
-                    const path = bands[k * 2 + Number(bright)];
-                    path.moveTo(x * length * from, y + z * length * 0.3 * from - from * from * 6);
-                    path.quadraticCurveTo(x * length * r * 0.96, y + z * length * 0.3 * r - r * 3,
-                        x * length * r, y + z * length * 0.3 * r - r * r * 6);
+            const hairs = 68 - i * 10;
+            for (const back of [1, 0]) {
+                const strokes = Array.from({ length: 7 }, () => new Path2D());
+                for (let j = back * hairs / 2; j < (1 + back) * hairs / 2; j++) {
+                    const turn = (i + j / hairs) / turns;
+                    if (turn > 1) break;
+                    const a = 2 * Math.PI * j / hairs;
+                    const x = Math.cos(a), z = Math.sin(a);
+                    const length = (1 - turn) * 10.3 + 1.79 + rand() * 1.98;
+                    const y = -turn * 32;
+                    const bend = rand() * 1.6 - 0.8;
+                    const rise = 5.5 + 1.4 * rand();
+                    const strand = (path, start, end, offset = 0) => {
+                        const mid = (start + end) / 2;
+                        const dx = x * length, dy = z * length * 0.31;
+                        path.moveTo(dx * start, y + dy * start - rise * start * start);
+                        path.quadraticCurveTo(dx * mid + bend, y + dy * mid - rise * start * end,
+                            dx * end + offset, y + dy * end - rise * end * end);
+                    };
+                    strand(strokes[rand() < 0.48 ? 0 : 1], 0.04, 0.95);
+                    strand(strokes[rand() < (i % 2 ? 0.21 : 0.76) ? 2 : 3], 0.19, 0.78);
+                    strand(strokes[rand() < (i % 2 ? 0.28 : 0.57) ? 4 : 5], 0.7 + 0.25 * rand(), 1);
+                    if (rand() < (i % 2 ? 0.58 : 0.3)) strand(strokes[6], 0.62, 1.08, rand() - 0.5);
                 }
-            }
-            for (const [j, band] of bands.entries()) {
-                const k = Math.floor(j / 2);
-                ctx.lineWidth = 1.19 - 0.3 * k;
-                ctx.strokeStyle = ink[k + j % 2];
-                ctx.stroke(band);
+                ctx.globalAlpha = back ? 0.74 : 0.94;
+                for (const [j, stroke] of strokes.entries()) {
+                    ctx.lineWidth = [1.19, 1.06, 0.72, 0.68, 0.55, 0.48, 0.27][j];
+                    ctx.strokeStyle = ink[Math.floor(j / 2) + j % 2];
+                    ctx.stroke(stroke);
+                }
+                ctx.globalAlpha = 1;
             }
         }
         ctx.restore();
@@ -82,7 +89,7 @@ export function createInvertebrates(reef) {
         const { x, width, height, seed } = patch;
         const y = patch.y - 0.6 * height;
         const key = 'reef-plumes-' + seed;
-        const scale = Math.max(2, reef.paintScale);
+        const scale = Math.max(3, reef.paintScale);
         reef.canvas(key, 64, 44, ctx => {
             ctx.translate(32, 43);
             drawPlumes(ctx, seed, patch.worm);
