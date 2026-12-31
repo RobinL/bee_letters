@@ -5,6 +5,10 @@ import { colourWash } from '../garden/botany.js';
 // stages this round actually needs and share them across fruit on a truss.
 const berry = ['#8cbb38', 1, '#f7ffad8b'];
 const washes = {
+    'young-potato': ['#7c5d3c', 1, '#76461d54'],
+    'young-red-potato': ['#7c5d3c', 1, '#76461d54'],
+    'young-grape': ['#749c36', 1, '#d8f06870'],
+    'young-green-grape': ['#689f35', 1, '#5f9b4569'],
     'young-apple': ['#91ba3f', 1, '#bae36142'],
     'young-pear': ['#78a933', 1, '#6b9f3d5b'],
     'young-plum': ['#89b542', 1, '#b9dc5b66'],

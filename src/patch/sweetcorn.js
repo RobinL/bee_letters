@@ -54,7 +54,7 @@ function ear(brush, art, node, side, length, main) {
             ctx.rotate(angle);
             if (peel < 1) {
                 const w = h * husk.width / husk.height * (0.75 + 0.43 * stage(t, joint.at + 0.16, 0.18));
-                ctx.globalAlpha = 1 - peel;
+                ctx.globalAlpha = Math.min(1, (1 - peel) * 3);
                 ctx.drawImage(husk, -w / 2, -h * 0.96, w, h);
             }
             // Part the husk of just the harvest ear to show the kernels.

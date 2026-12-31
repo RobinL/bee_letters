@@ -45,6 +45,28 @@ export function shade(ctx, width, y = 0) {
     ctx.restore();
 }
 
+// Pictorial labels sit behind the crowns until there is enough growth
+// to recognise the crop. Each has a separate small layer, so the picture
+// can fade away with its row without repainting the soil or nearby rows.
+export function rowMarker(ctx, row, art, seed) {
+    const random = gardenRandom(seed);
+    const peg = art('marker');
+    const sample = art(row.cultivar);
+    const width = 47 + 4 * random();
+    const h = width * peg.height / peg.width;
+    const scale = Math.min(width * 0.73 / sample.width, h * 0.337 / sample.height);
+    const w = scale * sample.width, size = scale * sample.height;
+    ctx.save();
+    ctx.translate(46, 89 + random() * 4);
+    shade(ctx, 48, -3);
+    ctx.rotate((random() - 0.5) * 0.38);
+    ctx.drawImage(peg, -width / 2, -h, width, h);
+    ctx.translate(0, -h * 0.791);
+    ctx.rotate((random() - 0.5) * 0.62);
+    ctx.drawImage(sample, -w / 2, -size / 2, w, size);
+    ctx.restore();
+}
+
 export function finishBeds(ctx, plots, art, seed) {
     const random = gardenRandom(seed ^ 0x391cb46);
     function place(key, x, y, w, tilt = 0) {
@@ -67,6 +89,7 @@ export function finishBeds(ctx, plots, art, seed) {
     place('lavender', 865, 253, 46);
     if (random() < 0.5) place('barrow', 543, 257, 129);
     else place('hat', 555, 247, 74, -0.13);
-    place('packet', 112, 578, 41, 0.17);
-    place('trowel', 1261, 578, 28, -0.73);
+    const side = random() < 0.5 ? 1 : -1;
+    place('packet', 672 - side * 560, 576, 43, side * 0.17);
+    place('trowel', 672 + side * 535, 580, 29, -side * 0.73);
 }

@@ -12,14 +12,14 @@ function flower(crop, point, size, angle, close) {
     const neck = trumpet ? 0.43 : 0.09;
     flowers.push({ x: x + Math.sin(angle) * size * neck,
         y: y - Math.cos(angle) * size * neck, open, close });
-    return (ctx, t) => {
+    return (ctx, t, offsetX = 0, offsetY = 0) => {
         if (t <= at || t >= close + 0.04) return;
         const spread = phase(t, at, open);
         const fall = phase(t, close, close + 0.04);
         const h = size * spread * (1 - fall);
         const w = h * bloom.width / bloom.height * (0.3 + 0.7 * spread);
         ctx.save();
-        ctx.translate(x, y);
+        ctx.translate(x + offsetX, y + offsetY);
         ctx.rotate(angle + 1.46 * fall);
         ctx.drawImage(bloom, -w * 0.5, -h * (0.5 + neck), w, h);
         ctx.restore();
@@ -57,11 +57,13 @@ function setFruit(crop, joint, length, angle, side, mature) {
             ctx.save();
             ctx.translate(x + h * dx, y + h * dy);
             ctx.rotate(angle);
-            if (round) {
+            if (round && fill > 0.64) {
+                ctx.globalAlpha = phase(fill, 0.64, 1);
                 ctx.fillStyle = '#4b2a1877';
                 ctx.beginPath();
                 ctx.ellipse(0, h * 0.46, w * 0.55, h * 0.096, 0, 0, Math.PI * 2);
                 ctx.fill();
+                ctx.globalAlpha = 1;
             }
             if (colour < 1) ctx.drawImage(green, -w / 2, -h / 2, w, h);
             if (colour > 0) {
@@ -69,16 +71,17 @@ function setFruit(crop, joint, length, angle, side, mature) {
                 ctx.drawImage(ripe, -w / 2, -h / 2, w, h);
             }
             ctx.restore();
-            petals(ctx, t);
+            const extension = h - end;
+            petals(ctx, t, (round ? side * 0.43 : -sin) * extension, cos * extension);
         }
     });
 }
 
 function male(crop, node, x, y, at, angle, size, close) {
-    const { shoot, custom } = crop.brush;
+    const { shoot } = crop.brush;
     const stalk = shoot({ ...node, at: Math.max(node.at, at) },
         { x: node.x, y: y + 9 }, { x, y }, 2.2, 0.078);
-    custom(flower(crop, stalk(1), size, angle, close));
+    crop.blooms.push(flower(crop, stalk(1), size, angle, close));
 }
 
 // Cucumbers use single, unbranched tendrils. Take one vine up each
@@ -103,8 +106,9 @@ function cucumber(crop, width, height) {
             const node = shoot(from, bend, next, 3.2, 0.061)(1);
             from = node;
             const size = height * range(0.195, 0.25) * (i > 5 ? 0.78 : 1);
+            const stalkLength = Math.min(size * 0.51, Math.max(3, width * 0.39 - sign * node.x - size * 0.64));
             const stalk = shoot(node, { x: node.x + sign * 7, y: node.y },
-                { x: node.x + sign * size * 0.51, y: node.y - size * range(0.16, 0.51) }, 2.1, 0.053);
+                { x: node.x + sign * stalkLength, y: node.y - size * range(0.16, 0.51) }, 2.1, 0.053);
             const angle = sign * range(0.55, 1.46);
             stamp('cucumber-leaf', stalk(1), size, { angle, unfold: angle, folded: true, duration: 0.16 });
             if (i > 0) tendril(brush, node, -sign, size * 0.68, net.grip, false);
@@ -170,7 +174,7 @@ function runners(crop, width, height) {
             const angle = side * range(-0.41, 1.23);
             stamp(species + '-leaf', petiole(1), height * range(0.36, 0.54),
                 { angle, unfold: angle, folded: true, duration: 0.23 });
-            if (i === 1 || i === 4) {
+            if (i === 1 || i === (melon ? 3 : 4)) {
                 male(crop, node, x + 15 * side, y - 14, node.at + 0.19, side * 0.37,
                     melon ? range(23, 33) : range(38, 54), i === 1 ? 0.73 : 2);
             }
@@ -191,7 +195,7 @@ export function cucurbit({ species, cultivar = species, width, height, pickSide 
     const crop = {
         brush, species, key: cultivar, early: brush.pick([-1, 1]),
         bloom: art(species + '-flower'), ripe: art(cultivar), green: art(green),
-        flowers: [], fruits: []
+        flowers: [], fruits: [], blooms: []
     };
     if (species === 'cucumber') cucumber(crop, width, height);
     else if (species === 'courgette') courgette(crop, width, height);
@@ -203,6 +207,7 @@ export function cucurbit({ species, cultivar = species, width, height, pickSide 
         harvest, picks, flowers: crop.flowers,
         paint(ctx, t, picked) {
             brush.paint(ctx, t);
+            for (const bloom of crop.blooms) bloom(ctx, t);
             for (const fruit of crop.fruits) {
                 if (fruit !== harvest && !picked?.has(fruit)) fruit.draw(ctx, t);
             }

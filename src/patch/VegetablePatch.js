@@ -2,7 +2,7 @@ import Landscape from '../Landscape.js';
 import { painting } from '../garden/painting.js';
 import { copyBloom } from '../garden/plants.js';
 import { gardenRandom } from '../garden/planting.js';
-import { finishBeds, paintSoil, shade } from './bed.js';
+import { finishBeds, paintSoil, rowMarker, shade } from './bed.js';
 import { planPatch, roots } from './layout.js';
 import { alliums } from './kitchen.js';
 import { soilLife } from './soilLife.js';
@@ -28,7 +28,14 @@ export default class VegetablePatch extends Landscape {
         bed.ctx.translate(0, 668);
         paintSoil(bed.ctx, this.seed);
         bed.texture.refresh();
-        for (const plot of this.plan.plots) this.addPlant(plot);
+        const labels = new Map();
+        for (const row of this.plan.rows) {
+            const layer = this.canvas(92, 100, row.x - 46, 575, -5.75);
+            rowMarker(layer.ctx, row, this.art, this.seed ^ Math.round(row.x * 1031));
+            layer.texture.refresh();
+            labels.set(row, layer.image);
+        }
+        for (const plot of this.plan.plots) this.addPlant(plot, labels.get(plot.row));
         this.updateSoil = soilLife(this);
     }
 
@@ -46,10 +53,10 @@ export default class VegetablePatch extends Landscape {
         return { image, texture, ctx: texture.context };
     }
 
-    addPlant(plot) {
+    addPlant(plot, label) {
         const { x, y, width, height, species, companion } = plot;
         const crop = makeCrop(plot, this.art);
-        const root = roots.includes(species) || alliums.includes(species);
+        const root = roots.includes(species) || alliums.includes(species) || species === 'potato';
         const half = Math.ceil(width * 0.73 + 30);
         const top = Math.ceil(height * (plot.border ? 2 : 1.27) + 20);
         const bottom = root ? 97 : 56;
@@ -57,6 +64,7 @@ export default class VegetablePatch extends Landscape {
         image.setDisplayOrigin(half * this.paintScale, top * this.paintScale);
         ctx.translate(half, top);
         const render = (t, picked) => {
+            if (label?.alpha) label.setAlpha(Math.min(label.alpha, Math.max(0, (0.63 - t) * 4)));
             ctx.clearRect(-half, -top, 2 * half, top + bottom);
             ctx.save();
             ctx.imageSmoothingQuality = t === 1 ? 'high' : 'low';
@@ -102,7 +110,7 @@ export default class VegetablePatch extends Landscape {
         const { plot, sow: planting } = steps[0];
         if (!instant) {
             const x = this.offsetX + plot.x;
-            if (planting && !plot.woody) sow(this.scene, flower, x, plot.y, plot.species);
+            if (planting && !plot.woody) sow(this.scene, flower, x, plot.y, plot);
             else water(this.scene, x, plot.y, plot.x < 672);
         }
         steps.forEach(({ plot, t, sow }, i) => {

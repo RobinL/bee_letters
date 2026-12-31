@@ -20,12 +20,12 @@ const plantings = [
         carrots: ['carrot'], herbs: ['chives', 'nasturtium'], flower: 'marigold'
     },
     {
-        name: 'summer', trees: 1, vines: ['bean', 'cucumber'], corn: true,
+        name: 'summer', trees: 1, vines: ['bean', 'cucumber', 'grape'], corn: true,
         favourites: ['aubergine', 'tomato'], trailers: ['pumpkin', 'watermelon'],
         carrots: ['carrot', 'purple-carrot'], herbs: ['nasturtium', 'chamomile'], flower: 'borage'
     },
     {
-        name: 'allotment', trees: 1, vines: ['pea', 'bean', 'cucumber'], corn: true,
+        name: 'allotment', trees: 1, vines: ['pea', 'bean', 'cucumber', 'grape'], corn: true,
         favourites: ['pepper', 'raspberry'], trailers: ['courgette', 'pumpkin', 'watermelon'],
         carrots: ['purple-carrot'], herbs: ['chamomile', 'chives'], flower: 'marigold'
     }
@@ -51,9 +51,10 @@ function choices(seed) {
 
 function backBeds(add, palette, { choose, shuffle, range }) {
     const trees = shuffle(orchardKinds).slice(0, palette.trees);
+    if (trees.length === 2) trees[1] = choose([trees[1], 'grape']);
     const vines = shuffle(palette.vines).slice(0, palette.name === 'orchard' ? 1 : 2);
-    // Avoid the controls in the upper right and leave the greenhouse
-    // door clear. The rightmost frame gets just the height below the bar.
+    // The greenhouse is off centre. The narrower bed on its right
+    // takes two frames with room between them for a compact bush.
     const left = shuffle([0, 1, 2]);
     const right = shuffle([3, 5]);
     const places = Array(6);
@@ -72,25 +73,30 @@ function backBeds(add, palette, { choose, shuffle, range }) {
     const bushes = shuffle(shrubs.slice(0, 8 - places.filter(Boolean).length));
     const tomatoes = shuffle(['tomato', 'gold-tomato', 'roma-tomato']);
     const peppers = shuffle(['pepper', 'gold-pepper', 'orange-pepper']);
-    const variety = key => key === 'tomato' ? tomatoes.pop() : key === 'pepper' ? peppers.pop() : key;
+    function variety(key) {
+        if (key === 'tomato') return tomatoes.pop();
+        if (key === 'pepper') return peppers.pop();
+        if (key === 'grape') return choose(['grape', 'green-grape']);
+        return key;
+    }
     for (const side of [0, 1]) {
         const x = a => side ? 1344 - a : a;
-        const row = side ? [126, 263, 395] : [135, 299, 465];
+        const row = side ? [126, 264, 404] : [138, 301, 469];
         row.forEach((centre, i) => {
             const kind = places[side * 3 + i];
             const species = kind ?? bushes.pop();
             const y = (i ? 219 : 236) + range(-3, 3);
-            const woody = orchardKinds.includes(species);
+            const woody = orchardKinds.includes(species) || species === 'grape';
             const support = !!kind && species !== 'sweetcorn';
-            const top = side && i !== 2 ? 87 : 25;
-            const w = woody ? range(175, side ? 190 : 215) : support ? 207
+            const frameWidth = side && species !== 'cucumber' ? 176 : 207;
+            const w = woody ? range(175, side ? 182 : 211) : support ? frameWidth
                 : species === 'sweetcorn' ? 165 : range(149, 175);
-            const height = Math.min(y - top, kind ? range(180, 210) : range(137, 173));
+            const height = Math.min(y - 25, kind ? range(180, 204) : range(140, 173));
             add(species, x(centre + range(-6, 6)), y, w, height,
                 { woody, support, pickSide: i === 0 ? (side ? -1 : 1) : 0, cultivar: variety(species) });
         });
         const short = bushes.pop();
-        add(short, x(82), 308, 148, range(118, 130), { cultivar: variety(short) });
+        add(short, x(82), 314, 148, range(108, 120), { cultivar: variety(short) });
         const pot = pots.pop();
         add(pot, x(96), range(441, 454), 176, range(133, 156), { pot: true, cultivar: variety(pot) });
     }
@@ -98,17 +104,20 @@ function backBeds(add, palette, { choose, shuffle, range }) {
 
 function borders(add, palette, rows, { choose, range }) {
     const flower = () => choose(['marigold', 'borage', 'daisy', palette.flower, palette.flower]);
-    const drift = (x, y, w, h, species) => add(species, x, y, w, h, { companion: true, border: true });
+    function drift(x, y, w, h, species) {
+        const low = species === 'chives' && y <= 353;
+        add(species, x, y, w, low ? Math.min(21, h) : h, { companion: true, border: true });
+    }
     for (const right of [false, true]) {
         const x = a => right ? 1344 - a : a;
         for (const a of [28, 135, 211, 356, right ? 444 : 527]) {
             add(flower(), x(a + range(-12, 12)), a < 50 ? 343 : a < 160 ? 245 : 228,
-                87, range(33, 57), { companion: true });
+                87, range(27, 46), { companion: true });
         }
         add('sunflower', x(range(68, 91)), 654, 142, range(151, 213), { companion: true });
         add(flower(), x(184), 651, 114, range(95, 137), { companion: true });
         for (const centre of [73, 206, 345, right ? 435 : 488]) {
-            drift(x(centre), centre < 90 ? 256 : 229, range(118, 157), range(26, 43), choose(palette.herbs));
+            drift(x(centre), centre < 90 ? 256 : 229, range(118, 157), range(23, 33), choose(palette.herbs));
         }
         drift(x(42), 353, 119, 54, choose(palette.herbs));
         drift(x(151), 552, 92, 35, choose(palette.herbs));

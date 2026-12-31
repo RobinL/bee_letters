@@ -75,7 +75,7 @@ test('seeds reproduce both the beds and timing while varying the layout between 
     }
     assert.ok(mixes.size > 28);
     assert.equal(schemes.size, 4);
-    assert.equal(species.size, 28);
+    assert.equal(species.size, 30);
     for (const key of ['purple-carrot', 'green-courgette', 'red-onion', 'orange-pepper', 'roma-tomato']) {
         assert.ok(varieties.has(key), key);
     }
@@ -94,7 +94,8 @@ test('the same beds fit both round lengths and spacing adjusts to the crop', () 
             assert.equal(plants.length, row.count);
             assert.ok(row.count >= 2);
             assert.ok(Math.abs(row.x - row.width * row.count / 2 - left) < 1e-6);
-            assert.ok(greens.includes(row.species) ? row.width >= 71 : row.width <= 61);
+            if (row.species === 'potato') assert.ok(row.width >= 88 && row.width <= 102);
+            else assert.ok(greens.includes(row.species) ? row.width >= 71 : row.width <= 61);
             for (const p of plants) {
                 assert.equal(p.cultivar, row.cultivar);
                 assert.equal(p.start, plants[0].start);
@@ -114,10 +115,10 @@ test('only insect-visited crops offer nectar and every pick starts within reach 
                 assert.equal(harvest, undefined);
                 continue;
             }
-            const fruit = ![...greens, ...roots, ...alliums, 'sweetcorn'].includes(plot.species);
+            const fruit = ![...greens, ...roots, ...alliums, 'sweetcorn', 'grape'].includes(plot.species);
             assert.equal(flowers.some(f => f.open < f.close && f.open < 0.8), fruit);
             assert.ok(inReach(plot, harvest));
-            if (roots.includes(plot.species) || plot.species === 'onion') assert.ok(harvest.y > 0);
+            if ([...roots, 'onion', 'potato'].includes(plot.species)) assert.ok(harvest.y > 0);
             else assert.ok(harvest.y < 0);
         }
     }
@@ -148,6 +149,12 @@ test('flowers precede fruit, storage roots grow without flowering, and picking r
             if (roots.includes(plot.species)) {
                 assert.equal(count(painted(crop, 0.03)), 0);
                 assert.equal(count(painted(crop, 0.52)), 1);
+            } else if (plot.species === 'potato') {
+                assert.ok(painted(crop, 0.62).includes('potato-flower'));
+                assert.ok(crop.picks.length >= 3);
+            } else if (plot.species === 'grape') {
+                assert.equal(count(painted(crop, 0.62)), 0);
+                assert.ok(painted(crop, 0.8).includes('young-' + key));
             } else if (crop.flowers?.length) {
                 const flower = plot.species + '-flower';
                 assert.ok(painted(crop, 0.62).includes(flower));

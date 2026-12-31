@@ -4,7 +4,7 @@ export const roots = ['carrot', 'parsnip', 'radish', 'beet'];
 export const greens = ['lettuce', 'cabbage', 'purple', 'broccoli', 'cauliflower', 'chard'];
 const spacing = {
     carrot: [34, 44], parsnip: [40, 53], radish: [42, 54], beet: [47, 60],
-    leek: [44, 58], onion: [49, 61]
+    leek: [44, 58], onion: [49, 61], potato: [88, 102]
 };
 const room = species => spacing[species] ?? [71, 88];
 const bedWidth = 900;
@@ -15,7 +15,7 @@ const bedWidth = 900;
 export function rowsFor({ choose, range, shuffle }, palette) {
     const rows = shuffle([
         choose(['carrot', 'parsnip', 'carrot']), choose(['radish', 'beet']),
-        choose(['broccoli', 'cauliflower']), choose(['lettuce', 'chard']),
+        choose(['broccoli', 'cauliflower', 'potato']), choose(['lettuce', 'chard']),
         choose(['leek', 'onion'])
     ]);
     const extras = shuffle([
@@ -28,6 +28,7 @@ export function rowsFor({ choose, range, shuffle }, palette) {
     const beds = shuffle(rows).map(species => {
         const [min, max] = room(species);
         const cultivar = species === 'carrot' ? choose(palette.carrots)
+            : species === 'potato' ? choose(['potato', 'red-potato'])
             : species === 'onion' ? choose(['red-onion', 'onion']) : species;
         return { species, cultivar, min, max, count: 2 };
     });
@@ -56,12 +57,12 @@ export function plantRow(row, add, { choose, range }) {
     const { species, cultivar, width, count } = row;
     const leaf = greens.includes(species);
     const long = species === 'carrot' || species === 'parsnip';
-    const [low, high] = long ? [102, 131] : leaf ? [80, 102]
+    const [low, high] = species === 'potato' ? [101, 123] : long ? [102, 131] : leaf ? [80, 102]
         : species === 'leek' ? [94, 119] : [78, 105];
     const slope = choose([-1, 1]);
     for (let i = 0; i < count; i++) {
         const x = row.x + (i - (count - 1) / 2) * width;
-        const y = leaf ? range(676, 686) + (i % 2 ? slope : -slope) * 6 : range(671, 677);
+        const y = leaf ? range(676, 686) + (i % 2 ? slope : -slope) * 6 : range(671, species === 'potato' ? 675 : 677);
         add(species, x + range(-2.5, 2.5), y, width, range(low, high), { cultivar, row });
     }
 }

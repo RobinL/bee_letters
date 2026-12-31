@@ -56,6 +56,7 @@ export function bush({ species, cultivar = species, height, width, pickSide = 0 
     const side = pick([-1, 1]);
     function leaf(node, angle, size) {
         stamp(species + '-leaf', node, size, { angle, unfold: angle * 0.86,
+            anchorX: tomato ? 0.5 : aubergine ? 0.385 : 0.43,
             duration: 0.19, folded: true, width: size * (tomato ? 0.76 : aubergine ? 0.7 : 0.5) });
     }
     // Lateral shoots fill out below the fruiting wood.

@@ -9,6 +9,8 @@ import { orchard, orchardKinds } from './orchard.js';
 import { kitchen, kitchenKinds } from './kitchen.js';
 import { sweetcorn } from './sweetcorn.js';
 import { cucurbit } from './cucurbits.js';
+import { grapevine } from './grapes.js';
+import { potatoes } from './potatoes.js';
 
 // A radicle first, then the fine lateral roots. In the front bed we can
 // see below ground, including before the storage root starts thickening.
@@ -188,6 +190,8 @@ export function makeCrop(plot, art) {
     if (berryKinds.includes(species)) return berries(plot, brush, art);
     if (kitchenKinds.includes(species)) return kitchen(plot, brush, art);
     if (species === 'sweetcorn') return sweetcorn(plot, brush, art);
+    if (species === 'grape') return grapevine(plot, brush, art);
+    if (species === 'potato') return potatoes(plot, brush, art);
     if (species !== 'cucumber') seedLeaves(brush, species, art);
     if (roots.includes(species)) return taproot(plot, brush, art);
     if (greens.includes(species)) return rosette(plot, brush, art);

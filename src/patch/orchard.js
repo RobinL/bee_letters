@@ -25,7 +25,7 @@ function oval(ctx, x, y, rx, ry, angle, colour) {
 }
 
 // Chestnut posts, taut wires and a pair of willow turns around each joint.
-function support({ range, custom }, width, height, rows) {
+export function support({ range, custom }, width, height, rows) {
     const span = width * range(0.414, 0.441);
     const length = height * (rows.at(-1) + 0.08);
     const posts = sides.map(side => ({
@@ -92,7 +92,7 @@ function support({ range, custom }, width, height, rows) {
 
 // A branch is sampled once. Its contour, grain, next fork and fruiting
 // spurs all follow the same bends in the old wood, even before bud break.
-function limb({ custom, range }, a, b, c, base, end, plum) {
+export function limb({ custom, range }, a, b, c, base, end, plum) {
     const count = Math.max(3, Math.ceil(Math.hypot(c.x - a.x, c.y - a.y) / 7));
     const points = [];
     const wave = range(-2, 2);
