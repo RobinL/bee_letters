@@ -1,3 +1,6 @@
+import { addSwimmers, planSwimmers } from './swimmers.js';
+import { addVictoria } from './victoria.js';
+
 // The painted falls meet the river at (676, 178). Keep all glints faint, so
 // the only things that glow brightly over this water are the draggable pictures.
 function fallingWater(ink, glints, time) {
@@ -16,8 +19,8 @@ function fallingWater(ink, glints, time) {
         const wave = Math.sin(time * 1.7 + phase);
         const height = 0.5 + 0.5 * Math.sin(time * 2.3 + phase);
         ink.fillStyle(0xffffea, 0.58 * height);
-        ink.fillRect(x + 6 * wave, y, width * (1.2 + wave), 1.7);
-        ink.fillRect(x + width * 0.7 + 4 * wave, y + 4, width * 0.4, 1.3);
+        ink.fillEllipse(x + 6 * wave, y, width * (1.2 + wave), 2.1, 10);
+        ink.fillEllipse(x + width * 0.48 - 4 * wave, y + 4, width * 0.4, 1.6, 8);
     }
 }
 
@@ -46,7 +49,55 @@ function createTetras(scene, offsetX, ink, start) {
         }
     }
 
+    // Once the logs are gone a touch or a fallen seed draws the tetras
+    // back up from deep water. Let a second ripple steer the existing
+    // school so rapid taps neither teleport fish nor multiply sprites.
+    let eddy;
+    function visit(x, y, pad) {
+        // Swim around the giant pad when a petal falls on it.
+        const lily = Math.hypot(x - pad.x, (y - pad.y) * 1.9) < pad.width * 0.57;
+        x = lily ? pad.x : Math.max(180, Math.min(1164, x));
+        y = lily ? pad.y : Math.max(247, Math.min(545, y));
+        const radius = lily ? pad.width * 0.7 : 45;
+        eddy ??= { x, y, age: 0, radius: radius + 46 };
+        eddy.radiusGoal = radius;
+        eddy.toX = x;
+        eddy.toY = y;
+        eddy.remaining = 3.2;
+    }
+
+    function circle(time, dt) {
+        const e = eddy;
+        const dx = e.toX - e.x;
+        const dy = e.toY - e.y;
+        const step = Math.min(1 - Math.exp(-7 * dt), 440 * dt / (Math.hypot(dx, dy) || 1));
+        e.x += dx * step;
+        e.y += dy * step;
+        e.age += dt;
+        e.remaining -= dt;
+        const spread = 54 * clamp(1 - e.remaining);
+        e.radius += (e.radiusGoal + spread - e.radius) * (1 - Math.exp(-3 * dt));
+        for (const [i, { sprite, lane }] of school.entries()) {
+            const angle = start + 2.3 * time + i * 2 * Math.PI / school.length;
+            const radius = e.radius + lane * 0.66;
+            const x = e.x + Math.cos(angle) * radius;
+            const y = e.y + Math.sin(angle) * radius * 0.55;
+            const vx = dx * step - Math.sin(angle) * radius * 2.3 * dt;
+            const vy = dy * step + Math.cos(angle) * radius * 1.27 * dt;
+            const alpha = clamp(e.age * 2.3 - i * 0.06) * clamp(e.remaining * 1.2);
+            sprite.setPosition(offsetX + x, y).setFlipX(vx < 0).setAlpha(alpha * 0.82);
+            sprite.rotation = Math.atan2(vy, Math.abs(vx) + 20 * dt) * Math.sign(vx);
+            ink.fillStyle(0x175a6d, alpha * 0.15).fillEllipse(x + 2, y + 7, 22, 4, 10);
+        }
+        if (e.remaining <= 0) eddy = null;
+    }
+
     function update(time, dt, alpha) {
+        if (eddy) return circle(time, dt);
+        if (!alpha) {
+            for (const { sprite } of school) sprite.setAlpha(0);
+            return;
+        }
         const decay = Math.exp(-4.6 * dt);
         for (const [i, fish] of school.entries()) {
             const { sprite, width, lane } = fish;
@@ -87,21 +138,7 @@ function createTetras(scene, offsetX, ink, start) {
     }
 
     update(0, 0, 1);
-    return { disturb, update, destroy };
-}
-
-function splash(foam, x, y, t, size) {
-    if (t < 0 || t >= 1) return;
-    foam.lineStyle(2, 0xfffcea, (1 - t) * 0.9);
-    foam.strokeEllipse(x, y, size * (0.24 + t), size * (0.04 + t * 0.12), 24);
-    for (let i = 0; i < 14; i++) {
-        const u = t * (1.4 + (i % 5) * 0.19);
-        if (u > 1) continue;
-        const dx = (i - 6.5) * (0.025 + 0.048 * u);
-        const lift = u * (1 - u) * (1 + 0.45 * Math.sin(i * 7.4));
-        foam.fillStyle(i % 3 ? 0xffffed : 0x82d8ca, 0.85 * (1 - u));
-        foam.fillEllipse(x + dx * size, y - lift * size, 3 + (i % 3), 7 - 4 * u, 8);
-    }
+    return { disturb, visit, update, destroy };
 }
 
 export function createRiver(scene, offsetX, random, reducedMotion) {
@@ -117,10 +154,16 @@ export function createRiver(scene, offsetX, random, reducedMotion) {
     let elapsed = 0;
     fallingWater(ink, glints, 0);
     const start = random() * Math.PI * 2;
-    let tetras = reducedMotion ? null : createTetras(scene, offsetX, ink, start);
+    let swimmers, victoria;
+    const tetras = reducedMotion ? null : createTetras(scene, offsetX, ink, start);
 
+    const rings = [];
     function disturb(x, y) {
-        if (!animations.length) tetras?.disturb(x, y);
+        if (reducedMotion) return;
+        if (rings.length >= 4) rings.shift();
+        rings.push({ x, y, start: time });
+        if (victoria) tetras.visit(x, y, victoria.pad);
+        else tetras.disturb(x, y);
     }
 
     function animal(species, width, depth) {
@@ -133,108 +176,75 @@ export function createRiver(scene, offsetX, random, reducedMotion) {
     // One current per shoal. Stagger neighbours down a shallow S bend, and
     // let each fish dip into deeper, hazier water to change direction.
     function shoal(species, count, width, y, side) {
-        const speed = 0.16 + random() * 0.07;
+        const speed = (count > 1 ? 0.16 : 0.1) + random() * 0.06;
+        const bend = random() * Math.PI * 2;
+        const reach = 370 + random() * 52;
         // The far shoal enters later, clear of the congratulations message.
-        const delay = y < 300 ? 2 : 0;
+        const delay = y < 300 ? 2.7 : 0;
         for (let i = 0; i < count; i++) {
             const size = width * (0.82 + random() * 0.24);
             const fish = animal(species, size, -5.7);
             const phase = random() * Math.PI * 2;
-            const drift = (i - (count - 1) / 2) * width * 1.33 / 310;
-            const row = count > 1 ? (i % 2 ? 11 : -11) : 0;
+            const drift = (i - (count - 1) / 2) * width * 1.36 / reach;
+            const lane = count > 1 ? (i % 2 ? 1 : -1) * (9 + random() * 7) : 0;
+            const bubblePeriod = 2.1 + random() * 2.8;
+
+            function position(t) {
+                // A shared burst of speed travels back along the shoal.
+                const burst = (t - i * 0.1) * 2.2 + bend;
+                const current = speed * (t - delay) + (delay ? 0.44 : 1.07) + 0.039 * Math.sin(burst);
+                const angle = (reducedMotion ? (delay ? 0.89 : 1.32) : current) + drift;
+                const turn = Math.sin(angle);
+                const depth = Math.sin(2 * angle + bend);
+                const beat = phase + t * 3.3;
+                const x = 672 - side * reach * Math.cos(angle);
+                const bob = y + lane * (0.72 + 0.36 * Math.abs(turn)) + depth * 16 + Math.sin(beat) * 3;
+                const arrival = reducedMotion ? 1 : clamp((t - 0.15 * i - delay) / 1.12);
+                const alpha = arrival * clamp(Math.abs(turn) * 1.91) * (0.74 + depth * 0.1);
+                const tilt = side * (0.11 * Math.cos(2 * angle + bend) + 0.05 * Math.cos(beat));
+                return { x, y: bob, alpha, tilt, dir: side * Math.sign(turn) };
+            }
+
             animations.push(t => {
-                const current = speed * (t - delay) + (delay ? 0.23 : 1.12);
-                const angle = (reducedMotion ? (delay ? 0.6 : 1.15) : current) + drift;
-                const beat = phase + t * 4;
-                const forward = side * Math.sin(angle);
-                const x = 672 - side * 310 * Math.cos(angle) + Math.sin(beat) * 2;
-                const depth = Math.sin(2 * angle + phase * 0.2);
-                const bob = y + row + depth * 12 + Math.sin(beat * 0.5) * 4;
-                const arrival = clamp((t - 0.15 * i - delay) / 1.3);
-                const opacity = arrival * clamp(Math.abs(forward) * 2) * (0.73 + depth * 0.1);
-                fish.setPosition(offsetX + x, bob).setFlipX(forward < 0).setAlpha(opacity);
-                fish.rotation = 0.065 * Math.cos(beat);
-                const bubble = (t * 0.58 + phase) % 1;
-                if (bubble < 0.5) {
-                    foam.lineStyle(1.5, 0xffffed, opacity * (1 - 2 * bubble));
-                    const diameter = 2 + bubble * 10;
-                    foam.strokeEllipse(x + Math.sign(forward) * size * 0.47, bob - bubble * 76, diameter, diameter, 10);
+                const pose = position(t);
+                // Dive clear of the splash as a dolphin breaks the surface.
+                const dive = y < 300 ? swimmers.sprayAt(pose.x) : 0;
+                pose.alpha *= 1 - dive;
+                fish.setPosition(offsetX + pose.x, pose.y - 12 * dive).setFlipX(pose.dir < 0).setAlpha(pose.alpha);
+                fish.rotation = pose.tilt;
+                ink.fillStyle(0x175a6d, pose.alpha * 0.19);
+                ink.fillEllipse(pose.x + 3, fish.y + fish.displayHeight * 0.42, size * 0.94, size * 0.18, 16);
+                // Bubbles rise independently from where the mouth was.
+                const age = (t + phase) % bubblePeriod;
+                if (age < 1.1) {
+                    const past = position(t - age);
+                    const px = past.x + past.dir * size * 0.44 + Math.sin(7 * age) * 2;
+                    const py = past.y - age * 36;
+                    const diameter = 2.8 + age * 5;
+                    foam.lineStyle(1.5, 0xffffed, past.alpha * (1 - age / 1.1) * (1 - dive));
+                    foam.strokeEllipse(px, py, diameter, diameter, 10);
                 }
             });
         }
     }
 
-    function swimmer(species, width, line, side, period, lag) {
-        const under = animal(species, width, -5.5).setTint(0xb2efe2);
-        const above = animal(species, width, -5.4);
-        // Keep the waterline level even while a dolphin pitches on take-off.
-        const clip = scene.make.graphics({ add: false });
-        clip.fillRect(offsetX, 0, 1344, line);
-        above.setMask(clip.createGeometryMask());
-        objects.push(clip);
-        const leaper = species === 'dolphin' && !reducedMotion;
-        const height = above.displayHeight;
-
-        animations.push(t => {
-            const crossing = 0.12 + t / period - lag;
-            const angle = Math.PI * crossing;
-            const forward = side * Math.sin(angle);
-            const dir = Math.sign(forward);
-            const x = 672 - side * 340 * Math.cos(angle);
-            const alpha = clamp(Math.abs(forward) * 3) * clamp((t - lag * 3) / 1.2);
-            const breath = Math.sin(3 * angle) ** 2;
-            const dive = 1 - clamp(Math.abs(forward) * 2);
-            const offset = height * (0.12 + dive * 0.56 - breath * 0.24);
-            const along = ((crossing % 1) - 0.5) * period;
-            const arc = leaper ? clamp(1 - (along / 1.42) ** 2) : 0;
-            // The painted dolphin's snout already points about 20 degrees up.
-            const tilt = Math.sin(1.6 * along) * clamp(2 - Math.abs(along));
-            const pitch = leaper ? dir * (0.3 + 0.72 * tilt) : 0;
-            const y = line + offset - arc * width * 0.43;
-            for (const sprite of [under, above]) {
-                sprite.setPosition(offsetX + x, y).setFlipX(dir < 0).setRotation(pitch);
-            }
-            under.setAlpha(alpha * 0.53);
-            above.setAlpha(alpha);
-
-            // The shadow stays on the water. The bow wave trails off as
-            // the animal clears the surface, leaving two expanding rings.
-            ink.fillStyle(0x1c6e76, alpha * (0.2 - 0.09 * arc));
-            ink.fillEllipse(x, line + 5, width * 0.95, width * 0.13, 24);
-            const wake = alpha * (1 - arc) * (1 - dive);
-            const pulse = (t * 0.8 + lag) % 1;
-            foam.lineStyle(1.8, 0xfffdec, wake * (1 - pulse) * 0.8);
-            foam.strokeEllipse(x - dir * pulse * 23, line, width * (1 + pulse * 0.4), width * (0.09 + pulse * 0.13), 24);
-            foam.fillStyle(0xffffec, 0.73 * wake);
-            foam.fillEllipse(x + dir * width * 0.25, line + 1, width * 0.48, 3, 12);
-            if (leaper) {
-                const travel = dir * 340 * Math.sin(Math.PI * 1.15 / period);
-                splash(foam, 672 - travel, line, along + 1.3, width);
-                splash(foam, 672 + travel, line, along - 0.93, width);
-            }
-        });
-    }
-
     function finish() {
         if (animations.length) return;
-        const side = random() < 0.5 ? -1 : 1;
-        const species = pick(['dolphin', 'dolphin', 'caiman', 'manatee', 'turtle']);
-        const period = species === 'dolphin' ? 12 : 14 + random() * 5;
-        const width = { dolphin: 165, manatee: 172, caiman: 202, turtle: 101 }[species];
-        swimmer(species, width, 388, side, period, 0);
-        if (species !== 'caiman') {
-            swimmer(species, width * 0.61, 424, side, period, width / 1050);
-        }
-        if (species === 'turtle') swimmer(species, 54, 359, side, period, 0.19);
+        const family = planSwimmers(random);
+        const { side, period } = family[0];
+        swimmers = addSwimmers(scene, offsetX, ink, foam, family);
+        animations.push(swimmers.update);
 
         const far = pick(['angelfish', 'discus', 'tetra']);
-        shoal(far, 3 + Math.floor(random() * 3), 39, 272, -side);
+        shoal(far, 3 + Math.floor(random() * 3), 41, 267, -side);
         const visitor = pick(['arapaima', 'stingray', 'tetra', 'discus'].filter(name => name !== far));
         if (visitor === 'arapaima' || visitor === 'stingray') {
-            shoal(visitor, 1, 114, 501, side);
+            shoal(visitor, 1, 126, 522, side);
         } else {
-            shoal(visitor, 5 + Math.floor(random() * 3), 44, 501, side);
+            shoal(visitor, 5 + Math.floor(random() * 3), 45, 521, side);
         }
+        victoria = addVictoria(scene, offsetX, ink, random);
+        animations.push(victoria.update);
         // A complete, still scene with the family in midstream.
         elapsed = reducedMotion ? period * 0.38 : 0;
         for (const animate of animations) animate(elapsed);
@@ -245,22 +255,28 @@ export function createRiver(scene, offsetX, random, reducedMotion) {
         time += delta / 1000;
         fallingWater(ink.clear(), glints, time);
         if (animations.length) elapsed += delta / 1000;
-        if (tetras && elapsed >= 0.6) {
-            tetras.destroy();
-            tetras = null;
-        }
-        tetras?.update(time, delta / 1000, 1 - elapsed / 0.6);
-        if (!animations.length) return;
+        tetras.update(time, delta / 1000, clamp(1 - elapsed / 0.6));
         foam.clear();
+        while (rings.length && time - rings[0].start > 1.6) rings.shift();
+        for (const ring of rings) {
+            for (const delay of [0, 0.25]) {
+                const t = clamp((time - ring.start - delay) / 1.35);
+                if (!t || t === 1) continue;
+                const w = 14 + 185 * t;
+                foam.lineStyle(2.2 - t, 0xffffed, (1 - t) * 0.88);
+                foam.strokeEllipse(ring.x, ring.y, w, w * 0.32, 36);
+                ink.fillStyle(0x168f87, (1 - t) * 0.09);
+                ink.fillEllipse(ring.x, ring.y + 1, w, w * 0.32, 36);
+            }
+        }
         for (const animate of animations) animate(elapsed);
     }
 
     function destroy() {
         tetras?.destroy();
-        for (const object of objects) {
-            object.clearMask(true);
-            object.destroy();
-        }
+        swimmers?.destroy();
+        victoria?.destroy();
+        for (const object of objects) object.destroy();
         animations.length = objects.length = 0;
     }
 

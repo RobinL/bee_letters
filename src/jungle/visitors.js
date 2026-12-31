@@ -1,3 +1,4 @@
+import { makeJoint } from './joint.js';
 import { gardenRandom } from '../garden/planting.js';
 import { makeBrush } from '../garden/botany.js';
 
@@ -79,32 +80,10 @@ const necks = {
     iguana: [166, 66, 'M135 -40 Q125 76 195 131']
 };
 
-// Both frames overlap a little at the joint. Only these small, static
-// textures are uploaded, once per family. The habitat owns their lifetime.
 function articulate(scene, group, guest) {
     const [px, py, line] = necks[guest];
-    const key = 'jungle-pose-' + guest;
-    const source = scene.textures.get('jungle-' + guest).getSourceImage();
-    const { width, height } = source;
-    const atlas = scene.textures.createCanvas(key, width * 2, height);
-    const ctx = atlas.context;
-    for (const [i, name] of ['body', 'head'].entries()) {
-        atlas.add(name, 0, i * width, 0, width, height);
-        ctx.save();
-        ctx.translate(i * width, 0);
-        ctx.beginPath();
-        ctx.rect(0, 0, width, height);
-        ctx.clip();
-        const cut = new Path2D(line + ' H285 V-40 Z');
-        if (!i) cut.rect(-30, -30, 300, 300);
-        ctx.fill(cut, 'evenodd');
-        ctx.lineWidth = guest === 'capuchin' || guest === 'egret' ? 5 : 15;
-        ctx.stroke(cut);
-        ctx.globalCompositeOperation = 'source-in';
-        ctx.drawImage(source, 0, 0);
-        ctx.restore();
-    }
-    atlas.refresh();
+    const overlap = guest === 'capuchin' || guest === 'egret' ? 5 : 15;
+    const key = makeJoint(scene.textures, guest, line + ' H285 V-40 Z', overlap);
     group.once('destroy', () => scene.textures.remove(key));
     return { key, px, py };
 }
@@ -177,7 +156,7 @@ export function addVisitors(scene, group, patch, habitat, reducedMotion) {
         let head;
         if (rig) {
             const { px, py } = rig;
-            head = scene.add.image(px - sprite.width / 2, py - sole * sprite.height, rig.key, 'head')
+            head = scene.add.image(px - sprite.width / 2, py - sole * sprite.height, rig.key, 'joint')
                 .setOrigin(px / sprite.width, py / sprite.height);
             actor.add(head);
         }
