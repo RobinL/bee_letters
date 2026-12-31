@@ -7,10 +7,14 @@ import { WIDTH, HEIGHT } from './layout.js';
 const tidepool = new Set(['clam', 'star', 'urchin', 'ribbons', 'kelp', 'crab']);
 
 export function makeColony(patch, art) {
-    const paint = tidepool.has(patch.species) ? makeTidepool(patch, art)
-        : patch.species === 'porites' ? makePorites(patch)
-        : makeCoral(patch, art);
-    return (ctx, t) => {
+    // While the pearl is travelling, the growth scheduler has time to
+    // prepare one colony at a time. Restored and still paintings can go
+    // straight to full size without building any animated growth masks.
+    const build = tidepool.has(patch.species) ? makeTidepool
+        : patch.species === 'porites' ? makePorites : makeCoral;
+    let paint;
+    function render(ctx, t) {
+        paint ??= build(patch, art);
         ctx.save();
         ctx.scale(patch.width * 0.5 * t, 9 * t);
         const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
@@ -20,7 +24,12 @@ export function makeColony(patch, art) {
         ctx.fillRect(-1, -1, 2, 2);
         ctx.restore();
         paint(ctx, t);
+    }
+    render.prepare = () => {
+        paint ??= build(patch, art, true);
+        return true;
     };
+    return render;
 }
 
 export function paintLagoon(ctx, plan, art) {

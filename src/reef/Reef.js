@@ -241,7 +241,9 @@ export default class Reef {
         }
         if (sway) this.fronds.push({ x: this.offsetX + x, tip: y - height * 0.74, sway });
         if (!delay || this.reducedMotion) render(1);
-        else this.growing.push({ elapsed: -delay, duration: 700 + height * 4, render, untilPaint: 0 });
+        else this.growing.push({
+            elapsed: -delay, duration: 700 + height * 4, prepare: paint.prepare, render, untilPaint: 0
+        });
     }
 
     startBubbles(seed) {

@@ -33,9 +33,19 @@ function grain(ctx, ink, random, density) {
     const { width, height } = ctx.canvas;
     ctx.save();
     ctx.globalCompositeOperation = 'source-atop';
-    for (let i = 0; i < density; i++) {
-        ctx.globalAlpha = 0.09 + random() * 0.34;
-        spot(ctx, random() * width, random() * height, 0.3 + random() ** 2 * 2.7, random() > 0.52 ? ink[4] : ink[0]);
+    // Group a wash of flecks by tone and opacity so the entire layer
+    // needs eight fills even on the large, finely stippled domes.
+    for (let i = 0; i < 8; i++) {
+        ctx.globalAlpha = 0.09 + Math.floor(i / 2) * 0.112;
+        ctx.fillStyle = i % 2 ? ink[4] : ink[0];
+        ctx.beginPath();
+        for (let j = i; j < density; j += 8) {
+            const x = random() * width, y = random() * height;
+            const r = 0.3 + random() ** 2 * 2.7;
+            ctx.moveTo(x + r, y);
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+        }
+        ctx.fill();
     }
     ctx.restore();
 }

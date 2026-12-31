@@ -124,7 +124,9 @@ export function skeleton({ species, seed, width, height }) {
         a.feather = species === 'harp' && a.length > a.width * 3;
         // Bound the low corners of the rounded stem and the flower heads
         // independently. Nothing can protrude beneath its texture.
-        const sin = Math.abs(Math.sin(a.angle)), cos = Math.cos(a.angle);
+        a.sin = Math.sin(a.angle);
+        a.cos = Math.cos(a.angle);
+        const sin = Math.abs(a.sin), cos = a.cos;
         a.width = Math.min(a.width, (9 - a.y) / ((a.feather ? 2.1 : 0.665) * sin + 0.44 * cos));
         if (species === 'carnation' && a.tip) {
             a.width = Math.min(a.width, (9 - a.y - dy) / (1.56 * (cos + sin)));
@@ -145,9 +147,7 @@ export function makeSpires(patch) {
             if (p <= 0) continue;
             const w = Math.sqrt(p) * a.width;
             ctx.save();
-            ctx.translate(a.x, a.y);
-            ctx.rotate(a.angle);
-            if (a.side < 0) ctx.scale(-1, 1);
+            ctx.transform(a.cos * a.side, a.sin * a.side, -a.sin, a.cos, a.x, a.y);
             const h = p * a.length;
             const small = a.length < a.width * 1.64;
             const image = a.feather ? brush : a.tip && !fluffy ? top : small ? plates : stem;

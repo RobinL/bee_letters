@@ -31,6 +31,7 @@ export function drawPlumes(ctx, seed, colour) {
         // the radioles face up and carry a narrow band of lighter pigment.
         for (let i = 0; i < turns; i++) {
             const hairs = 74 - i * 10;
+            const bands = Array.from({ length: 6 }, () => new Path2D());
             for (let j = 0; j < hairs; j++) {
                 const turn = (i + j / hairs) / turns;
                 if (turn > 1) break;
@@ -41,14 +42,18 @@ export function drawPlumes(ctx, seed, colour) {
                 for (let k = 0; k < 3; k++) {
                     const r = [0.9, 0.55, 1][k];
                     const from = [0.11, 0.32, 0.9][k];
-                    ctx.beginPath();
-                    ctx.moveTo(x * length * from, y + z * length * 0.3 * from - from * from * 6);
-                    ctx.quadraticCurveTo(x * length * r * 0.96, y + z * length * 0.3 * r - r * 3,
+                    const bright = rand() < (i % 2 ? 0.92 : 0.46);
+                    const path = bands[k * 2 + Number(bright)];
+                    path.moveTo(x * length * from, y + z * length * 0.3 * from - from * from * 6);
+                    path.quadraticCurveTo(x * length * r * 0.96, y + z * length * 0.3 * r - r * 3,
                         x * length * r, y + z * length * 0.3 * r - r * r * 6);
-                    ctx.lineWidth = 1.19 - 0.3 * k;
-                    ctx.strokeStyle = ink[k + (rand() < (i % 2 ? 0.92 : 0.46) ? 1 : 0)];
-                    ctx.stroke();
                 }
+            }
+            for (const [j, band] of bands.entries()) {
+                const k = Math.floor(j / 2);
+                ctx.lineWidth = 1.19 - 0.3 * k;
+                ctx.strokeStyle = ink[k + j % 2];
+                ctx.stroke(band);
             }
         }
         ctx.restore();
