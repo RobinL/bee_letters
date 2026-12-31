@@ -56,3 +56,25 @@ export function getRoundPictures(selectedSounds) {
     }
     return [...pictures.values()];
 }
+
+// Start with a match for every flower. After each answer restore any
+// missing sound, then prefer a second example to a third. The pool is
+// already shuffled, so equally useful pictures keep their random order.
+export function takePicture(pool, visible) {
+    const count = new Map();
+    for (const { targets } of visible) {
+        for (const sound of targets) count.set(sound, (count.get(sound) ?? 0) + 1);
+    }
+    let fewest = Infinity, index = -1;
+    for (let i = pool.length - 1; i >= 0; i--) {
+        for (const sound of pool[i].targets) {
+            const n = count.get(sound) ?? 0;
+            if (n < fewest) {
+                index = i;
+                fewest = n;
+            }
+        }
+        if (fewest === 0) break;
+    }
+    return pool.splice(index, 1)[0];
+}

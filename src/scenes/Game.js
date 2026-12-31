@@ -8,7 +8,7 @@ import {
     MUSIC_DEFAULT_VOLUME,
     VOICE_DEFAULT_VOLUME
 } from '../config.js';
-import { getRoundPictures } from '../phonicsRound.js';
+import { getRoundPictures, takePicture } from '../phonicsRound.js';
 import { createRoundControls } from '../roundControls.js';
 import { spreadOrbit } from '../orbit.js';
 import { createMatching } from '../matching.js';
@@ -356,7 +356,7 @@ export default class Game extends Phaser.Scene {
         if (!this.remainingItemPool || this.remainingItemPool.length === 0) return;
         if (!this.spawnBounds) return;
 
-        const nextItem = this.remainingItemPool.pop();
+        const nextItem = takePicture(this.remainingItemPool, this.items);
 
         // A replacement rides the same platform as the picture just matched.
         const targetSize = 130;
