@@ -6,6 +6,7 @@ import { makePlant, makeSandbar } from './flora.js';
 import { makeBranch, makeVine } from './canopy.js';
 import { addVisitors, makeHabitat } from './visitors.js';
 import { createPollinators } from './pollinators.js';
+import { planLogs, FloatingLog } from './logs.js';
 import { createRiver } from './river.js';
 
 function design(patch, art, bloom) {
@@ -13,7 +14,7 @@ function design(patch, art, bloom) {
     if (kind === 'branch') {
         const span = Math.ceil(width + 128);
         const top = patch.swing ? -Math.ceil(y + 16) : -137;
-        return { ...makeBranch(patch, art), depth: -3.15, bend: 0.009,
+        return { ...makeBranch(patch, art), depth: -3.15, bend: patch.swing ? 0 : 0.009,
             bounds: { left: side === 1 ? -100 : -span, top, width: span + 100, height: 165 - top } };
     }
     if (kind === 'sandbar') return { paint: makeSandbar(patch, art), depth: -5.9, bend: 0 };
@@ -37,8 +38,11 @@ export default class Jungle extends Landscape {
         this.plan = answers;
         this.residents = [];
         this.time = 0;
+        this.lastMatch = -10;
         scene.add.image(offsetX, 0, 'jungle-river').setOrigin(0).setDepth(-6);
         this.river = createRiver(scene, offsetX, gardenRandom(this.seed ^ 0x94514f34), this.reducedMotion);
+        this.platforms = planLogs(this.seed ^ 0x45728abc).slice(0, total)
+            .map(plan => new FloatingLog(scene, offsetX, plan, this.reducedMotion, this.river));
         const clearings = [...opening, ...answers.flat()].filter(p => p.guest).map(p => ({
             x: p.kind === 'branch' ? p.x + p.side * p.width * (p.bed === 'back' ? 0.68 : 0.6) : p.x,
             y: p.y - p.height * 0.5
@@ -49,6 +53,7 @@ export default class Jungle extends Landscape {
     }
 
     grow(flower) {
+        this.lastMatch = this.time;
         const patches = this.plan[this.answered++];
         const first = patches[0];
         if (!this.reducedMotion) {
@@ -75,7 +80,10 @@ export default class Jungle extends Landscape {
             visitors?.(t, 0);
             if (t !== 1) return;
             if (!this.reducedMotion && (visitors || kind === 'pool')) {
-                this.residents.push({ visitors, group, pond: kind === 'pool', phase: patch.seed / 1e9, start: this.time });
+                this.residents.push({
+                    visitors, group, pond: kind === 'pool', phase: patch.seed / 1e9, start: this.time,
+                    swing: patch.swing && { x: habitat.perch, length: patch.y }
+                });
             }
             if (delay && !visitors) {
                 this.pollinators.visit(x, kind === 'vine' ? height * 0.81 : y - height * 0.66);
@@ -91,11 +99,27 @@ export default class Jungle extends Landscape {
     }
 
     update(delta) {
+        const dt = delta / 1000;
+        this.time += dt;
+        for (const log of this.platforms) {
+            if (log.group.active && (!this.reducedMotion || !log.rider)) log.update(dt);
+        }
         if (this.reducedMotion) return;
         super.update(delta);
-        this.time += delta / 1000;
-        for (const { visitors, group, pond, phase, start } of this.residents) {
+        for (const { visitors, group, pond, swing, phase, start } of this.residents) {
             visitors?.(1, this.time - start);
+            if (swing) {
+                // Pivot the occupied loop about the canopy. A successful match
+                // adds a small impulse that damps over the next few swings.
+                const elapsed = this.time - this.lastMatch;
+                const angle = 0.058 * Math.sin(this.time * 2.32 + phase)
+                    + 0.076 * Math.exp(-elapsed) * Math.sin(elapsed * 2.32);
+                const sin = Math.sin(angle);
+                const shift = 1 - Math.cos(angle);
+                group.x += swing.x * shift - swing.length * sin;
+                group.y -= swing.length * shift + swing.x * sin;
+                group.rotation = angle;
+            }
             if (pond) {
                 // Breeze positions the raft afresh each frame before it drifts.
                 group.x += Math.sin(this.time + phase) * 3;
@@ -109,6 +133,7 @@ export default class Jungle extends Landscape {
     destroy() {
         this.river.destroy();
         this.pollinators.destroy();
+        this.platforms.length = 0;
         this.residents.length = 0;
         super.destroy();
     }

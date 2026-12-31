@@ -5,10 +5,11 @@ const clamp = x => Math.min(1, Math.max(0, x));
 
 // Paint the animal's habitat first. Pad spacing also determines the two
 // landing points of the frog so its jumps work on any size of lily.
-function pads({ width, guest, side }, brush) {
+function pads({ width, guest, side, y: bank }, brush) {
     const { stamp, range, custom } = brush;
-    const far = side * width * 0.49;
-    const near = -side * width * 0.19;
+    // The side rafts sit further under the tree, clear of drifting logs.
+    const far = side * width * (bank < 580 ? 0.25 : 0.49);
+    const near = -side * width * (bank < 580 ? 0.43 : 0.19);
     const size = width * 0.71;
     const rafts = [[far, -12, size * 0.71], [near, 0, size]];
     if (width > 119) rafts.unshift([-far, -16, size * 0.44]);
@@ -53,6 +54,93 @@ export function makeHabitat(patch, art) {
 }
 
 const feet = { macaw: 0.85, 'blue-macaw': 0.78, toucan: 0.94, parrot: 0.95, otter: 0.91, iguana: 0.87 };
+const footing = { 'blue-macaw': 0.23, macaw: 0.06, monkey: 0.16, capuchin: 0.14 };
+
+// Pivot and neckline, in the original cutouts' pixels. Cut along the shoulder
+// or bib so a turn moves the beak, muzzle or ears without moving the feet.
+const necks = {
+    'blue-macaw': [183, 56, 'M127 -40 L142 49 Q192 44 220 95'],
+    macaw: [172, 77, 'M94 -40 L111 40 Q168 46 198 117'],
+    toucan: [122, 76, 'M66 -40 L65 79 Q125 74 175 117'],
+    parrot: [161, 75, 'M76 -40 L87 64 Q165 73 224 121'],
+    capuchin: [151, 82, 'M98 -40 L98 73 Q146 86 219 105'],
+    monkey: [154, 83, 'M89 -40 L89 72 Q149 85 219 112'],
+    sloth: [146, 73, 'M117 -40 Q94 29 99 78 Q142 103 233 79'],
+    egret: [98, 44, 'M65 -40 L65 48 Q97 58 116 34 L175 41'],
+    spoonbill: [142, 73, 'M109 -40 L121 43 Q151 64 169 108'],
+    armadillo: [175, 78, 'M146 -40 Q174 73 171 107 L230 132'],
+    tapir: [147, 71, 'M116 -40 Q119 54 169 116'],
+    capybara: [142, 81, 'M78 -40 Q83 65 185 112'],
+    fawn: [144, 85, 'M82 -40 L86 50 L124 58 Q140 92 181 104'],
+    coati: [164, 97, 'M123 -40 Q132 108 195 146'],
+    otter: [155, 78, 'M88 -40 L100 66 Q152 80 216 118'],
+    jaguar: [157, 96, 'M86 -40 L91 85 Q145 104 223 113'],
+    anteater: [168, 54, 'M214 -40 Q121 78 180 80 L237 146'],
+    iguana: [166, 66, 'M135 -40 Q125 76 195 131']
+};
+
+// Both frames overlap a little at the joint. Only these small, static
+// textures are uploaded, once per family. The habitat owns their lifetime.
+function articulate(scene, group, guest) {
+    const [px, py, line] = necks[guest];
+    const key = 'jungle-pose-' + guest;
+    const source = scene.textures.get('jungle-' + guest).getSourceImage();
+    const { width, height } = source;
+    const atlas = scene.textures.createCanvas(key, width * 2, height);
+    const ctx = atlas.context;
+    for (const [i, name] of ['body', 'head'].entries()) {
+        atlas.add(name, 0, i * width, 0, width, height);
+        ctx.save();
+        ctx.translate(i * width, 0);
+        ctx.beginPath();
+        ctx.rect(0, 0, width, height);
+        ctx.clip();
+        const cut = new Path2D(line + ' H285 V-40 Z');
+        if (!i) cut.rect(-30, -30, 300, 300);
+        ctx.fill(cut, 'evenodd');
+        ctx.lineWidth = guest === 'capuchin' || guest === 'egret' ? 5 : 15;
+        ctx.stroke(cut);
+        ctx.globalCompositeOperation = 'source-in';
+        ctx.drawImage(source, 0, 0);
+        ctx.restore();
+    }
+    atlas.refresh();
+    group.once('destroy', () => scene.textures.remove(key));
+    return { key, px, py };
+}
+
+function ease(t) {
+    const u = clamp(t);
+    return u * u * (3 - 2 * u);
+}
+
+// A gesture has a quiet start and finish. A jump follows a ballistic arc
+// between two fixed contacts, with a quick recoil on landing.
+function pulse(t, start, duration) {
+    return Math.sin(Math.PI * clamp((t - start) / duration)) ** 2;
+}
+
+function arc(t) {
+    return 4 * t * (1 - t);
+}
+
+function ripples(ink, x, y, width, elapsed) {
+    if (elapsed < 0 || elapsed > 1.1) return;
+    for (const delay of [0, 0.2]) {
+        const t = clamp((elapsed - delay) / 0.9);
+        if (!t || t === 1) continue;
+        const diameter = width * (0.97 + t * 0.88);
+        ink.lineStyle(1.7, 0xfffeed, (1 - t) * 0.85);
+        ink.strokeEllipse(x, y + width * 0.04, diameter, diameter * 0.39, 32);
+    }
+    for (const i of [-2, -1, 1, 2]) {
+        const t = clamp(elapsed / (0.3 + 0.08 * Math.abs(i)));
+        if (t === 1) continue;
+        const dx = Math.sign(i) * width * (0.38 + Math.abs(i) * t * 0.16);
+        ink.fillStyle(0xfffeed, 0.86 * (1 - t));
+        ink.fillEllipse(x + dx, y - arc(t) * (12 + i * 3), 3, 5, 8);
+    }
+}
 
 // All visitors are children of their own perch, including the shadow and
 // the little one in a family. They share its motion in the breeze.
@@ -62,65 +150,127 @@ export function addVisitors(scene, group, patch, habitat, reducedMotion) {
     const frog = kind === 'pool';
     const perched = kind === 'branch';
     const wading = kind === 'wader';
-    const bird = !!feet[guest] && perched;
+    const bird = perched && !!feet[guest];
     const rock = wading || guest === 'iguana';
-    const x = frog ? habitat.near : habitat.perch;
-    const y = rock ? -9 : 0;
-    const limit = frog ? width * 0.35 : perched ? (bed === 'back' ? 130 : 98)
-        : family ? width * 0.68 : width;
-    const rise = perched && bed === 'back' ? Math.min(height + 12, patch.y - (side === 1 ? 12 : 66)) : height;
+    const limit = frog ? width * (patch.y > 580 ? 0.29 : 0.35)
+        : perched ? (bed === 'back' ? 130 : 98) : family ? width * 0.68 : width;
+    const ceiling = side === 1 ? 7 : 61;
+    const rise = perched && bed === 'back' ? Math.min(height + 12, patch.y - ceiling - 9) : height;
+    const rig = !reducedMotion && !frog ? articulate(scene, group, guest) : null;
+    const ink = frog && !reducedMotion ? scene.add.graphics() : null;
+    if (ink) group.add(ink);
+
+    // A shared clock lets a parent answer its young. Other perches wait
+    // different lengths of time before stirring, even if planted together.
+    const pause = 0.55 + random() * 3;
+    const cycle = (frog ? 4.7 : 6.3) + random() * 3.6;
+    const speed = 0.88 + random() * 0.27;
+    const reach = 0.76 + random() * 0.24;
 
     function inhabit(child) {
         const shadow = scene.add.ellipse(0, 0, 1, 1, 0x392e1c, 0.29);
-        const sprite = scene.add.image(0, 0, 'jungle-' + guest).setOrigin(0.5, feet[guest] ?? 0.99);
+        const sprite = rig ? scene.add.image(0, 0, rig.key, 'body') : scene.add.image(0, 0, 'jungle-' + guest);
+        const sole = feet[guest] ?? 0.99;
+        sprite.setOrigin(0.5, sole);
         const size = Math.min(limit / sprite.width, rise / sprite.height) * (child ? 0.52 : 1);
-        const dx = family ? width * side * (child ? 0.28 : -0.16) : 0;
-        const dy = child ? 6 : 0;
-        const phase = random() * 5.8;
-        const cycle = 4.5 + random() * 4;
-        const direction = child ? -side : side;
-        const start = child ? 0.84 : 0.62;
+        const actor = scene.add.container(0, 0, [sprite]);
+        let head;
+        if (rig) {
+            const { px, py } = rig;
+            head = scene.add.image(px - sprite.width / 2, py - sole * sprite.height, rig.key, 'head')
+                .setOrigin(px / sprite.width, py / sprite.height);
+            actor.add(head);
+        }
         const footprint = size * sprite.width;
-        group.add([shadow, sprite]);
+        const start = child ? 0.75 : 0.54;
+        group.add([shadow, actor]);
 
-        return (t, seconds) => {
-            const arrived = clamp((t - start) / (1 - start));
-            const time = reducedMotion ? 0 : seconds;
-            const beat = time * (child ? 3.4 : 2.6) + phase;
-            const breath = reducedMotion ? 0 : Math.sin(beat) * 0.014;
-            const moment = reducedMotion ? 0 : (time + phase) % cycle;
-            const look = Math.sin(Math.PI * clamp(moment / 1.4)) ** 2;
-            const hop = bird || child ? Math.sin(Math.PI * clamp((moment - 1.5) / 0.43)) : 0;
-            let lift = hop * (child ? 6 : 9);
-            let turn = direction;
-            let posX = x + dx;
-            let posY = y + dy;
-            if (frog && !reducedMotion) {
-                const u = (time + phase) / cycle;
-                const back = Math.floor(u) % 2 === 1;
-                const jump = clamp(((u % 1) - 0.9) * 10);
-                const blend = back ? 1 - jump : jump;
-                posX += (habitat.far - x) * blend;
-                posY -= 12 * blend;
-                lift = 38 * Math.sin(Math.PI * jump);
-                turn *= back ? -1 : 1;
-            }
+        return (t, time, reverse) => {
+            const arrived = ease((t - start) / (1 - start));
             const entry = 1 - arrived;
-            if (perched || frog) lift += entry * entry * (perched ? 38 : 24);
-            else posX -= entry ** 2 * direction * footprint * 0.42;
-            const tilt = wading ? 0.32 : bird ? 0.12 : guest === 'sloth' ? 0.018 : 0.05;
-            sprite.setFlipX(turn < 0).setScale(size, size * (1 + breath));
-            sprite.setPosition(posX, posY - lift).setAlpha(arrived);
-            sprite.rotation = turn * (tilt * look + breath - lift * 0.003);
-            shadow.setPosition(posX, posY).setAlpha(arrived * (1 - lift / 50));
+            let direction = child ? -side : side;
+            let x = frog ? habitat.near : habitat.perch;
+            let y = rock ? -9 : child ? 6 : 0;
+            let lift = 0;
+            let tilt = 0;
+            let nod = 0;
+
+            if (frog) {
+                const jump = clamp((time - 0.35) / 0.48);
+                const blend = reverse ? 1 - jump : jump;
+                x += (habitat.far - habitat.near) * blend;
+                y -= 12 * blend;
+                const turn = clamp((time - 2.06) / 0.28);
+                if (reverse !== (turn > 0.5)) direction *= -1;
+                lift = arc(jump) * (patch.y > 580 ? 13 : 38 + 12 * reach) + arc(turn) * 8;
+                tilt = 0.2 * pulse(time, 0, 0.35) + 0.24 * pulse(time, 0.83, 0.25)
+                    + arc(jump) * (jump - 0.5) * 1.55 - arc(turn) * (turn - 0.5) * 0.5;
+                if (ink) {
+                    ink.clear();
+                    ripples(ink, x, y, width * (reverse ? 0.71 : 0.51), time - 0.83);
+                }
+            } else if (perched) {
+                const sleepy = guest === 'sloth';
+                const duration = bird ? 0.32 : 0.41;
+                const out = clamp((time - 0.74) / duration);
+                const back = clamp((time - 2.08) / duration);
+                const step = sleepy || patch.swing ? 0 : (bed === 'back' ? 32 : 11) * reach;
+                const dx = step * side * (out - back) * (reverse ? -1 : 1);
+                x += dx;
+                const toes = dx + side * footprint * (footing[guest] ?? 0);
+                y = (habitat.surface?.(toes) ?? 0) + (bird ? 3 : 2);
+                if (step) {
+                    const clearance = patch.y - ceiling - size * sprite.height * sole;
+                    lift = Math.max(0, Math.min(clearance, bird ? 16 : 22)) * (arc(out) + arc(back));
+                    tilt = (reverse ? -0.1 : 0.1) * (arc(out) - arc(back));
+                }
+                if (sleepy) {
+                    nod = 0.14 * pulse(time, 0, 3.4) - 0.1 * pulse(time, 3.5, 1.3);
+                } else {
+                    nod = -0.25 * pulse(time, 0, 0.64) + 0.29 * pulse(time, 1.14, 0.6)
+                        + (bird ? 0.23 : -0.22) * pulse(time, 1.68, 0.38)
+                        - 0.14 * pulse(time, 2.56, 0.78);
+                }
+            } else if (wading) {
+                const strike = guest === 'egret'
+                    ? ease((time - 0.65) / 0.26) - ease((time - 1.13) / 0.85)
+                    : pulse(time, 0.3, 2.33);
+                nod = 1.03 * strike - 0.1 * pulse(time, 0, 0.65);
+                if (guest === 'spoonbill') nod += 0.18 * pulse(time, 1.7, 0.86);
+            } else if (family) {
+                const approach = clamp((time - 0.4) / 0.34);
+                const away = clamp((time - 1.73) / 0.39);
+                if (child) {
+                    const distance = guest === 'anteater' ? 9 : guest === 'fawn' ? 24 : 17;
+                    x += side * (width * 0.32 - distance * (approach - away));
+                    lift = 12 * arc(approach) + 15 * arc(away) + 7 * arc(clamp((time - 2.19) / 0.26));
+                    tilt = -0.1 * arc(approach) + 0.13 * arc(away);
+                    nod = -0.26 * pulse(time, 0.68, 1.1) + 0.17 * pulse(time, 2.4, 0.45);
+                } else {
+                    x -= width * side * 0.16;
+                    nod = 0.39 * pulse(time, 0.55, 1.32) - 0.15 * pulse(time, 2.12, 0.93);
+                }
+            } else {
+                const rooting = ['armadillo', 'anteater', 'tapir', 'coati'].includes(guest);
+                nod = rooting ? 0.34 * pulse(time, 0, 1.3) + 0.28 * pulse(time, 1.12, 1.2)
+                    : -0.22 * pulse(time, 0, 1.1) + 0.24 * pulse(time, 1.27, 1.15);
+            }
+
+            if (perched || frog) lift += entry * (perched ? Math.min(27, patch.y - rise - ceiling) : 21);
+            if (head) head.rotation = nod * reach - entry * 0.21;
+            actor.setScale(direction * size, size).setPosition(x, y - lift).setAlpha(arrived);
+            actor.rotation = direction * tilt;
+            shadow.setPosition(x, y).setAlpha(arrived * clamp(1 - lift / 46));
             shadow.setScale(footprint * (perched ? 0.54 : 0.84), footprint * 0.094);
         };
     }
 
     const adult = inhabit(false);
     const young = family ? inhabit(true) : null;
-    return (t, time) => {
-        adult(t, time);
-        young?.(t, time);
+    return (t, seconds) => {
+        const time = reducedMotion ? 0 : Math.max(0, (seconds - pause) * speed);
+        const reverse = Math.floor(time / cycle) % 2 === 1;
+        adult(t, time % cycle, reverse);
+        young?.(t, time % cycle, reverse);
     };
 }

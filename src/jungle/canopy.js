@@ -147,5 +147,9 @@ export function makeBranch({ seed, width, side, bed, fruit, swing: hanging, y },
         }
     }
     pendant(brush, point(long ? 0.34 : 0.41), fruit, long ? 71 : 54);
-    return { paint: brush.paint, perch: perch.x };
+    const surface = dx => {
+        const t = knot + side * dx / width;
+        return point(t).y - radius * (1.13 - 0.75 * t);
+    };
+    return { paint: brush.paint, perch: perch.x, surface };
 }

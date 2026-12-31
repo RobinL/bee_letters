@@ -23,6 +23,73 @@ function fallingWater(ink, glints, time) {
 
 const clamp = t => Math.max(0, Math.min(1, t));
 
+// Tiny neon tetras follow the same winding current a fraction of a second
+// apart. Their two ranks fan out on the bends and close up on the straights.
+function createTetras(scene, offsetX, ink, start) {
+    const school = [0, 13, -9, 7, -16, 14, -5].map((lane, i) => {
+        const sprite = scene.add.image(0, 0, 'jungle-tetra').setDepth(-5.75);
+        const width = 25 + 4 * Math.cos(i * 2.6 + start);
+        sprite.setScale(width / sprite.width);
+        return { sprite, width, lane, dx: 0, dy: 0, kickX: 0, kickY: 0 };
+    });
+
+    function disturb(x, y) {
+        for (const fish of school) {
+            const dx = fish.sprite.x - offsetX - x;
+            const dy = fish.sprite.y - y;
+            const room = clamp((51 - Math.hypot(fish.dx, fish.dy)) / 26);
+            const strength = room * 530 * (1 - Math.hypot(dx, dy) / 190);
+            if (strength <= 0) continue;
+            const away = Math.atan2(dy, dx) + fish.lane * 0.025;
+            fish.kickX = strength * Math.cos(away);
+            fish.kickY = strength * Math.sin(away);
+        }
+    }
+
+    function update(time, dt, alpha) {
+        const decay = Math.exp(-4.6 * dt);
+        for (const [i, fish] of school.entries()) {
+            const { sprite, width, lane } = fish;
+            // A short kick away from a lifted picture, then a damped return
+            // to the moving shoal. Keep position continuous on repeated taps.
+            fish.dx = (fish.dx + fish.kickX * dt) * decay;
+            fish.dy = (fish.dy + fish.kickY * dt) * decay;
+            fish.kickX *= decay;
+            fish.kickY *= decay;
+
+            const t = time - i * 0.08;
+            const burst = 2.1 * t + start;
+            const angle = start + 0.21 * t + 0.09 * Math.sin(burst) - i * 0.045;
+            const rate = 0.21 + 0.189 * Math.cos(burst);
+            const beat = t * 6 + i * 1.6;
+            // Measure the lane across the current, including at a tight turn.
+            const tx = 382 * Math.sin(angle);
+            const ty = 176 * Math.cos(2 * angle);
+            const across = lane / Math.hypot(tx, ty);
+            const x = 672 - 382 * Math.cos(angle) - across * ty + fish.dx;
+            const y = 392 + 88 * Math.sin(2 * angle) + across * tx
+                + 11 * Math.sin(t * 0.42) + 2 * Math.sin(beat) + fish.dy;
+            const vx = tx * rate + fish.kickX - 4.6 * fish.dx;
+            const vy = ty * rate + fish.kickY - 4.6 * fish.dy;
+            const pitch = Math.atan2(vy, Math.abs(vx) + 16) * Math.sign(vx);
+            const shimmer = Math.max(0, Math.sin(t * 3.2 - i * 0.71)) ** 6;
+            const light = alpha * (0.46 + 0.15 * Math.abs(Math.sin(angle)) + 0.22 * shimmer);
+            sprite.setPosition(offsetX + x, y).setFlipX(vx < 0).setAlpha(light);
+            sprite.rotation = 0.72 * pitch + 0.06 * Math.cos(beat);
+            ink.fillStyle(0x175a6d, light * 0.22);
+            ink.fillEllipse(x + 3, y + 8, width * 0.94, 5, 10);
+        }
+    }
+
+    function destroy() {
+        for (const fish of school) fish.sprite.destroy();
+        school.length = 0;
+    }
+
+    update(0, 0, 1);
+    return { disturb, update, destroy };
+}
+
 function splash(foam, x, y, t, size) {
     if (t < 0 || t >= 1) return;
     foam.lineStyle(2, 0xfffcea, (1 - t) * 0.9);
@@ -49,6 +116,12 @@ export function createRiver(scene, offsetX, random, reducedMotion) {
     let time = 0;
     let elapsed = 0;
     fallingWater(ink, glints, 0);
+    const start = random() * Math.PI * 2;
+    let tetras = reducedMotion ? null : createTetras(scene, offsetX, ink, start);
+
+    function disturb(x, y) {
+        if (!animations.length) tetras?.disturb(x, y);
+    }
 
     function animal(species, width, depth) {
         const image = scene.add.image(0, 0, 'jungle-' + species).setDepth(depth);
@@ -171,13 +244,19 @@ export function createRiver(scene, offsetX, random, reducedMotion) {
         if (reducedMotion) return;
         time += delta / 1000;
         fallingWater(ink.clear(), glints, time);
+        if (animations.length) elapsed += delta / 1000;
+        if (tetras && elapsed >= 0.6) {
+            tetras.destroy();
+            tetras = null;
+        }
+        tetras?.update(time, delta / 1000, 1 - elapsed / 0.6);
         if (!animations.length) return;
-        elapsed += delta / 1000;
         foam.clear();
         for (const animate of animations) animate(elapsed);
     }
 
     function destroy() {
+        tetras?.destroy();
         for (const object of objects) {
             object.clearMask(true);
             object.destroy();
@@ -185,5 +264,5 @@ export function createRiver(scene, offsetX, random, reducedMotion) {
         animations.length = objects.length = 0;
     }
 
-    return { finish, update, destroy };
+    return { disturb, finish, update, destroy };
 }

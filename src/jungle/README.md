@@ -14,9 +14,17 @@
 
 `planJungle(numberOfPictures, seed)` returns the opening scene and an ordered list of rewards. Each round starts with a bird, a frog and a little vegetation. The planner chooses a flower mix, outlines the canopy, reserves family clearings and fits stands of plants in the gaps. It picks the frog's lily raft for the clearest view over the bank. Independent random streams control the river and the flying visitors, so the time between matches can't change a later reward.
 
-The river painting and 45 separate WebP cutouts in `src/assets/images/jungle` were made with the built-in image generator. The game assembles the plants from individual leaves and blooms. The first passionflower borrows the petals of the matched letter. Branches and hanging vines grow along curves, with the animal and its shadow attached to the same perch. The shared `Landscape` renderer paints each layer into a small texture during growth. Once a layer matures the breeze moves that texture around its attachment point.
+The river painting and 49 separate WebP cutouts in `src/assets/images/jungle` were made with the built-in image generator. The game assembles the plants from individual leaves and blooms. The first passionflower borrows the petals of the matched letter. Branches and hanging vines grow along curves, with the animal and its shadow attached to the same perch. The shared `Landscape` renderer paints each layer into a small texture during growth. Once a layer matures the breeze moves that texture around its attachment point.
 
 There are 21 kinds of bank and canopy residents, six flying visitors and nine river animals to discover across rounds. The last answer reveals shoals and a larger swimmer or family. The waterline separates the visible and submerged parts of each swimmer. Reduced motion paints the same rewards at full size and holds the animals still.
+
+## Floating pictures and wildlife
+
+Each of the five logs follows a shared current with a smaller individual drift. Its passenger rests on the painted top, measured against the last visible row of the picture. Grabbing either the log or the picture lifts the picture and sends nearby fish darting away. A missed drop aims at the moving log all the way back. A new picture takes the same spot after a match. Once the supply runs out, each empty log sinks to clear the river for the finale.
+
+Each animal has a timed movement cycle with pauses. Painted head and body layers rotate around a species-specific neck joint. Family members share a clock, so a youngster can jump towards a parent as it leans down. Branch hops use the same curve that draws the branch, and frog jumps end with ripples around the landing pad. Reduced motion holds all the logs and animals still.
+
+To verify, start a jungle round and drag from the log itself. Release over water, an incorrect flower, then the right one. Check the glow and the returning picture stay together. Complete the round, watch the last logs disappear and try the garden to check that pictures still use the original layout.
 
 ## Adding a map
 

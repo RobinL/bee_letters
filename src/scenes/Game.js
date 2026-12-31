@@ -91,7 +91,7 @@ export default class Game extends Phaser.Scene {
             height: controlHeight
         });
 
-        // Show quick instructions in the top-right corner
+        // Show the instructions above the top flower until the first match
         this.instructionText = this.createInstructionText();
 
         // Clean up when leaving the scene
@@ -183,6 +183,7 @@ export default class Game extends Phaser.Scene {
         // Enable drag events
         this.input.on('dragstart', (pointer, gameObject) => {
             if (gameObject === this.sliderKnob) return;
+            gameObject.platform?.lift();
             // Bring to top when dragging
             this.children.bringToTop(gameObject);
             gameObject.setTint(0xcccccc);
@@ -231,6 +232,8 @@ export default class Game extends Phaser.Scene {
                     // Wrong match - return to original position
                     this.onWrongMatch(gameObject, closestFlower, itemData);
                 }
+            } else {
+                gameObject.platform?.land();
             }
         });
     }
@@ -241,6 +244,8 @@ export default class Game extends Phaser.Scene {
         if (index > -1) {
             this.items.splice(index, 1);
         }
+        sprite.platform?.release();
+        sprite.platform = null;
         sprite.disableInteractive();
         sprite.clearTint();
         sprite.setAngle(0);
@@ -251,6 +256,10 @@ export default class Game extends Phaser.Scene {
             flower.sprite.clearTint();
         });
         this.playLetterPulse(flower.letterText);
+
+        // Clear the hint once the child has made a match, leaving space above
+        // the top flower for the pictures circling it.
+        this.instructionText.setVisible(false);
 
         // Circle the flower and replace its petals as the picture passes.
         this.startItemOrbit(sprite, flower);
@@ -266,14 +275,17 @@ export default class Game extends Phaser.Scene {
     }
 
     onWrongMatch(sprite, flower, itemData) {
-        // Shake and return to original position
-        this.tweens.add({
-            targets: sprite,
-            x: itemData.originalX,
-            y: itemData.originalY,
-            duration: 300,
-            ease: 'Back.easeOut'
-        });
+        if (sprite.platform) {
+            sprite.platform.land();
+        } else {
+            this.tweens.add({
+                targets: sprite,
+                x: itemData.originalX,
+                y: itemData.originalY,
+                duration: 300,
+                ease: 'Back.easeOut'
+            });
+        }
 
         // Flash the flower red and shrink the letter before restoring it
         if (flower && flower.sprite) {
@@ -461,25 +473,28 @@ export default class Game extends Phaser.Scene {
 
         const nextItem = this.remainingItemPool.pop();
 
-        // Generate a non-overlapping random position in play zone
-        const targetSize = 130; // 50% bigger than before
-        const { x, y } = this.findSpawnPosition(targetSize);
-
-        // Create item sprite
-        const item = this.add.sprite(x, y, nextItem.key);
+        // A replacement rides the same platform as the picture just matched.
+        const targetSize = 130;
+        const platform = this.landscape.platforms?.find(p => !p.rider && !p.departure);
+        const position = platform ? platform.group : this.findSpawnPosition(targetSize);
+        const item = this.add.sprite(position.x, position.y, nextItem.key);
 
         // Scale items to a reasonable size
         const scale = targetSize / Math.max(item.width, item.height);
         item.setScale(scale);
 
         // Add slight random rotation for visual interest
-        item.setAngle(Phaser.Math.Between(-15, 15));
+        if (!platform) item.setAngle(Phaser.Math.Between(-15, 15));
 
         // Add glowing highlight effect to make items pop
         this.addItemGlow(item);
 
         // Make item interactive and draggable
         item.setInteractive({ draggable: true });
+        if (platform) {
+            item.platform = platform;
+            platform.board(item);
+        }
         item.on('pointerdown', () => {
             this.playItemVoice(nextItem.letter, nextItem.name, nextItem.targets.length > 1);
         });
@@ -487,8 +502,8 @@ export default class Game extends Phaser.Scene {
         this.items.push({
             ...nextItem,
             sprite: item,
-            originalX: x,
-            originalY: y
+            originalX: item.x,
+            originalY: item.y
         });
     }
 
@@ -578,7 +593,6 @@ export default class Game extends Phaser.Scene {
     }
 
     showCompletionMessage() {
-        this.instructionText.setVisible(false);
         const x = (this.sidebarWidth + this.cameras.main.width) / 2;
         const message = this.add.text(x, 277, this.landscape.message, {
             fontSize: '40px',
