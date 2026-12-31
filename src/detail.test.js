@@ -63,6 +63,14 @@ test('detail follows visible plants, invalidates on picking and frees the extra 
     assert.equal(cache.pixels, 32000);
     move(90);
     assert.equal(count, 1);
+    for (const density of [2.1, 2.3, 2.9, 2.1, 2]) {
+        cache.focus({ x: 90, y: 70, density, width: 200, height: 140 });
+        scene.events.emit('postupdate');
+        assert.equal(count, 1);
+        assert.equal(cache.pixels, 32000);
+    }
+    move(90);
+    move(90);
     a.changed(true);
     assert.equal(a.texture.key, 'ordinary');
     scene.events.emit('postupdate');

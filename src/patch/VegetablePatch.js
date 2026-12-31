@@ -32,12 +32,15 @@ export default class VegetablePatch extends Landscape {
         scene.add.image(offsetX, 0, 'patch-' + this.plan.setting).setOrigin(0).setDepth(-7);
         const bed = this.canvas(1344, 768, 0, 0, -6);
         finishBeds(bed.ctx, this.plan.plots, this.art, this.seed);
-        bed.ctx.translate(0, 668);
-        paintSoil(bed.ctx, this.seed);
         bed.texture.refresh();
+        // Give the pebbles their own thin strip. This can stay sharp at
+        // the roots without allocating another full-sized garden.
+        const soil = this.canvas(1344, 100, 0, 668, -5.98, 1.5);
+        paintSoil(soil.ctx, this.seed);
+        soil.texture.refresh();
         this.labels = new Map();
         for (const row of this.plan.rows) {
-            const layer = this.canvas(92, 100, row.x - 46, 575, -5.75);
+            const layer = this.canvas(92, 100, row.x - 46, 575, -5.75, 2);
             this.labels.set(row, layer);
             this.markRow(row, row.cultivar);
         }
@@ -56,12 +59,12 @@ export default class VegetablePatch extends Landscape {
         this.packets?.resize(layout);
     }
 
-    canvas(w, h, x, y, depth) {
+    canvas(w, h, x, y, depth, scale = this.paintScale) {
         const key = 'patch-layer-' + this.textures.length;
         this.textures.push(key);
-        const texture = painting(this.scene.textures, key, w, h, this.paintScale);
+        const texture = painting(this.scene.textures, key, w, h, scale);
         const image = this.scene.add.image(this.offsetX + x, y, key)
-            .setDepth(depth).setOrigin(0).setScale(1 / this.paintScale);
+            .setDepth(depth).setOrigin(0).setScale(1 / scale);
         return { image, texture, ctx: texture.context };
     }
 

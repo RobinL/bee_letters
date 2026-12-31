@@ -269,6 +269,18 @@ async function check(page, url) {
         return stage.width <= 320 && Math.abs(canvas.getBoundingClientRect().width - stage.width) < 2 &&
             canvas.getContext('2d').getImageData(10, 10, 1, 1).data[3];
     });
+    // While paused, zoom must still redraw and leave the chapter intact.
+    await page.locator('#look').tap();
+    await page.locator('#closer').tap();
+    await page.waitForFunction(() => {
+        const canvas = document.querySelector('#stage canvas');
+        return canvas.height > canvas.width && canvas.getContext('2d').getImageData(30, 30, 1, 1).data[3];
+    });
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => {
+        const canvas = document.querySelector('#stage canvas');
+        return canvas.width > canvas.height && canvas.getContext('2d').getImageData(30, 30, 1, 1).data[3];
+    });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const pond = page.locator('button[data-chapter=pond]');
     await pond.tap();

@@ -1,4 +1,4 @@
-import { painting, releasePainting } from './garden/painting.js';
+import { releasePainting } from './garden/painting.js';
 
 // A drawing has the same pivot, occupied rectangle and moving parent at
 // either resolution. Keep its ordinary texture for instant pans and zoom
@@ -11,12 +11,17 @@ export function detailSize(width, height, density) {
 
 export function detailCache(scene) {
     const entries = new Set();
-    let view, dirty, pending = [], pixels = 0, sequence = 0;
+    let view, dirty, pending = [], pixels = 0, sequence = 0, settling = 0;
 
     function release(entry, restore = true) {
         if (!entry.high) return;
-        if (restore) entry.swap(entry.base, 1);
-        releasePainting(scene.textures, entry.high.key);
+        if (entry.steps) {
+            const { canvas } = entry.high;
+            canvas.width = canvas.height = 1;
+        } else {
+            if (restore) entry.swap(entry.base, 1);
+            releasePainting(scene.textures, entry.high.key);
+        }
         pixels -= entry.cost;
         entry.high = entry.steps = null;
     }
@@ -50,6 +55,11 @@ export function detailCache(scene) {
     function focus(next) {
         if (view && next && view.density === next.density && view.width === next.width &&
             view.height === next.height && Math.abs(next.x - view.x) < 14 && Math.abs(next.y - view.y) < 14) return;
+        // Keep the current paintings under a continuous pinch or wheel
+        // gesture. Wait for two quiet frames before allocating the next
+        // resolution. A simple pan or an initial close-up is immediate.
+        if (!next || !view) settling = 0;
+        else if (view.density !== next.density) settling = 2;
         view = next;
         dirty = true;
         if (view) return;
@@ -122,6 +132,11 @@ export function detailCache(scene) {
 
     function update() {
         if (!view) return;
+        if (settling > 0) {
+            settling--;
+            if (scene.paused) scene.redraw?.();
+            return;
+        }
         if (dirty) plan();
         if (!pending.length) return;
         const start = performance.now();
@@ -130,8 +145,11 @@ export function detailCache(scene) {
             const entry = pending.pop();
             const { scale, pixels: cost } = entry.size;
             if (!entry.high) {
-                const high = painting(scene.textures, 'detail-' + sequence++, entry.w, entry.h, scale);
-                const ctx = high.context;
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.ceil(entry.w * scale);
+                canvas.height = Math.ceil(entry.h * scale);
+                const high = { canvas, key: 'detail-' + sequence++ };
+                const ctx = canvas.getContext('2d');
                 ctx.imageSmoothingQuality = 'high';
                 // The rounded-up edge must land exactly on the old edge.
                 ctx.setTransform(ctx.canvas.width / entry.w, 0, 0, ctx.canvas.height / entry.h, 0, 0);
@@ -139,14 +157,15 @@ export function detailCache(scene) {
                 Object.assign(entry, { high, scale, cost, steps });
                 pixels += cost;
             }
-            // The pond bank paints in layers. Its old image remains on
-            // screen until the last layer has dried, even when paused.
+            // The pond bank and lawn paint in batches. Keep the original
+            // until the last layer is ready, even when the tour is paused.
             if (entry.steps && !entry.steps.next().done) {
                 pending.push(entry);
                 break;
             }
             entry.steps = null;
-            entry.high.refresh();
+            // Register once at the end, avoiding an empty GPU upload.
+            scene.textures.addImage(entry.high.key, entry.high.canvas);
             entry.swap(entry.high.key, scale);
             uploaded += cost;
         } while (pending.length && uploaded < 260000 && performance.now() - start < 2.5);

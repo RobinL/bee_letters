@@ -119,9 +119,9 @@ class Tour extends Phaser.Scene {
             this.redraw();
         });
         watchSize(this, stage, box => {
+            if (this.explorer.zoomed) return this.explorer.resize();
             this.size = surface(GARDEN_WIDTH, GARDEN_HEIGHT, box);
             restore();
-            this.explorer.resize();
             // Resizing clears a canvas. Repaint the still frame before
             // WebKit composites this orientation.
             if (this.paused) this.game.loop.tick();
@@ -154,7 +154,7 @@ class Tour extends Phaser.Scene {
     showHint() {
         const prompt = this.garden.reducedMotion || this.paused || this.settled === null
             ? null : prompts[this.chapter];
-        hint.textContent = this.explorer.zoomed ? 'Drag to explore the garden'
+        hint.textContent = this.explorer.zoomed ? 'Drag to explore · Done to return'
             : prompt ?? 'Use the magnifier to look closer';
     }
 

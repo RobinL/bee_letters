@@ -109,12 +109,12 @@ export default class Garden {
         sample.height = 96;
         this.sample = sample.getContext('2d', { willReadFrequently: true });
         const cottage = scene.textures.get('garden-cottage').getSourceImage();
-        const background = painting(scene.textures, 'garden-landscape', GARDEN_WIDTH, GARDEN_HEIGHT, paintScale);
+        const background = painting(scene.textures, 'garden-landscape', GARDEN_WIDTH, GARDEN_HEIGHT);
         const lookout = this.plan.flat().find(p => p.kind === 'pots')?.lookout;
         paintLandscape(background.context, cottage, this.place, gardenRandom(seed ^ 0x6e7e52a1), lookout);
         background.refresh();
         this.textures.push(background.key);
-        scene.add.image(offsetX, 0, background.key).setOrigin(0).setDepth(-6).setScale(1 / paintScale);
+        scene.add.image(offsetX, 0, background.key).setOrigin(0).setDepth(-6);
         if (this.place.light === 'gold') {
             scene.add.rectangle(offsetX, 0, GARDEN_WIDTH, GARDEN_HEIGHT, 0xffc040, 0.05)
                 .setOrigin(0).setDepth(-1.45);

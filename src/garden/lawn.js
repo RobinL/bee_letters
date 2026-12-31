@@ -118,7 +118,7 @@ function flagstone(ctx, { x, y, radius }, random, paving) {
 
 // Low colonies radiate out from a few parent plants. Each finds its own
 // patch of grass by the path or pond, with fewer flowers at the margins.
-export function finishLawn(scene, offsetX, pool, seed, reducedMotion, ending, scale = 1, light = 'day') {
+function* paintLawn(ctx, art, pool, seed, ending, light) {
     const random = gardenRandom(seed ^ 0x4acc7e1);
     const stones = pool ? steppingStones(pool, random) : gardenPath(ending, random);
     const paving = { sea: 'chalk', shade: 'log', gold: 'clay' }[light];
@@ -126,11 +126,7 @@ export function finishLawn(scene, offsetX, pool, seed, reducedMotion, ending, sc
         shade: ['#8d88cf', '#fff5d4'],
         gold: ['#9971bd', '#ffcd48'], day: ['#f7ba24', '#f98262'], sea: ['#889ede', '#fc9c9c']
     }[light];
-    const key = 'garden-lawn';
-    const texture = painting(scene.textures, key, 1220, 480, scale);
-    const ctx = texture.context;
     ctx.translate(-60, -188);
-    const art = name => scene.textures.get('garden-' + name).getSourceImage();
     const leaf = art('leaf-round'), grass = art('leaf-sword'), daisy = art('head-daisy');
     const tufts = [];
     function colony(x, y, spread, count) {
@@ -177,7 +173,13 @@ export function finishLawn(scene, offsetX, pool, seed, reducedMotion, ending, sc
     }
     for (const py of [387, 518, 610]) colony(124 + random() * 97, py, 72, 19);
 
+    yield;
+    let remaining = 48;
     for (const tuft of tufts.sort((a, b) => a.y - b.y)) {
+        if (--remaining === 0) {
+            yield;
+            remaining = 48;
+        }
         ctx.save();
         ctx.translate(tuft.x, tuft.y);
         ctx.scale(tuft.size, tuft.size);
@@ -223,8 +225,18 @@ export function finishLawn(scene, offsetX, pool, seed, reducedMotion, ending, sc
         }
         ctx.restore();
     }
+}
+
+export function finishLawn(scene, offsetX, pool, seed, reducedMotion, ending, scale = 1, light = 'day') {
+    const key = 'garden-lawn';
+    const texture = painting(scene.textures, key, 1220, 480, scale);
+    const art = name => scene.textures.get('garden-' + name).getSourceImage();
+    const draw = ctx => paintLawn(ctx, art, pool, seed, ending, light);
+    const lawnArt = draw(texture.context);
+    while (!lawnArt.next().done) { /* complete the ordinary painting before the fade */ }
     texture.refresh();
     const lawn = scene.add.image(offsetX + 60, 188, key).setScale(1 / scale).setOrigin(0).setDepth(-5.1);
+    scene.detail?.track(lawn, draw)(true);
     lawn.once('destroy', () => releasePainting(scene.textures, key));
     if (!reducedMotion) {
         lawn.setAlpha(0);

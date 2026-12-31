@@ -49,9 +49,6 @@ export function explore(scene, button, restore, active = () => true, changed = (
     }
 
     function fit() {
-        // In play the close view can reclaim the margins around the tray.
-        // The standalone tour already uses its whole painting area.
-        if (!scene.layout) return;
         const board = canvas.parentElement;
         const size = closeSurface(board.clientWidth, board.clientHeight);
         fitCamera(scene, size, size.width, size.height);
@@ -61,6 +58,7 @@ export function explore(scene, button, restore, active = () => true, changed = (
         const entering = !view;
         if (entering) {
             scene.resetInput?.();
+            button.setAttribute('aria-pressed', 'true');
             fit();
         }
         const p = entering && at ? point(at.clientX, at.clientY) : at;
@@ -85,9 +83,9 @@ export function explore(scene, button, restore, active = () => true, changed = (
         scene.detail?.focus(null);
         scene.garden.wildlife?.detail?.(1);
         scene.garden.guide?.close();
+        indicate();
         restore();
         if (canvas.parentElement.id === 'board') canvas.parentElement.focus({ preventScroll: true });
-        indicate();
         changed();
     }
 
@@ -247,6 +245,13 @@ export function explore(scene, button, restore, active = () => true, changed = (
 
     return {
         resize() {
+            // The tour may grow to fill the phone on entry. Its observer
+            // reports that same resize after the gesture has already begun.
+            if (view && !scene.layout) {
+                const board = canvas.parentElement;
+                const size = closeSurface(board.clientWidth, board.clientHeight);
+                if (size.width === canvas.width && size.height === canvas.height) return;
+            }
             cancel();
             if (view) {
                 fit();
