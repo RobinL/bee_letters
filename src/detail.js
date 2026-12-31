@@ -11,7 +11,9 @@ export function detailSize(width, height, density) {
 
 export function detailCache(scene) {
     const entries = new Set();
+    const bounds = {};
     let view, dirty, pending = [], pixels = 0, sequence = 0, settling = 0;
+    let density, moved = false, travel = 0;
 
     function release(entry, restore = true) {
         if (!entry.high) return;
@@ -37,6 +39,20 @@ export function detailCache(scene) {
         });
         const entry = { image, draw, w, h, base, swap, bounds: geometry?.bounds, ready: false };
         entries.add(entry);
+
+        // Phaser normally submits every visible sprite, even when it
+        // falls entirely outside the camera. Use the current world
+        // rectangle, including swaying parents, not the last cache plan.
+        const visible = image.willRender;
+        const pad = entry.bounds ? 30 : 2;
+        if (visible) image.willRender = function (camera) {
+            if (!visible.call(this, camera)) return false;
+            if (!view || camera.rotation) return true;
+            const box = entry.bounds ?? this.getBounds(bounds);
+            const rect = camera.worldView;
+            return box.x + box.width + pad >= rect.x && box.x - pad <= rect.right &&
+                box.y + box.height + pad >= rect.y && box.y - pad <= rect.bottom;
+        };
         image.once('destroy', () => {
             entries.delete(entry);
             release(entry, false);
@@ -52,14 +68,28 @@ export function detailCache(scene) {
         };
     }
 
+    function sameLevel(scale) {
+        return density && scale >= density - 0.58 && (density === 3 || scale <= density + 0.08);
+    }
+
     function focus(next) {
-        if (view && next && view.density === next.density && view.width === next.width &&
-            view.height === next.height && Math.abs(next.x - view.x) < 14 && Math.abs(next.y - view.y) < 14) return;
-        // Keep the current paintings under a continuous pinch or wheel
-        // gesture. Wait for two quiet frames before allocating the next
-        // resolution. A simple pan or an initial close-up is immediate.
-        if (!next || !view) settling = 0;
-        else if (view.density !== next.density) settling = 2;
+        // The 22-unit margin in plan() is also a safe zone for minor
+        // adjustments. Check both edges, including during a pinch.
+        if (view && next && (view.density === next.density || (!dirty && sameLevel(next.density))) &&
+            Math.abs(next.x - view.x) + Math.abs(next.width - view.width) / 2 < 20 &&
+            Math.abs(next.y - view.y) + Math.abs(next.height - view.height) / 2 < 20) return;
+        // While a wheel or pinch is changing the scale, keep the current
+        // paintings on screen. Don't flip between two scales with every
+        // slight shift of the fingertips at a half-step boundary.
+        if (!next || !view) {
+            settling = travel = 0;
+            moved = false;
+            density = null;
+        } else if (view.density !== next.density) {
+            settling = 2;
+        } else {
+            moved = true;
+        }
         view = next;
         dirty = true;
         if (view) return;
@@ -69,12 +99,15 @@ export function detailCache(scene) {
 
     function plan() {
         dirty = false;
-        const { x, y, width, height, density } = view;
+        const { x, y, width, height } = view;
+        if (!sameLevel(view.density)) {
+            density = Math.min(3, Math.ceil(view.density * 2) / 2);
+        }
         const nearby = [];
         for (const entry of entries) {
             if (!entry.ready) continue;
             const { image } = entry;
-            const box = entry.bounds ?? image.getBounds();
+            const box = entry.bounds ?? image.getBounds(bounds);
             const dx = Math.abs(x - box.x - box.width / 2);
             const dy = Math.abs(y - box.y - box.height / 2);
             if (dx > (width + box.width) / 2 + 22 || dy > (height + box.height) / 2 + 22 ||
@@ -110,7 +143,12 @@ export function detailCache(scene) {
             let target = entry.target;
             if (target) {
                 const available = budget + target.pixels;
-                for (let step = Math.ceil(Math.min(3, density) * 2); step > target.scale * 2; step--) {
+                // A sharper painting can also serve the wider view. Keep
+                // it if there is room after reserving the outer layers.
+                if (entry.high && entry.scale >= density && entry.cost <= available) {
+                    target = entry.size;
+                }
+                for (let step = density * 2; step > target.scale * 2; step--) {
                     const size = detailSize(entry.w, entry.h, step / 2);
                     if (size.pixels <= available) {
                         target = size;
@@ -119,11 +157,12 @@ export function detailCache(scene) {
                 }
                 budget = available - target.pixels;
             }
-            // Drop stale resolutions before starting the next batch. This
-            // keeps even the peak during a zoom-out within the memory cap.
-            if (!target || entry.scale !== target.scale) release(entry);
-            if (target && (!entry.high || entry.steps)) {
-                entry.size = target;
+            // Reclaim any excess now. Keep a smaller painting in use until
+            // its turn in the queue so the scene doesn't blink back to the
+            // base textures while the centre is being sharpened.
+            if (!target || entry.scale > target.scale) release(entry);
+            if (target && (!entry.high || entry.steps || entry.scale < target.scale)) {
+                entry.target = target;
                 pending.push(entry);
             }
         }
@@ -132,8 +171,12 @@ export function detailCache(scene) {
 
     function update() {
         if (!view) return;
-        if (settling > 0) {
-            settling--;
+        // A sweep can cross an entire painting in a few frames. Sample
+        // the moving view periodically, then fill in at the first pause.
+        travel = moved ? travel + 1 : 0;
+        moved = false;
+        if (settling > 0 || (travel > 1 && travel % 8 !== 0)) {
+            if (settling > 0) settling--;
             if (scene.paused) scene.redraw?.();
             return;
         }
@@ -143,8 +186,10 @@ export function detailCache(scene) {
         let uploaded = 0;
         do {
             const entry = pending.pop();
-            const { scale, pixels: cost } = entry.size;
+            const { scale, pixels: cost } = entry.target;
+            if (entry.high && entry.scale !== scale) release(entry);
             if (!entry.high) {
+                entry.size = entry.target;
                 const canvas = document.createElement('canvas');
                 canvas.width = Math.ceil(entry.w * scale);
                 canvas.height = Math.ceil(entry.h * scale);
@@ -168,7 +213,7 @@ export function detailCache(scene) {
             scene.textures.addImage(entry.high.key, entry.high.canvas);
             entry.swap(entry.high.key, scale);
             uploaded += cost;
-        } while (pending.length && uploaded < 260000 && performance.now() - start < 2.5);
+        } while (pending.length && travel < 2 && uploaded < 260000 && performance.now() - start < 2.5);
         if (pending.length && scene.paused) scene.redraw?.();
     }
 

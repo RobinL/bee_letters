@@ -1,3 +1,5 @@
+import { grid } from './grid.js';
+
 // The foot, its shadow and any small neighbours in front stay on the rock.
 // Only the last few inches of a sea fan bend. Ribbons flex almost to the root.
 const flex = { harp: 0.089, carnation: 0.06, candelabra: 0.046, fan: 0.082, anemone: 0.145, kelp: 0.115, ribbons: 0.158 };
@@ -24,10 +26,21 @@ export function createFrond(scene, image, patch, scale = 1) {
     const strips = Array.from({ length: columns }, () => new Float32Array(steps));
     const draw = columns === 1
         ? canvasFrond(image, strips[0], base, hinge, length)
-        : meshFrond(scene, image, strips, base, hinge, length);
+        : webglFrond(image, strips, base, hinge, length);
+
+    // Allow for the reduced phone texture and for the tips bending
+    // out either side of the original painting.
+    const half = image.width / (2 * scale) + 28;
+    const above = base / scale + 1;
+    const below = foot / scale + 1;
 
     const sway = (seconds, deltaMs, push = 0) => {
         wake += (push - wake) * (1 - Math.exp(-deltaMs / 180));
+        // The phase comes from absolute time. A colony outside the
+        // window rejoins the swell at the right instant on the way back.
+        const view = scene.cameras?.main.worldView;
+        if (view && (image.x + half < view.x || image.x - half > view.right ||
+            image.y + below < view.y || image.y - above > view.bottom)) return;
         for (let row = 0; row < steps; row++) {
             const reach = (row + 1) / steps;
             const swell = 0.75 * Math.sin(seconds * 1.13 + phase - reach * 1.64);
@@ -43,43 +56,32 @@ export function createFrond(scene, image, patch, scale = 1) {
     return sway;
 }
 
-function meshFrond(scene, image, strips, base, hinge, length) {
-    const { x, y, width, height, texture, depth, scaleX, scaleY } = image;
-    const mesh = scene.add.mesh(x, y, texture.key).setDepth(depth).setScale(scaleX, scaleY);
-    mesh.setOrtho(mesh.width, mesh.height);
-    mesh.ignoreDirtyCache = true;
-    mesh.hideCCW = false;
-    // The mesh replaces the image and uses the same growing texture.
-    image.destroy();
-    const grid = [];
-    for (let i = 0; i < strips.length; i++) {
-        const u = i / (strips.length - 1);
-        const column = [];
-        for (let j = 0; j <= steps + 1; j++) {
-            const rise = j ? hinge + (j - 1) * length : base - height;
-            const vertex = mesh.addVertex((u - 0.5) * width, rise, 0, u, (base - rise) / height);
-            column.push(vertex);
-            if (!i || !j) continue;
-            const left = grid[i - 1];
-            mesh.addFace(left[j - 1], column[j - 1], vertex);
-            mesh.addFace(left[j - 1], vertex, left[j]);
-        }
-        grid.push(column);
-    }
+function webglFrond(image, strips, base, hinge, length) {
+    const { width, height } = image;
+    const stride = strips.length;
+    // These are screen-facing ribbons. Share the sprite batch with the
+    // fish instead of sorting and projecting a 3D mesh for every frond.
+    const { points, draw } = grid(stride - 1, steps + 1, (i, j) => {
+        const u = i / (stride - 1);
+        const rise = j ? hinge + (j - 1) * length : base - height;
+        return { x: (u - 0.5) * width, y: -rise, u, v: (base - rise) / height };
+    }, true);
+    image.renderWebGL = draw;
 
     // Integrate tangent angles upward, keeping each strand the same length.
-    const draw = () => {
-        for (let i = 0; i < grid.length; i++) {
-            const column = grid[i];
+    const bend = () => {
+        for (let i = 0; i < stride; i++) {
             for (let j = 0; j < steps; j++) {
                 const slope = strips[i][j];
-                column[j + 2].x = column[j + 1].x + length * slope;
-                column[j + 2].y = column[j + 1].y + length * Math.sqrt(1 - slope * slope);
+                const root = points[(j + 1) * stride + i];
+                const tip = points[(j + 2) * stride + i];
+                tip.x = root.x + length * slope;
+                tip.y = root.y - length * Math.sqrt(1 - slope * slope);
             }
         }
     };
-    draw.surface = mesh;
-    return draw;
+    bend.surface = image;
+    return bend;
 }
 
 // The Canvas renderer can shear four adjoining bands of the same live

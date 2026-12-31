@@ -43,6 +43,7 @@ test('detail follows visible plants, invalidates on picking and frees the extra 
     function image(x, draw = () => { count++; }) {
         const target = Object.assign(new EventEmitter(), {
             visible: true, texture: { key: 'ordinary' }, width: 75, height: 60, scaleX: 4/3, scaleY: 4/3,
+            willRender() { return this.visible; },
             getBounds() { return { x, y: 0, width: 100, height: 80 }; },
             setTexture(key) { this.texture = { key }; return this; },
             setOrigin() { return this; },
@@ -57,7 +58,16 @@ test('detail follows visible plants, invalidates on picking and frees the extra 
         cache.focus({ x, y: 70, density: 2, width: 200, height: 140 });
         scene.events.emit('postupdate');
     };
+    const camera = { worldView: { x: 0, y: 0, right: 200, bottom: 140 } };
+    assert.ok(b.willRender(camera));
     move(80);
+    assert.ok(a.willRender(camera));
+    assert.equal(b.willRender(camera), false);
+    // A camera change between two plans must reveal a newly visible
+    // plant immediately, even if its sharper version isn't ready yet.
+    camera.worldView = { x: 390, y: 10, right: 420, bottom: 40 };
+    assert.ok(b.willRender(camera));
+    assert.equal(a.willRender(camera), false);
     assert.notEqual(a.texture.key, 'ordinary');
     assert.equal(b.texture.key, 'ordinary');
     assert.equal(cache.pixels, 32000);
@@ -120,6 +130,15 @@ test('detail follows visible plants, invalidates on picking and frees the extra 
         assert.ok(row.every(item => item.texture.key !== 'ordinary'));
         assert.equal(canvases.size, row.length);
     }
+    const sharp = row.map(item => item.texture.key);
+    const uploads = count;
+    for (let i = 0; i < 12; i++) {
+        const density = i % 2 ? 2.54 : 2.46;
+        cache.focus({ x: 1330 + Math.sin(i) * 4, y: 60, width: 1250 / density, height: 325 / density, density });
+        for (let j = 0; j < 10; j++) scene.events.emit('postupdate');
+        assert.deepEqual(row.map(item => item.texture.key), sharp);
+    }
+    assert.equal(count, uploads);
     move(80);
     scene.events.emit('shutdown');
     assert.equal(canvases.size, 0);
