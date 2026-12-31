@@ -452,6 +452,18 @@ h2:after { transform: scaleX(-1); }
     #play-bar:has(#picture:not([hidden])) #back span { display: none; }
 }
 
+#reef-moon svg { width: 23px; height: 23px; stroke-width: 1.6; }
+@media (max-width: 380px) {
+    #play-bar:has(#reef-moon:not([hidden])) #again {
+        font-size: 13px;
+        white-space: nowrap;
+        padding-inline: 6px;
+    }
+}
+@media (max-width: 346px) {
+    #play-bar:has(#reef-moon:not([hidden])) button { min-width: 38px; }
+    #play-bar:has(#reef-moon:not([hidden])) #look span { padding-inline: 6px; }
+}
 #reef-book[aria-expanded=true] { color: #236c71; }
 @media (max-width: 560px) {
     #play-bar #reef-book { display: none; }

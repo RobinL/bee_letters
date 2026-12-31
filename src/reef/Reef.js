@@ -83,6 +83,13 @@ export default class Reef {
         return texture;
     }
 
+    releaseCanvas(key) {
+        const at = this.textures.indexOf(key);
+        if (at === -1) return;
+        releasePainting(this.scene.textures, key);
+        this.textures.splice(at, 1);
+    }
+
     paintWater() {
         const { scene, offsetX, seed } = this;
         const scale = waterScale(scene.displayDensity);
@@ -91,12 +98,7 @@ export default class Reef {
         // once and retain the result through later resizes. Keep the same
         // sprites so moonlight can still hide and reveal the day layers.
         if (this.ocean) {
-            for (const key of ['reef-water', 'reef-panel', 'reef-sunlight']) {
-                const at = this.textures.indexOf(key);
-                if (at === -1) continue;
-                releasePainting(scene.textures, key);
-                this.textures.splice(at, 1);
-            }
+            for (const key of ['reef-water', 'reef-panel', 'reef-sunlight']) this.releaseCanvas(key);
         }
         this.waterScale = this.ocean ? 1.5 : scale;
         this.canvas('reef-water', WIDTH, HEIGHT, ctx => {

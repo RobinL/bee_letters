@@ -1,8 +1,11 @@
+import { afterDark } from './moonlight.js';
+import { nearestAnimal } from './wildlife.js';
 import { colonyAt } from './specimens.js';
 
 // The name on a card belongs to a real sighting in the painting. Prefer
 // things a child can see. A grown-up can read the observation aloud.
 export const fieldNotes = {
+    flashlight: ['flashlight fish', 'The lights under its eyes blink. Can you find them in the dark?'],
     shrimp: ['cleaner shrimp', 'Its long feelers beckon fish for a clean.'],
     worm: ['Christmas tree worm', 'Its two spirals catch tiny bits of food.'],
     reefShark: ['reef shark', 'Watch the little fish scatter as the shark swims by.'],
@@ -15,7 +18,7 @@ export const fieldNotes = {
     octopus: ['octopus', 'Can you spot the suckers on its eight arms?'],
     whaleShark: ['whale shark', 'The biggest fish in the sea eats tiny plankton.'],
     jelly: ['jellyfish', 'Its bell squeezes water out to push it along.'],
-    clown: ['clownfish', 'Count the pale bands on the clownfish.'],
+    clown: ['clownfish', 'Can you spot the little clownfish hiding in its anemone?'],
     butterfly: ['butterflyfish', 'Can you find the eye hiding in a stripe?'],
     tang: ['blue tang', 'Find the bright yellow tail.'],
     parrot: ['parrotfish', 'Its beak scrapes algae from the reef.'],
@@ -104,10 +107,17 @@ export function fieldGuide(reef) {
                 follow: () => a.visible || a.species === 'worm' ? location() : null };
         });
     }
-    const all = () => reef.wildlife.sightings(reef.drift).concat(residents(), reef.specimens);
+    const moon = afterDark(reef, book, () => {
+        close();
+        if (scene.layout.portrait && !scene.explorer.zoomed) display(featured(all()));
+    });
+    const flashlight = fish => ({ ...fish, follow: () => fish.alpha ? fish : null });
+    const all = () => reef.wildlife.sightings(reef.drift).concat(
+        moon.visitors.map(flashlight), residents(), reef.specimens);
     const mask = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     mask.canvas.width = mask.canvas.height = 32;
     function arrange() {
+        moon.resize();
         const { layout, explorer } = scene;
         if (!layout) return;
         book.hidden = !scene.gameComplete && !explorer.zoomed;
@@ -188,6 +198,11 @@ export function fieldGuide(reef) {
         close();
         board.focus({ preventScroll: true });
     }
+    function featured(live) {
+        if (moon.lead) return flashlight(moon.lead);
+        return live.find(animal => animal.key === reef.plan.guest) ?? live[0];
+    }
+
     function toggle() {
         if (!card.hidden) return dismissCard();
         const live = all();
@@ -196,7 +211,7 @@ export function fieldGuide(reef) {
             const d = p => Math.hypot(p.x - view.x, p.y - view.y);
             return d(a) < d(b) ? a : b;
         });
-        display(nearest || live.find(a => a.key === reef.plan.guest) || live[0]);
+        display(nearest || featured(live));
         if (!card.hidden) portrait.focus({ preventScroll: true });
     }
     portrait.onclick = follow;
@@ -207,7 +222,9 @@ export function fieldGuide(reef) {
     function key(event) {
         if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
             document.querySelector('dialog[open]') || event.target.closest?.('input,textarea,select')) return;
-        if (!book.hidden && event.key.toLowerCase() === 'g') toggle();
+        if (scene.gameComplete && event.key.toLowerCase() === 'n') {
+            if (!event.repeat) moon.toggle();
+        } else if (!book.hidden && event.key.toLowerCase() === 'g') toggle();
         else if (card.hidden) return;
         else if (event.key === 'Escape') dismissCard();
         else if (event.key === 'ArrowLeft') browse(-1);
@@ -218,6 +235,7 @@ export function fieldGuide(reef) {
     window.addEventListener('keydown', key);
 
     function update(delta) {
+        moon.tick(delta);
         if (!current) return;
         age += delta;
         const subject = current.follow();
@@ -244,19 +262,23 @@ export function fieldGuide(reef) {
     function find(x, y) {
         const radius = Math.min(55, 17 / (scene.cameras.main.zoomX * scene.game.canvas.clientWidth / scene.game.canvas.width));
         const small = residents().find(a => Math.hypot(x - offsetX - a.x, y - a.y) < a.width / 2 + radius * 0.6);
-        return small ?? reef.wildlife.nearest(x - offsetX, y, radius, reef.drift)
+        return small ?? nearestAnimal(moon.visitors, x - offsetX, y, radius)
+            ?? reef.wildlife.nearest(x - offsetX, y, radius, reef.drift)
             ?? colonyAt(reef.specimens, x - offsetX, y, mask);
     }
     return {
         update, close, arrange,
-        closeUp: () => current?.follow() ??
+        closeUp: () => current?.follow() ?? moon.lead ??
             reef.wildlife.sightings(reef.drift).find(a => a.key === reef.plan.guest),
         stop: close,
         get following() { return following; },
         down(x, y) {
             starting = find(x, y);
+            starting?.startle?.();
             reef.clam?.startle(x - offsetX, y);
+            if (!starting && !scene.explorer.zoomed) moon.stir(x - offsetX, y);
         },
+        sweep: moon.sweep,
         tap(x, y) {
             following = false;
             const subject = starting ?? find(x, y);
@@ -268,17 +290,20 @@ export function fieldGuide(reef) {
             } else {
                 close();
                 if (scene.gameComplete && x > offsetX && x < offsetX + 1344 && y >= 0 && y <= 768) {
+                    if (scene.explorer.zoomed) moon.stir(x - offsetX, y);
                     reef.food.scatter(x - offsetX, y);
                 }
             }
             return true;
         },
         welcome(guest) {
+            moon.show();
             arrange();
             if (scene.layout.portrait && !scene.explorer.zoomed && !current) display(all().find(a => a.key === guest));
         },
         destroy() {
             window.removeEventListener('keydown', key);
+            moon.destroy();
             book.remove();
             card.remove();
         }

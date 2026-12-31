@@ -126,8 +126,22 @@ async function checkReef(page) {
         assert.equal(await card.locator('strong').textContent(), 'chromis');
         await card.getByRole('button', { name: 'Close card' }).tap();
     }
+    const moon = page.locator('#reef-moon');
+    await moon.tap();
+    await card.waitFor();
+    assert.equal(await card.locator('strong').textContent(), 'flashlight fish');
+    await card.locator('.animal').tap();
+    await zoomed();
+    await look.tap();
+    await ready();
+    await page.keyboard.press('n');
+    await card.waitFor();
+    assert.equal(await card.locator('strong').textContent(), 'octopus');
+    await moon.tap();
     await page.locator('#again').tap();
     await page.waitForFunction(() => document.querySelector('#count').textContent === '0 / 9');
+    assert.equal(await moon.count(), 1);
+    assert.equal(await moon.isHidden(), true);
     assert.equal(await card.count(), 1);
     assert.equal(await card.isHidden(), true);
     await page.locator('#back').tap();
