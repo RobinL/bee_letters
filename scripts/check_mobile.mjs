@@ -114,6 +114,18 @@ async function checkReef(page) {
     assert.notEqual(await card.locator('strong').textContent(), 'octopus');
     await page.keyboard.press('Escape');
     assert.equal(await card.isHidden(), true);
+
+    // In this still painting the open water is west of the octopus.
+    // A blue-green chromis swims to the right edge of the food. Inspecting
+    // and dismissing the card must leave that same fish within reach.
+    await tap({ x: layout.left + 440, y: 320 });
+    assert.equal(await card.isHidden(), true);
+    for (let i = 0; i < 2; i++) {
+        await tap({ x: layout.left + 475, y: 289 });
+        await card.waitFor();
+        assert.equal(await card.locator('strong').textContent(), 'chromis');
+        await card.getByRole('button', { name: 'Close card' }).tap();
+    }
     await page.locator('#again').tap();
     await page.waitForFunction(() => document.querySelector('#count').textContent === '0 / 9');
     assert.equal(await card.count(), 1);

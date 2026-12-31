@@ -255,8 +255,9 @@ export function fieldGuide(reef) {
             following = false;
             const subject = starting ?? find(x, y);
             starting = null;
+            // A feeding fish in reduced motion stays by the food while
+            // we inspect it. The next scatter returns it to its school.
             if (subject) {
-                if (reef.reducedMotion) reef.food.clear();
                 display(subject);
             } else {
                 close();
