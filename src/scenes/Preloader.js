@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { AVAILABLE_SOUNDS, LETTER_ITEMS, LETTER_ITEM_VOICES, STANDALONE_VOICES } from '../config.js';
-import { getRoundPictures } from '../phonicsRound.js';
+import { getRoundPictures, quickPictures } from '../phonicsRound.js';
 import { BLOOM_TEXTURES } from '../flowerBloom.js';
 import { ITEM_IMAGE_MAP } from '../assets/itemAssets.js';
 import bee1 from '../assets/images/bees/bee_1.png';
@@ -50,9 +50,18 @@ export default class Preloader extends Phaser.Scene {
             return;
         }
 
-        // Persist chosen letters so the Game scene can reuse them
         this.registry.set('activeLetters', this.activeLetters);
 
+        // Choose once, before loading any word art or recordings. A short
+        // game can start without fetching the rest of the vocabulary.
+        this.round = getRoundPictures(this.activeLetters);
+        if (this.registry.get('quick')) {
+            this.round = quickPictures(Phaser.Utils.Array.Shuffle(this.round), this.registry.get('lastQuick'));
+        }
+        // The longest decode can run alongside the smaller pictures.
+        if (!this.cache.audio.exists('music')) {
+            this.load.audio('music', recording('assets/music/music.mp3'));
+        }
         for (const { key, url } of BLOOM_TEXTURES) {
             if (!this.textures.exists(key)) this.load.image(key, url);
         }
@@ -63,7 +72,7 @@ export default class Preloader extends Phaser.Scene {
             const clip = voiceClip(this, letter, name);
             if (clip) voices.set(clip.key, clip.url);
         };
-        getRoundPictures(this.activeLetters).forEach(({ letter, name, key }) => {
+        this.round.forEach(({ letter, name, key }) => {
             const itemUrl = ITEM_IMAGE_MAP[letter]?.[name];
             pictures.add(key);
             if (itemUrl && !this.textures.exists(key)) this.load.image(key, itemUrl);
@@ -75,7 +84,7 @@ export default class Preloader extends Phaser.Scene {
         });
         // Phaser keeps decoded audio and image textures across scene
         // changes. Reuse shared words and release the previous set before
-        // the next one loads. Again goes directly to Game with this set.
+        // the next one loads, including on a quick replay.
         for (const key of this.pictures) {
             if (!pictures.has(key) && this.textures.exists(key)) this.textures.remove(key);
         }
@@ -92,12 +101,13 @@ export default class Preloader extends Phaser.Scene {
             if (!this.textures.exists(key)) this.load.image(key, url);
         }
         loadMap(this, map);
-        if (!this.cache.audio.exists('music')) {
-            this.load.audio('music', recording('assets/music/music.mp3'));
-        }
     }
 
     create() {
-        this.scene.start('Game');
+        if (!this.activeLetters.length || this.artworkMissing) return;
+        if (this.registry.get('quick')) {
+            this.registry.set('lastQuick', this.round.map(item => item.name));
+        }
+        this.scene.start('Game', { letters: this.activeLetters, pictures: this.round });
     }
 }

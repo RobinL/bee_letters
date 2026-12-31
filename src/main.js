@@ -27,6 +27,8 @@ const config = {
     width: 1792,
     height: 768,
     backgroundColor: '#fff8e8',
+    // Reuse the browser image cache directly for the painted cutouts.
+    loader: { imageLoadType: 'HTMLImageElement' },
     scale: {
         mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_BOTH

@@ -38,9 +38,11 @@ export function createRoundControls(scene, music) {
     let adjusting;
     const left = 65, span = 83;
     function setLevel(level) {
-        scene.registry.set('musicVolume', level);
-        if (level) scene.registry.set('lastAudible', level);
-        music.setVolume(level);
+        if (music) {
+            scene.registry.set('musicVolume', level);
+            if (level) scene.registry.set('lastAudible', level);
+            music.setVolume(level);
+        }
         note.clear().fillStyle(ivy).fillEllipse(23, 7, 15, 11);
         note.lineStyle(4, ivy).beginPath().moveTo(28, 7).lineTo(28, -13).lineTo(40, -16).strokePath();
         if (!level) note.lineStyle(4, 0xba5438).lineBetween(14, -14, 42, 14);
@@ -50,8 +52,16 @@ export function createRoundControls(scene, music) {
         track.fillStyle(0xfdda77).fillCircle(left + filled, 0, 11);
         track.lineStyle(2.5, 0x866222).strokeCircle(left + filled, 0, 11);
     }
-    setLevel(scene.registry.get('musicVolume') ?? MUSIC_DEFAULT_VOLUME);
-    toggle.on('pointerdown', () => setLevel(music.volume ? 0 : scene.registry.get('lastAudible') || MUSIC_DEFAULT_VOLUME));
+    if (music) {
+        setLevel(scene.registry.get('musicVolume') ?? MUSIC_DEFAULT_VOLUME);
+        toggle.on('pointerdown', () => setLevel(music.volume ? 0 : scene.registry.get('lastAudible') || MUSIC_DEFAULT_VOLUME));
+    } else {
+        setLevel(0);
+        track.setAlpha(0.45);
+        note.setAlpha(0.6);
+        toggle.disableInteractive();
+        volume.disableInteractive();
+    }
     const adjust = p => setLevel(Math.min(1, Math.max(0, (p.x - x - left) / span)));
     volume.on('pointerdown', p => {
         adjusting = p;
@@ -123,7 +133,7 @@ export function createRoundControls(scene, music) {
         replay.fillStyle(ivy).fillTriangle(61, -6, 73, -6, 67, 5);
         label(120, 'Again');
         zone(110, 108).on('pointerdown', () => {
-            if (!leaving) scene.scene.restart();
+            if (!leaving) scene.scene.start('Preloader');
             leaving = true;
         });
     }

@@ -17,9 +17,26 @@ export function showLoading(scene, message) {
             if (i < progress * petals.length) petal.setFillStyle(i % 2 ? 0xffce55 : 0xffde79);
         });
     };
+    // The game can run quietly if a recording fails, but a missing
+    // illustration could leave a child with no way to finish the round.
+    scene.artworkMissing = false;
+    const failed = file => {
+        if (file.type === 'image') scene.artworkMissing = true;
+    };
+    scene.load.on('loaderror', failed);
     scene.load.on('progress', colour);
     scene.load.once('complete', () => {
         scene.load.off('progress', colour);
+        scene.load.off('loaderror', failed);
+        if (scene.artworkMissing) {
+            label.setText('Some pictures didn’t load');
+            scene.add.text(x, y + 202, 'Try again', {
+                fontFamily: 'Andika, sans-serif', fontSize: '38px', color: '#fffdf1',
+                backgroundColor: '#275f45', padding: { x: 42, y: 12 }
+            }).setOrigin(0.5).setInteractive({ useHandCursor: true })
+                .once('pointerdown', () => scene.scene.restart());
+            return;
+        }
         for (const part of [label, heart, ...petals]) part.destroy();
     });
     return label;

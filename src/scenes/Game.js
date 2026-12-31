@@ -4,11 +4,10 @@ import {
     DROP_DISTANCE,
     BEE_FLIGHT_DURATION,
     ORBIT_PERIOD,
-    AVAILABLE_SOUNDS,
     MUSIC_DEFAULT_VOLUME,
     VOICE_DEFAULT_VOLUME
 } from '../config.js';
-import { getRoundPictures, quickPictures, takePicture } from '../phonicsRound.js';
+import { takePicture } from '../phonicsRound.js';
 import { createRoundControls } from '../roundControls.js';
 import { spreadOrbit } from '../orbit.js';
 import { createMatching } from '../matching.js';
@@ -25,10 +24,8 @@ export default class Game extends Phaser.Scene {
         this.activeOrbiters = []; // Track orbiting pictures
     }
 
-    create() {
+    create({ letters, pictures }) {
         const { width, height } = this.cameras.main;
-        const savedLetters = this.registry.get('activeLetters');
-        const availableLetters = AVAILABLE_SOUNDS;
 
         // Reset transient scene state on every run (scene instances are reused).
         this.activeOrbiters = [];
@@ -36,23 +33,9 @@ export default class Game extends Phaser.Scene {
         this.finishedFor = 0;
         this.voice = createVoice(this, VOICE_DEFAULT_VOLUME);
 
-        if (Array.isArray(savedLetters) && savedLetters.length) {
-            this.activeLetters = [...savedLetters];
-        } else {
-            this.activeLetters = Phaser.Utils.Array.Shuffle([...availableLetters]).slice(0, 3);
-        }
-
-        if (!this.activeLetters.length) {
-            this.activeLetters = availableLetters.slice(0, 3);
-        }
-
+        this.activeLetters = letters;
         this.sidebarWidth = width * SIDEBAR_RATIO;
 
-        let pictures = getRoundPictures(this.activeLetters);
-        if (this.registry.get('quick')) {
-            pictures = quickPictures(Phaser.Utils.Array.Shuffle(pictures), this.registry.get('lastQuick'));
-            this.registry.set('lastQuick', pictures.map(item => item.name));
-        }
         const { Landscape, background } = selectedMap(this);
         this.landscape = new Landscape(this, this.sidebarWidth, pictures.length, background);
 
@@ -328,7 +311,7 @@ export default class Game extends Phaser.Scene {
     }
 
     spawnItems(sidebarWidth, width, height, pictures) {
-        this.remainingItemPool = Phaser.Utils.Array.Shuffle(pictures);
+        this.remainingItemPool = Phaser.Utils.Array.Shuffle([...pictures]);
 
         // Calculate items area dimensions
         const itemsAreaWidth = width - sidebarWidth;
@@ -489,6 +472,7 @@ export default class Game extends Phaser.Scene {
     }
 
     startMusic() {
+        if (!this.cache.audio.exists('music')) return;
         // Start background music at low volume, looping
         this.music = this.sound.add('music', {
             volume: this.registry.get('musicVolume') ?? MUSIC_DEFAULT_VOLUME,

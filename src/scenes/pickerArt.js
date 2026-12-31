@@ -107,7 +107,8 @@ export function drawPicker(scene, maps, center) {
             ctx.save();
             ctx.translate(center - cardWidth / 2, cardY(index) - cardHeight / 2);
             ctx.beginPath();
-            ctx.roundRect(0, 0, cardWidth, cardHeight, 22);
+            if (ctx.roundRect) ctx.roundRect(0, 0, cardWidth, cardHeight, 22);
+            else ctx.rect(0, 0, cardWidth, cardHeight);
             ctx.fillStyle = '#e5d8b4';
             ctx.shadowColor = '#61391540';
             ctx.shadowBlur = 10;

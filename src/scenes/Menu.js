@@ -35,6 +35,7 @@ export default class Menu extends Phaser.Scene {
             this.scene.start('Preloader');
             return;
         }
+        if (this.artworkMissing) return;
 
         if (!AVAILABLE_SOUNDS.length) {
             this.cameras.main.setBackgroundColor('#f6f1ea');
