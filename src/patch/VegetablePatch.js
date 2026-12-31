@@ -12,6 +12,7 @@ import { createVisitors } from './visitors.js';
 import { createHarvest } from './harvest.js';
 import { patchArt } from './watercolours.js';
 import { liftPoint, pickingPoints, pickingTarget } from './picking.js';
+import { createPackets } from './packets.js';
 
 export default class VegetablePatch extends Landscape {
     constructor(scene, offsetX, total, options) {
@@ -42,6 +43,10 @@ export default class VegetablePatch extends Landscape {
     picture(slot) {
         const { x, y } = this.plan.slots[slot];
         return { x: this.offsetX + x, y };
+    }
+
+    resize(layout) {
+        this.packets?.resize(layout);
     }
 
     canvas(w, h, x, y, depth) {
@@ -143,6 +148,9 @@ export default class VegetablePatch extends Landscape {
 
     beginHarvest(instant) {
         this.harvest = createHarvest(this.scene, this.offsetX, this.seed, instant);
+        this.packets = createPackets(this);
+        this.remaining = 0;
+        for (const plant of this.plants.values()) this.remaining += plant.points.length;
         this.ending = { tap: (x, y) => this.pickAt(x, y) };
         // Show one example without requiring a child to read the prompt.
         const show = () => {
@@ -162,15 +170,25 @@ export default class VegetablePatch extends Landscape {
 
     pickAt(worldX, y) {
         const x = worldX - this.offsetX;
+        if (this.packets.tap(x, y)) return true;
         if (x < 0 || x > 1344 || y < 0 || y > 768) return false;
-        if (Math.abs(x - 672) <= 130 && y > 302 && y < 516) {
+        const basket = Math.abs(x - 672) <= 130 && y > 302 && y < 516;
+        if (basket && !this.remaining) {
+            this.packets.show();
+            return true;
+        }
+        if (basket) {
             this.gather();
             return true;
         }
         const target = pickingTarget(this.plants.values(), x, y);
-        if (!target) return false;
+        if (!target) {
+            this.packets.hide();
+            return false;
+        }
         this.example = null;
         this.pick(target.plant, target.fruit);
+        this.packets.show(target.fruit);
         return true;
     }
 
@@ -178,6 +196,7 @@ export default class VegetablePatch extends Landscape {
     gather() {
         if (this.gathering) return;
         this.gathering = true;
+        this.packets.hide();
         this.example = null;
         const remaining = [...this.plants.values()].filter(p => p.points.length && p.picked?.size !== p.points.length);
         remaining.sort((a, b) => a.plot.y - b.plot.y || a.plot.x - b.plot.x);
@@ -199,7 +218,12 @@ export default class VegetablePatch extends Landscape {
     lift(plant) {
         plant.render(1, plant.picked);
         for (const fruit of plant.pending) this.harvest.pick(liftPoint(plant, fruit), plant.plot, !this.gathering);
+        this.remaining -= plant.pending.length;
         plant.pending = null;
+        if (!this.remaining) {
+            this.hint = 'Tap the basket to see what grew';
+            this.scene.showHint();
+        }
     }
 
     update(delta, growthDelta = Math.min(125, delta)) {
@@ -234,7 +258,7 @@ export default class VegetablePatch extends Landscape {
     }
 
     destroy() {
-        this.ending = this.example = this.queue = this.replay = null;
+        this.ending = this.example = this.queue = this.replay = this.packets = null;
         this.harvest?.destroy();
         this.visitors?.destroy();
         this.plants.clear();

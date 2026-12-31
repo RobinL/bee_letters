@@ -219,7 +219,7 @@ export default class Game extends Phaser.Scene {
         picture.hidden = !this.gameComplete || this.waitingForEnding;
         if (!layout) return;
         const centre = SIDEBAR + GARDEN_WIDTH / 2;
-        const middle = GARDEN_HEIGHT + (layout.garlandY - GARDEN_HEIGHT) * 0.45;
+        const middle = garden.awardY ?? GARDEN_HEIGHT + (layout.garlandY - GARDEN_HEIGHT) * 0.45;
         const label = this.gameComplete ? action :
             this.selected ? instruction : 'Tap or drag a picture';
         this.award.setVisible(layout.portrait && this.gameComplete).setPosition(centre, middle - 30);
