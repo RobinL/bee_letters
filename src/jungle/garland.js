@@ -1,3 +1,4 @@
+import { createMemories } from './memories.js';
 import { makeBrush } from '../garden/botany.js';
 import { gardenRandom } from '../garden/planting.js';
 
@@ -52,7 +53,9 @@ export function createGarland(landscape, total) {
     const nodes = garlandNodes(total, seed);
     const group = scene.add.container(offsetX - width, 0).setDepth(-0.73);
     const art = name => scene.textures.get('jungle-' + name).getSourceImage();
-    function grow(i, bloom) {
+    const matches = [];
+    let memories;
+    function grow(i, bloom, letter, picture) {
         const from = nodes[i - 1], to = nodes[i];
         // Keep completed segments as small static textures. Only the
         // latest shoot and its unfolding petals ever need repainting.
@@ -60,8 +63,18 @@ export function createGarland(landscape, total) {
             x: 0, y: 0, paint: segment(from, to, art, bloom, i === total),
             bounds: { left: 0, top: Math.floor(to.y - 41), width, height: Math.ceil(from.y - to.y + 81) }
         });
+        if (picture) {
+            const { key, name, letter: source } = picture;
+            matches.push({ key, name, source, letter, bloom, size: to.size,
+                x: offsetX - width + 42 + to.side * 15, y: to.y + 4 });
+        }
+        if (i === total) memories = createMemories(landscape, matches, offsetX - width);
         if (reducedMotion) render(1);
         else landscape.growing.push({ render, elapsed: 0, duration: 920, nextFrame: 0 });
     }
-    return { grow };
+    return {
+        grow,
+        touch: (x, y, p) => memories?.touch(x + offsetX, y, p),
+        move: p => memories?.move(p)
+    };
 }

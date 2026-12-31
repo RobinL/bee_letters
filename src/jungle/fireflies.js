@@ -250,7 +250,7 @@ export function createFireflies(scene, offsetX, seed, reducedMotion, lastFlower)
         time += dt;
         if (automatic && dusk > 0.86) write(lastFlower, true);
         const ready = formation && formation.release == null && time <= formation.until;
-        const copy = ready ? (formation.done == null ? 'Trace the lights' : '') : 'Tap a flower';
+        const copy = ready ? (formation.done == null ? 'Trace the lights' : '') : 'Tap a flower or the vine';
         const colour = dusk < 0.58 ? '#4d3824' : '#fff5c6';
         if (copy !== hint.text) hint.setText(copy);
         if (colour !== hint.style.color) hint.setColor(colour);

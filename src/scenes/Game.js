@@ -177,7 +177,7 @@ export default class Game extends Phaser.Scene {
 
         // Circle the flower and replace its petals as the picture passes.
         this.startItemOrbit(sprite, flower);
-        this.landscape.grow(flower);
+        this.landscape.grow(flower, itemData);
         if (this.landscape.reducedMotion) {
             // First let the landscape copy the incoming petals.
             paintBloomPetals(this, flower, flower.bloom, Math.PI * 2, false);

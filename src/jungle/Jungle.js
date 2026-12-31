@@ -72,6 +72,7 @@ export default class Jungle extends Landscape {
             this.explore(p.x - this.offsetX, p.y, p);
         };
         this.move = p => {
+            this.garland.move(p);
             if (p === this.finger?.pointer) this.followFinger();
         };
         scene.input.on('pointerdown', this.touch);
@@ -90,11 +91,12 @@ export default class Jungle extends Landscape {
 
     // Use the scene pointer so scenery never intercepts a picture drag.
     explore(x, y, pointer) {
-        if (this.answered !== this.plan.length || x < 0 || (x > 1010 && y < 71)) return;
-        if (this.sky.touch(x, y)) {
+        if (this.answered !== this.plan.length) return;
+        if (this.garland.touch(x, y, pointer) || this.sky.touch(x, y)) {
             this.fireflies.clear();
             return;
         }
+        if (x < 0 || (x > 1010 && y < 71)) return;
         if (this.shower.touch(x, y) || this.nest.touch(x, y)) return;
         if (pointer && this.fireflies.trace(x, y)) {
             this.finger = { pointer, x, y, tracing: true };
@@ -152,7 +154,7 @@ export default class Jungle extends Landscape {
         this.fireflies.write(flower);
     }
 
-    grow(flower) {
+    grow(flower, picture) {
         this.lastMatch = this.time;
         const patches = this.plan[this.answered++];
         this.sky.grow(this.answered);
@@ -165,7 +167,7 @@ export default class Jungle extends Landscape {
             carryPetal(this.scene, flower, this.offsetX + x, Math.max(35, Math.min(first.y, 733)));
         }
         const bloom = copyBloom(this.scene.textures, flower.bloom);
-        this.garland.grow(this.answered, bloom);
+        this.garland.grow(this.answered, bloom, flower.letter, picture);
         patches.forEach((patch, i) => this.reveal(patch, bloom, 710 + i * Math.min(230, 1950 / patches.length)));
         if (this.answered === this.plan.length) {
             this.river.finish();
