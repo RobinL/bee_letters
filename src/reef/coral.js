@@ -1,4 +1,5 @@
 import { randomStream } from './random.js';
+import { makeSpires, spires } from './spires.js';
 
 const branching = new Set(['staghorn', 'lavender', 'fan', 'table', 'anemone', 'weed']);
 const masks = new WeakMap();
@@ -69,7 +70,7 @@ function traceBranches(image) {
     // A soft leading edge hides the coarse sampling grid. Only the mask
     // is coarse. Keep the watercolour grain and colour of the source.
     const frame = surface(width * 2, height * 2);
-    return progress => {
+    return (progress, colour) => {
         const fade = last * 0.09;
         const front = progress * (last + fade);
         for (let i = 0; i < arrival.length; i++) {
@@ -79,17 +80,43 @@ function traceBranches(image) {
         frame.globalCompositeOperation = 'copy';
         frame.drawImage(mask.canvas, 0, 0, width * 2, height * 2);
         frame.globalCompositeOperation = 'source-in';
-        frame.drawImage(image, 0, 0, width * 2, height * 2);
+        frame.drawImage(colour, 0, 0, width * 2, height * 2);
         return frame.canvas;
     };
 }
 
-function sprout(image, p) {
+function sprout(image, colour, p) {
     if (!masks.has(image)) masks.set(image, traceBranches(image));
-    return masks.get(image)(p);
+    return masks.get(image)(p, colour);
+}
+
+// Each of these species has a second colour form on cooler reefs. Keep
+// the luminance of the watercolour and share its growth mask. One small
+// canvas per source image suffices, regardless of the number of colonies.
+const washes = { plate: '#509aab', finger: '#dc4767', table: '#9474b2',
+    fan: '#6655ad', sponge: '#4485ad', anemone: '#4fbd9b', brain: '#60ac91' };
+const variants = new WeakMap();
+function wash(image, pigment) {
+    if (!variants.has(image)) {
+        const ctx = surface(image.width, image.height);
+        ctx.drawImage(image, 0, 0);
+        ctx.globalCompositeOperation = 'color';
+        ctx.globalAlpha = 0.76;
+        ctx.fillStyle = pigment;
+        ctx.fillRect(0, 0, image.width, image.height);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'destination-in';
+        ctx.drawImage(image, 0, 0);
+        variants.set(image, ctx.canvas);
+    }
+    return variants.get(image);
 }
 
 const companions = {
+    antler: ['sponge', 'anemone', 'plate'],
+    candelabra: ['plate', 'brain', 'anemone'],
+    carnation: ['sponge', 'brain', 'plate'],
+    harp: ['anemone', 'brain', 'finger'],
     staghorn: ['sponge', 'anemone', 'brain'],
     lavender: ['plate', 'finger', 'anemone'],
     fan: ['sponge', 'brain', 'finger'],
@@ -101,7 +128,8 @@ const companions = {
     anemone: ['sponge', 'brain', 'finger']
 };
 
-export function makeCoral({ species, width, height, shade, seed }, art) {
+export function makeCoral(patch, art) {
+    const { species, width, height, shade, seed } = patch;
     const random = randomStream(seed);
     const range = (a, b) => a + (b - a) * random();
     const pick = list => list[Math.floor(random() * list.length)];
@@ -113,6 +141,7 @@ export function makeCoral({ species, width, height, shade, seed }, art) {
     // each foot separately so adjacent sprays open in different directions.
     function plant(name, span, rise, offset, y, tilt, start, duration) {
         const image = art(name);
+        const colour = cool && name === main && washes[name] ? wash(image, washes[name]) : image;
         const w = width * span, h = height * rise;
         const natural = image.width / image.height;
         const aspect = Math.max(natural * 0.83, Math.min(natural * 1.17, w / h));
@@ -130,7 +159,7 @@ export function makeCoral({ species, width, height, shade, seed }, art) {
             const p = Math.min(1, (t - start) / duration);
             const open = Math.sin(p * Math.PI / 2);
             const size = branches ? 0.58 + open * 0.42 : open;
-            const source = branches && p < 1 ? sprout(image, p * (1.2 - 0.2 * p)) : image;
+            const source = branches && p < 1 ? sprout(image, colour, p * (1.2 - 0.2 * p)) : colour;
             ctx.save();
             ctx.translate(x, y);
             ctx.rotate(angle * open);
@@ -141,7 +170,9 @@ export function makeCoral({ species, width, height, shade, seed }, art) {
     }
 
     const side = pick([-1, 1]);
-    const habit = width < 88 ? 'single' : pick(['single', 'twins', 'fringe', 'mixed', 'mixed']);
+    const generated = spires.has(main);
+    const habit = width < 88 ? 'single' : generated ? pick(['fringe', 'mixed', 'mixed'])
+        : pick(['single', 'twins', 'fringe', 'mixed', 'mixed']);
     const fork = branching.has(main) && width > 126 && habit === 'fringe';
     if (fork) {
         plant(main, range(0.51, 0.69), range(0.64, 0.87), side * 0.21, -3,
@@ -154,7 +185,8 @@ export function makeCoral({ species, width, height, shade, seed }, art) {
     }
     const twins = habit === 'twins';
     const divided = twins || fork;
-    plant(main, divided ? range(0.7, 0.85) : range(0.87, 1), 1,
+    if (generated) layers.push(makeSpires(patch));
+    else plant(main, divided ? range(0.7, 0.85) : range(0.87, 1), 1,
         divided ? -side * 0.16 : range(-0.08, 0.08), 0, range(-0.12, 0.12), 0, range(0.83, 1));
 
     if (twins || habit === 'mixed') {
