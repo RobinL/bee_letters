@@ -55,7 +55,7 @@ export function createGarland(landscape, total) {
     const art = name => scene.textures.get('jungle-' + name).getSourceImage();
     const matches = [];
     let memories;
-    function grow(i, bloom, letter, picture) {
+    function grow(i, bloom, letter, picture, instant) {
         const from = nodes[i - 1], to = nodes[i];
         // Keep completed segments as small static textures. Only the
         // latest shoot and its unfolding petals ever need repainting.
@@ -64,17 +64,27 @@ export function createGarland(landscape, total) {
             bounds: { left: 0, top: Math.floor(to.y - 41), width, height: Math.ceil(from.y - to.y + 81) }
         });
         if (picture) {
-            const { key, name, letter: source } = picture;
-            matches.push({ key, name, source, letter, bloom, size: to.size,
-                x: offsetX - width + 42 + to.side * 15, y: to.y + 4 });
+            matches.push({ key: picture.key, letter, bloom, size: to.size,
+                x: 42 + to.side * 15, y: to.y + 4 });
         }
-        if (i === total) memories = createMemories(landscape, matches, offsetX - width);
-        if (reducedMotion) render(1);
-        else landscape.growing.push({ render, elapsed: 0, duration: 920, nextFrame: 0 });
+        if (i === total) memories = createMemories(landscape, matches, group, width);
+        if (reducedMotion || instant) render(1);
+        else landscape.growing.push({ render, elapsed: 0, duration: 920, untilPaint: 0 });
     }
     return {
         grow,
+        resize({ portrait, garlandY }) {
+            memories?.close();
+            // Turn the whole vine to follow the reading direction above
+            // the flowers. Its nodes and hit areas stay in stem coordinates.
+            if (portrait) {
+                const scale = 1.5;
+                group.setPosition(offsetX + 672 + 384 * scale, garlandY - width / 2 * scale)
+                    .setRotation(Math.PI / 2).setScale(scale);
+            } else group.setPosition(offsetX - width, 0).setRotation(0).setScale(1);
+        },
+        close: () => memories?.close(),
         touch: (x, y, p) => memories?.touch(x + offsetX, y, p),
-        move: p => memories?.move(p)
+        move: (p, x, y) => memories?.move(p, x, y)
     };
 }

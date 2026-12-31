@@ -3,17 +3,19 @@
 const flex = { fan: 0.082, anemone: 0.145, kelp: 0.115, ribbons: 0.158 };
 const steps = 4;
 
-export function createFrond(scene, image, patch) {
+export function createFrond(scene, image, patch, scale = 1) {
     const { species, x, y, seed } = patch;
     if (!flex[species]) return null;
 
     const { height } = image;
-    const base = height - 12;
-    const hinge = species === 'fan' || species === 'anemone' ? Math.round((height - 24) * 0.5) : 10;
+    const foot = Math.round(12 * scale);
+    const base = height - foot;
+    const hinge = species === 'fan' || species === 'anemone'
+        ? Math.round((height - 2 * foot) * 0.5) : Math.round(10 * scale);
     const length = (base - hinge) / steps;
     const phase = y / 440 - x / 290;
     const ripple = (seed % 997) * 0.0063;
-    const bend = Math.min(flex[species], 19 / (base - hinge));
+    const bend = Math.min(flex[species], 19 * scale / (base - hinge));
     let wake = 0;
 
     // Columns share the passing swell, with a smaller cross-current which
@@ -51,7 +53,7 @@ function meshFrond(scene, image, strips, base, hinge, length) {
         const u = i / (strips.length - 1);
         const column = [];
         for (let j = 0; j <= steps + 1; j++) {
-            const rise = j ? hinge + (j - 1) * length : -12;
+            const rise = j ? hinge + (j - 1) * length : base - height;
             const vertex = mesh.addVertex((u - 0.5) * width, rise, 0, u, (base - rise) / height);
             column.push(vertex);
             if (!i || !j) continue;

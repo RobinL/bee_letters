@@ -96,7 +96,7 @@ export function createSunlight(reef, water) {
         const left = Math.max(0, Math.floor(pivot - ((end - 80) * (slope + 0.078) + radius) / 2) - 1);
         const width = W - left;
         const height = Math.ceil(end / 2);
-        texture.add('ray' + i, 0, (i % 4) * W + left, Math.floor(i / 4) * H, width, height);
+        texture.texture.add('ray' + i, 0, (i % 4) * W + left, Math.floor(i / 4) * H, width, height);
         const image = scene.add.image(anchor, 80, texture.key, 'ray' + i)
             .setOrigin((pivot - left) / width, 40 / height).setDepth(-5.99).setScale(2);
         return { image, anchor, x };

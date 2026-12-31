@@ -38,7 +38,7 @@ export function explore(scene, button, restore, active = () => true, changed = (
     }
 
     function indicate() {
-        const title = view ? 'Show the whole garden' : 'Look closer';
+        const title = view ? 'Show the whole ' + (scene.place?.name.toLowerCase() ?? 'garden') : 'Look closer';
         button.title = title;
         button.setAttribute('aria-label', title);
         button.setAttribute('aria-pressed', String(!!view));
@@ -81,7 +81,7 @@ export function explore(scene, button, restore, active = () => true, changed = (
         if (tap && active() && !scene.paused) {
             const { x, y } = camera.getWorldPoint(pointer.x, pointer.y);
             const garden = scene.garden;
-            if (!garden.cat?.tap(x, y) && !garden.ending?.tap?.(x, y)) garden.wildlife.tap(x, y);
+            if (!garden.cat?.tap(x, y) && !garden.ending?.tap?.(x, y)) garden.wildlife?.tap?.(x, y);
         }
     });
     input.on('pointerupoutside', () => { held = null; });

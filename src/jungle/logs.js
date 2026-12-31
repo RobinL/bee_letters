@@ -74,10 +74,9 @@ export function footing(sprite, shadow) {
 // Include the platform in the hit area, particularly helpful for thin
 // pictures. The child still picks up only the picture.
 export function platformHitArea(sprite, foot, width, below) {
-    const half = width / (2 * sprite.scaleX);
     const top = Math.max(68, 122 - foot);
-    sprite.input.hitArea.setTo(sprite.width / 2 - half, sprite.height / 2 - top / sprite.scaleY,
-        half * 2, (top + foot + below) / sprite.scaleY);
+    return (x, y) => Math.abs(x - sprite.x) <= width / 2
+        && y >= sprite.y - top && y <= sprite.y + foot + below;
 }
 
 // Exact step of a damped spring. Swinging vines and floating platforms
@@ -182,7 +181,7 @@ export class FloatingPlatform {
         this.foot = footing(sprite, this.contact);
         this.held = false;
         this.returning = null;
-        platformHitArea(sprite, this.foot, this.touchWidth, this.touchBelow);
+        this.contains = platformHitArea(sprite, this.foot, this.touchWidth, this.touchBelow);
         this.update(0);
     }
 
@@ -233,7 +232,6 @@ export class FloatingPlatform {
             y += (returning.y - y) * (1 - p) - Math.sin(t * Math.PI) * (7 + 23 * returning.travel);
         }
         rider.setRotation(angle * t).setPosition(x, y);
-        rider.glowEffect?.setPosition(x, y);
         this.contact.setAlpha(t);
     }
 

@@ -85,8 +85,9 @@ function rain(draw, { drops, direction, sheets }, t, shade, islands) {
 // Pick a green tip from the mature painting once. Follow its own pivot
 // and the parent canopy until the bead breaks away under its weight.
 function leafTip(group, image, hanging) {
-    const { width, height, context } = image.texture;
-    const pixels = context.getImageData(0, 0, width, height).data;
+    const canvas = image.texture.getSourceImage();
+    const { width, height } = canvas;
+    const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
     for (let i = 0; i < width * height; i++) {
         const n = hanging ? width * height - 1 - i : i;
         const k = n * 4;
@@ -194,14 +195,14 @@ export function createShower(scene, offsetX, seed, plan, reducedMotion, backgrou
         for (const bead of beads) bead.released = false;
     }
 
-    function grow(answered) {
+    function grow(answered, instant) {
         complete = answered >= answers.length;
         if (started || answered < middle) return;
         started = true;
         if (reducedMotion) {
             far.draw('bow', bowX, forest ? 152 : 116, forest ? 1.78 : 1, 0.92);
             far.flush();
-        } else begin(0.62);
+        } else if (!instant) begin(0.62);
     }
 
     function touch(x, y) {

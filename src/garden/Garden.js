@@ -12,7 +12,10 @@ import { placeFor } from './places.js';
 import { paintLandscape } from './scenery/landscape.js';
 import { ambientLife } from './scenery/air.js';
 import { cottageCat } from './scenery/cat.js';
-import { cottageImage } from './assets.js';
+
+// The tour uses the same lazy entry as a playable garden.
+export { ENDING_TIME } from './endings.js';
+export { nextVariant, variations } from './variations.js';
 
 // Measure each painted silhouette once at quarter scale. A flower stem and
 // a whole tree can share the same patch, but need very different sizes of
@@ -105,7 +108,7 @@ export default class Garden {
         sample.width = 136;
         sample.height = 96;
         this.sample = sample.getContext('2d', { willReadFrequently: true });
-        const cottage = cottageImage(scene.textures);
+        const cottage = scene.textures.get('garden-cottage').getSourceImage();
         const background = painting(scene.textures, 'garden-landscape', GARDEN_WIDTH, GARDEN_HEIGHT, paintScale);
         const lookout = this.plan.flat().find(p => p.kind === 'pots')?.lookout;
         paintLandscape(background.context, cottage, this.place, gardenRandom(seed ^ 0x6e7e52a1), lookout);

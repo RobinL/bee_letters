@@ -79,16 +79,19 @@ export function paintPearl(ctx, art) {
     ring(ctx, 46, 3.6, 4.5, '#fffefa', 4);
 }
 
-const shells = ['shell-pink', 'shell-yellow', 'shell-purple'];
+export const shells = ['shell-pink', 'shell-yellow', 'shell-purple'];
 
 export function createShell(scene, x, y, index) {
-    const shell = scene.add.image(x, y, artKey(shells[index])).setDepth(-0.6).setDisplaySize(209, 188);
-    const sprite = scene.add.image(x, y, 'reef-pearl').setDepth(-0.15);
+    // Share the flower column's reference diameter. One transform keeps
+    // the shell, pearl and letter aligned when the board turns upright.
+    const shell = scene.add.image(0, 0, artKey(shells[index])).setDisplaySize(280, 252);
+    const sprite = scene.add.image(0, 0, 'reef-pearl').setDisplaySize(160, 160);
+    const head = scene.add.container(x, y, [shell, sprite]).setDepth(-0.6);
     return {
-        x, y, radius: 97, sprite,
+        x, y, radius: 150, diameter: 300, head, sprite,
         change(seed) {
             index = (index + 1 + (seed % 2)) % shells.length;
-            shell.setTexture(artKey(shells[index])).setDisplaySize(209, 188);
+            shell.setTexture(artKey(shells[index])).setDisplaySize(280, 252);
         }
     };
 }

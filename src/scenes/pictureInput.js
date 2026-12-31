@@ -1,3 +1,4 @@
+import { dropTarget, beeGuide } from '../matching.js';
 import { DROP_DISTANCE } from '../config.js';
 
 // Pick the closest centre when two generous touch targets meet. Transparent
@@ -16,13 +17,15 @@ function nearest(items, x, y, reach) {
 
 export function attachPictureInput(scene) {
     const input = scene.input;
+    const guide = beeGuide(scene);
     let held;
     const world = pointer => scene.cameras.main.getWorldPoint(pointer.x, pointer.y);
     const points = cssPixels => cssPixels / scene.layout.fit;
-    const target = ({ x, y }) => nearest(scene.flowers, x, y,
-        Math.max(DROP_DISTANCE, scene.layout.diameter * 0.61, points(28)));
+    const target = (pointer, sprite = pointer) => dropTarget(scene.flowers,
+        Math.max(DROP_DISTANCE, scene.layout.diameter * 0.61, points(28)), sprite, pointer);
 
     function select(item) {
+        guide.clear();
         if (scene.selected) scene.selected.ring.setVisible(false);
         scene.selected = item;
         item?.ring.setVisible(true);
@@ -41,7 +44,10 @@ export function attachPictureInput(scene) {
         select(null);
         scene.halo.setVisible(false);
         if (item.targets.includes(flower.letter)) scene.onCorrectMatch(item.sprite, flower, item);
-        else scene.onWrongMatch(item.sprite, flower, item);
+        else {
+            scene.onWrongMatch(item.sprite, flower, item);
+            guide.missed(item);
+        }
     }
 
     input.on('pointerdown', pointer => {
@@ -51,20 +57,21 @@ export function attachPictureInput(scene) {
         if (flower) {
             if (scene.selected) match(scene.selected, flower);
             else {
-                scene.speak('voice_letter_' + flower.letter);
+                scene.voice.speak(flower.letter);
                 scene.playLetterPulse(flower.letterText);
             }
             return;
         }
 
         const reach = Math.max(points(23), scene.layout.itemSize * 0.58);
-        const sprite = nearest(scene.items.map(it => it.sprite), p.x, p.y, reach);
-        const item = sprite && scene.items.find(it => it.sprite === sprite);
+        const hit = nearest(scene.items.map(it => it.sprite), p.x, p.y, reach);
+        const item = hit ? scene.items.find(it => it.sprite === hit) : scene.garden.itemAt?.(p.x, p.y);
         if (!item) {
             select(null);
+            scene.garden.touchGround?.(pointer);
             return;
         }
-        scene.tweens.killTweensOf(sprite);
+        scene.tweens.killTweensOf(item.sprite);
         scene.placeItem(item);
         held = { item, pointer, start: p, dragging: false };
         select(item);
@@ -76,6 +83,7 @@ export function attachPictureInput(scene) {
         const p = world(pointer);
         const { item, start } = held;
         if (!held.dragging && Math.hypot(start.x - p.x, start.y - p.y) < points(6)) return;
+        if (!held.dragging) scene.garden.liftItem?.(item);
         held.dragging = true;
         // Raise the picture above the child's finger. Aim with the finger
         // itself, independent of where the sprite was first touched.
@@ -83,7 +91,7 @@ export function attachPictureInput(scene) {
         item.sprite.setDepth(300).setPosition(p.x, p.y - lift);
         item.ring.setVisible(false);
         item.glow.setPosition(p.x, p.y - lift);
-        const flower = target(p);
+        const flower = target(p, item.sprite);
         scene.halo.setVisible(!!flower);
         if (flower) scene.halo.setPosition(flower.x, flower.y);
     });
@@ -93,7 +101,7 @@ export function attachPictureInput(scene) {
         const { item, dragging } = held;
         if (pointer.event?.type === 'touchcancel') return clear();
         held = null;
-        const flower = target(world(pointer));
+        const flower = target(world(pointer), dragging ? item.sprite : undefined);
         if (flower) match(item, flower);
         else {
             scene.placeItem(item);

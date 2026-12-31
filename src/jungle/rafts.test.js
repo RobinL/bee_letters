@@ -59,12 +59,13 @@ test('an asymmetric picture rests on its lowest solid pixels, ignoring faint out
     assert.deepEqual(footprint(pixels, 100, 70), { x: -35.5, foot: 35, width: 19 });
 });
 
-test('the picture hit area covers a thin passenger and extends to the near rim', () => {
-    let rect;
-    const sprite = {
-        scaleX: 0.5, scaleY: 0.5, width: 240, height: 60,
-        input: { hitArea: { setTo(...args) { rect = args; } } }
-    };
-    platformHitArea(sprite, 14, 160, 36);
-    assert.deepEqual(rect, [-40, -186, 320, 316]);
+test('the hit area follows a thin passenger and extends to the near rim', () => {
+    const sprite = { x: 430, y: 216 };
+    const contains = platformHitArea(sprite, 14, 160, 36);
+    assert.equal(contains(350, 108), true);
+    assert.equal(contains(510, 266), true);
+    assert.equal(contains(510, 267), false);
+    sprite.x += 8;
+    assert.equal(contains(350, 108), false);
+    assert.equal(contains(518, 266), true);
 });

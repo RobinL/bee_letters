@@ -38,13 +38,19 @@ export function garland(scene, total, seed, scale) {
     function paint(forPrint = false) {
         if ((!forPrint && !image?.visible) || drawn === blooms.length) return;
         const ctx = texture.context;
-        const leaf = scene.textures.get('garden-leaf-rose').getSourceImage();
+        const leaf = scene.map === 'reef' ? null : scene.textures.get('garden-leaf-rose').getSourceImage();
         while (drawn < blooms.length) {
             const x = 20 + (drawn + 0.5) * step;
             const bloom = blooms[drawn++];
             const size = Math.min(step * 0.98, 63) * range(0.82, 1.03);
             ctx.save();
             ctx.translate(x, y(x));
+            if (bloom.shell) {
+                ctx.rotate(range(-0.25, 0.25));
+                ctx.drawImage(bloom.shell, -size / 2, -size / 2, size, size);
+                ctx.restore();
+                continue;
+            }
             ctx.scale(1, drawn % 2 ? -1 : 1);
             for (const side of [-1, 1]) {
                 ctx.save();

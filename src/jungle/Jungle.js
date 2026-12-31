@@ -1,8 +1,8 @@
 import Landscape, { carryPetal } from '../Landscape.js';
-import { gardenRandom } from '../garden/planting.js';
+import { GARDEN_WIDTH, GARDEN_HEIGHT, gardenRandom } from '../garden/planting.js';
 import { copyBloom } from '../garden/plants.js';
 import { planJungle } from './plan.js';
-import { freshSeed, seasonFor } from './seasons.js';
+import { seasonFor } from './seasons.js';
 import { createClimbers } from './climbers.js';
 import { createFlock } from './flock.js';
 import { makePlant, makeSandbar } from './flora.js';
@@ -57,11 +57,17 @@ function design(patch, art, bloom, moving) {
     return { ...plant, depth: bed === 'near' ? -3 : -5 + y / 880, bend: plant.stems.length ? 0 : 0.038 };
 }
 
+function followRider({ item, rider, held }) {
+    if (!item || held) return;
+    item.originalX = rider.x;
+    item.originalY = rider.y;
+    item.glow.setPosition(rider.x, rider.y);
+    item.ring.setPosition(rider.x, rider.y);
+}
+
 export default class Jungle extends Landscape {
-    constructor(scene, offsetX, total, background = 'river') {
-        const last = 'previous-' + background;
-        super(scene, offsetX, candidate => freshSeed(candidate, scene.registry.get(last)));
-        scene.registry.set(last, this.seed);
+    constructor(scene, offsetX, total, { background = 'river', ...options } = {}) {
+        super(scene, offsetX, options);
         this.background = background;
         this.message = {
             creek: 'The creek is alive!', canopy: 'You grew a forest!', river: 'You grew a jungle!'
@@ -74,11 +80,13 @@ export default class Jungle extends Landscape {
         const { answers, opening, skylight } = plan;
         this.plan = answers;
         this.residents = [];
+        this.platforms = [];
+        this.rides = Array(Math.min(total, 5)).fill(0);
         this.time = 0;
         this.lastMatch = -10;
         scene.add.image(offsetX, 0, 'jungle-' + background).setOrigin(0).setDepth(-6);
         const light = this.layer(scene.add.container(offsetX, 0).setDepth(-5.95), makeLight(this.seed, skylight, background));
-        light.image.setScale(2);
+        light.image.setScale(2 / this.paintScale);
         light.render(1);
         this.sky = createSky(this, plan);
         this.flock = createFlock(this, total);
@@ -91,25 +99,26 @@ export default class Jungle extends Landscape {
         if (!this.reducedMotion) {
             this.petals = createPetalFall(scene, offsetX, this.seed, this.clearing, forest);
         }
-        this.touch = (p, hits) => {
-            this.finger = null;
-            if (hits.length && this.answered < this.plan.length) return;
-            this.explore(p.x - this.offsetX, p.y, p);
+        // The shared close view distinguishes taps from pans. In the
+        // full view, touches can also trace a letter or slide along the vine.
+        this.ending = {
+            tap: (x, y) => {
+                if (scene.explorer?.zoomed) this.explore(x - offsetX, y);
+                return true;
+            }
+        };
+        this.touch = p => {
+            if (!scene.gameComplete || scene.leaving || scene.explorer?.zoomed) return;
+            this.touchGround(p);
         };
         this.move = p => {
-            this.garland.move(p);
-            if (p === this.finger?.pointer) this.followFinger();
+            if (!scene.gameComplete || scene.leaving || scene.explorer?.zoomed) return;
+            const point = scene.cameras.main.getWorldPoint(p.x, p.y);
+            this.garland.move(p, point.x, point.y);
+            if (p === this.finger?.pointer) this.followFinger(point);
         };
         scene.input.on('pointerdown', this.touch);
         scene.input.on('pointermove', this.move);
-        if (background === 'creek') {
-            this.platforms = createRafts(scene, offsetX, this.seed, total, this.reducedMotion, this.clearing);
-        } else if (background === 'canopy') {
-            this.platforms = createSwings(scene, offsetX, this.seed, total, this.reducedMotion);
-        } else {
-            this.platforms = planLogs(this.seed ^ 0x45728abc).slice(0, total)
-                .map(plan => new FloatingLog(scene, offsetX, plan, this.reducedMotion, this.clearing));
-        }
         const clearings = [...opening, ...answers.flat()].filter(p => p.guest).map(p => ({
             x: p.kind === 'branch' ? p.x + p.side * p.width * (p.bed === 'back' ? 0.68 : 0.6) : p.x,
             y: p.y - p.height * 0.5
@@ -119,6 +128,86 @@ export default class Jungle extends Landscape {
         this.pollinators = createPollinators(scene, offsetX, gardenRandom(this.seed ^ 0xbb25abb2),
             this.reducedMotion, clearings);
         for (const patch of opening) this.reveal(patch, null, 0);
+    }
+
+    resize(layout) {
+        this.finger = null;
+        this.garland.resize(layout);
+        // In portrait the pictures sit on the paper. Release the platforms
+        // with their reflections, then rebuild only on turning back.
+        if (layout.portrait) {
+            for (const platform of this.platforms) platform.group.destroy();
+            this.platforms.length = 0;
+            return;
+        }
+        const total = this.plan.length;
+        if (this.platforms.length || this.answered === total) return;
+        const { scene, offsetX, seed, reducedMotion, clearing, background } = this;
+        if (background === 'creek') {
+            this.platforms = createRafts(scene, offsetX, seed, total, reducedMotion, clearing);
+        } else if (background === 'canopy') {
+            this.platforms = createSwings(scene, offsetX, seed, total, reducedMotion);
+        } else {
+            this.platforms = planLogs(seed ^ 0x45728abc).slice(0, total)
+                .map(plan => new FloatingLog(scene, offsetX, plan, reducedMotion, clearing));
+        }
+        this.platforms.forEach((platform, slot) => {
+            if (!scene.tray.slots.has(slot)) platform.group.destroy();
+            else platform.restore?.(this.rides[slot]);
+        });
+    }
+
+    placeItem(item) {
+        const platform = this.platforms[item.slot];
+        const { sprite } = item;
+        sprite.setAlpha(1);
+        if (!platform) return;
+        if (platform.item === item && platform.size === sprite.displayWidth) {
+            // Selection or cancellation. Reuse the measured footprint.
+            platform.held = false;
+            platform.returning = null;
+            platform.update(0);
+        } else {
+            platform.item = item;
+            platform.size = sprite.displayWidth;
+            platform.board(sprite);
+        }
+        followRider(platform);
+    }
+
+    itemAt(x, y) {
+        return this.platforms.find(p => p.item && p.contains(x, y))?.item;
+    }
+
+    liftItem(item) {
+        const platform = this.platforms[item.slot];
+        if (platform && !platform.held) platform.lift();
+    }
+
+    landItem(item) {
+        const platform = this.platforms[item.slot];
+        if (!platform) return false;
+        item.sprite.setDepth(3);
+        platform.land();
+        followRider(platform);
+        return true;
+    }
+
+    touchGround(pointer) {
+        this.finger = null;
+        const { scene } = this;
+        const { x, y } = scene.cameras.main.getWorldPoint(pointer.x, pointer.y);
+        if (this.fireflies) {
+            const flower = scene.flowers.find(f => Math.hypot(f.x - x, f.y - y) <= f.radius * 1.2);
+            if (flower) {
+                this.garland.close();
+                scene.voice.speak(flower.letter);
+                scene.playLetterPulse(flower.letterText);
+                this.listen(flower);
+                return;
+            }
+        }
+        this.explore(x - this.offsetX, y, pointer);
     }
 
     greet(x, y) {
@@ -138,21 +227,25 @@ export default class Jungle extends Landscape {
     // Scenery only receives presses on empty ground during a round. Every
     // platform and flower keeps its full hit area, even under a long tail.
     explore(x, y, pointer) {
+        if (this.fireflies && this.garland.touch(x, y, pointer)) {
+            this.fireflies.clear();
+            return;
+        }
+        if (x < 0 || x > GARDEN_WIDTH || y < 0 || y > GARDEN_HEIGHT || (x > 1010 && y < 71)) return;
         if (this.answered !== this.plan.length) {
-            if (this.reducedMotion || x < 0 || (x > 1010 && y < 71)) return;
+            if (this.reducedMotion) return;
             if (!this.greet(x, y) && x > 146 && x < 1198 && y > 211 && y < 582) {
                 this.clearing.disturb(x, y);
             }
             return;
         }
-        if (this.garland.touch(x, y, pointer) || this.sky.touch(x, y)) {
+        if (this.sky.touch(x, y)) {
             this.fireflies.clear();
             return;
         }
-        if (x < 0 || (x > 1010 && y < 71)) return;
         if (this.shower.touch(x, y) || this.story.touch(x, y)) return;
-        if (pointer && this.fireflies.trace(x, y)) {
-            this.finger = { pointer, x, y, tracing: true };
+        if (this.fireflies.trace(x, y)) {
+            if (pointer) this.finger = { pointer, x, y, tracing: true };
             return;
         }
         if (this.reducedMotion) {
@@ -171,11 +264,12 @@ export default class Jungle extends Landscape {
 
     // Start a trail only if the press began on the clearing after the last
     // drop. A drag from a picture, flower or volume slider can't draw one.
-    followFinger() {
+    followFinger(point) {
         const finger = this.finger;
         const { pointer } = finger;
-        const x = pointer.x - this.offsetX, y = pointer.y;
-        if (!pointer.isDown || x < 146 || x > 1198 || y < 211 || y > 582) {
+        const { x: worldX, y } = point ?? this.scene.cameras.main.getWorldPoint(pointer.x, pointer.y);
+        const x = worldX - this.offsetX;
+        if (!pointer.isDown || this.scene.explorer?.zoomed || x < 146 || x > 1198 || y < 211 || y > 582) {
             this.finger = null;
             return;
         }
@@ -204,30 +298,50 @@ export default class Jungle extends Landscape {
 
     grow(flower, picture) {
         this.lastMatch = this.time;
+        const platform = this.platforms[picture.slot];
+        if (platform) {
+            platform.release();
+            platform.item = null;
+        }
+        const bloom = copyBloom(this.scene.textures, flower.bloom);
+        this.advance(bloom, picture, flower);
+        return bloom;
+    }
+
+    restoreMatch(bloom, match) {
+        this.advance(bloom, match);
+    }
+
+    advance(bloom, picture, flower) {
+        const instant = !flower;
+        this.rides[picture.slot]++;
         const patches = this.plan[this.answered++];
-        this.sky.grow(this.answered);
-        this.shower.grow(this.answered);
-        this.flock.grow(this.answered);
-        this.story.grow(this.answered);
-        this.climbers(this.answered);
+        this.sky.grow(this.answered, instant);
+        this.shower.grow(this.answered, instant);
+        if (!instant || this.reducedMotion) this.flock.grow(this.answered);
+        this.story.grow(this.answered, instant);
+        this.climbers(this.answered, instant);
         const first = patches[0];
-        if (!this.reducedMotion) {
+        if (!instant && !this.reducedMotion) {
             const limb = first.kind === 'branch' || first.kind === 'crown';
             const x = limb ? first.x + first.side * first.width * 0.62 : first.x;
             carryPetal(this.scene, flower, this.offsetX + x, Math.max(35, Math.min(first.y, 733)));
         }
-        const bloom = copyBloom(this.scene.textures, flower.bloom);
-        this.garland.grow(this.answered, bloom, flower.letter, picture);
-        patches.forEach((patch, i) => this.reveal(patch, bloom, 710 + i * Math.min(230, 1950 / patches.length)));
+        const letter = flower?.letter ?? picture.letter;
+        this.garland.grow(this.answered, bloom, letter, picture, instant);
+        const stagger = Math.min(230, 1950 / patches.length);
+        patches.forEach((patch, i) => this.reveal(patch, bloom, 710 + i * stagger, instant));
         if (this.answered === this.plan.length) {
             this.clearing.finish();
-            this.fireflies = createFireflies(this.scene, this.offsetX, this.seed, this.reducedMotion, flower);
+            const lastFlower = flower ?? this.scene.flowers.find(f => f.letter === letter);
+            this.fireflies = createFireflies(this.scene, this.offsetX, this.seed, this.reducedMotion, lastFlower);
+            this.hint = this.fireflies.hint;
             const loop = this.plan.flat().find(p => p.form === 'loop');
-            this.petals?.finish(flower.bloom.upcoming.map(p => p.texture), { x: loop.x, y: loop.height * 0.75 });
+            if (!instant) this.petals?.finish(flower.bloom.upcoming.map(p => p.texture), { x: loop.x, y: loop.height * 0.75 });
         }
     }
 
-    reveal(patch, bloom, delay) {
+    reveal(patch, bloom, delay, instant) {
         const { scene } = this;
         const { x, y, kind, height } = patch;
         const art = name => scene.textures.get('jungle-' + name).getSourceImage();
@@ -235,14 +349,24 @@ export default class Jungle extends Landscape {
         const group = scene.add.container(this.offsetX + x, y).setDepth(habitat.depth);
         this.breeze?.plane(group, patch);
         this.breeze?.hinge(group, patch, { bend: habitat.bend });
-        const layers = [this.layer(group, { ...habitat, x: 0, y: 0 })];
-        for (const stem of habitat.stems ?? []) {
-            const layer = this.layer(group, stem);
-            this.breeze?.hinge(layer.image, patch, stem);
-            layers.push(layer);
-        }
-        const visitors = patch.guest ? addVisitors(scene, group, patch, habitat, this.reducedMotion) : null;
-        const ants = patch.ants && addLeafcutters(scene, group, patch, habitat.surface, this.reducedMotion);
+        // During the petal's flight, size one layer at a time. New canvases
+        // are already transparent, so only visitors need an initial pose.
+        const parts = [{ ...habitat, x: 0, y: 0 }, ...habitat.stems ?? []];
+        const layers = [];
+        let visitors, ants;
+        const prepare = all => {
+            do {
+                const part = parts[layers.length];
+                const layer = this.layer(group, part);
+                if (layers.length) this.breeze?.hinge(layer.image, patch, part);
+                layers.push(layer);
+            } while (all && layers.length < parts.length);
+            if (layers.length < parts.length) return false;
+            if (patch.guest) visitors = addVisitors(scene, group, patch, habitat, this.reducedMotion);
+            if (patch.ants) ants = addLeafcutters(scene, group, patch, habitat.surface, this.reducedMotion);
+            if (!all) visitors?.(0, 0);
+            return true;
+        };
         const render = t => {
             for (const layer of layers) layer.render(t);
             visitors?.(t, 0);
@@ -266,21 +390,27 @@ export default class Jungle extends Landscape {
                 this.pollinators.visit(patch, group, habitat, layers);
             }
         };
-        if (!delay || this.reducedMotion) {
+        if (!delay || instant || this.reducedMotion) {
+            prepare(true);
             render(1);
         } else {
-            render(0);
             const woody = ['branch', 'vine', 'crown', 'palm', 'fanPalm'].includes(kind);
             const duration = (woody ? 2750 : 1610) + 5 * height + patch.seed / 2 ** 32 * 380;
-            this.growing.push({ render, elapsed: -delay, duration, nextFrame: 0 });
+            this.growing.push({ prepare, render, elapsed: -delay, duration, untilPaint: 0 });
         }
     }
 
-    update(delta) {
+    update(delta, growthDelta = delta) {
         const dt = delta / 1000;
         this.time += dt;
+        if (this.fireflies && this.hint !== this.fireflies.hint) {
+            this.hint = this.fireflies.hint;
+            this.scene.showHint();
+        }
         for (const platform of this.platforms) {
-            if (platform.group.active && (!this.reducedMotion || !platform.rider)) platform.update(dt);
+            if (!platform.group.active || (this.reducedMotion && platform.rider)) continue;
+            platform.update(dt);
+            followRider(platform);
         }
         if (this.reducedMotion) {
             if (this.lastDusk !== this.sky.dusk) {
@@ -289,7 +419,7 @@ export default class Jungle extends Landscape {
             }
             return;
         }
-        super.update(delta);
+        super.update(delta, growthDelta);
         this.dragonfly?.update(delta);
         for (const { visitors, group, pond, swing, phase, start, tapped } of this.residents) {
             if (swing) {
@@ -335,6 +465,7 @@ export default class Jungle extends Landscape {
         this.flock.destroy();
         this.clearing.destroy();
         this.pollinators.destroy();
+        for (const platform of this.platforms) platform.group.destroy();
         this.platforms.length = 0;
         this.residents.length = 0;
         super.destroy();

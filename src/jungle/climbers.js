@@ -253,11 +253,11 @@ export function createClimbers(landscape, season, clearings, total) {
             else stages.push(layer);
         });
     }
-    return function grow(answered) {
+    return function grow(answered, instant) {
         stages.forEach((layer, i) => {
             if (answered !== Math.ceil(total * (i + 0.68) / (stages.length + 0.5))) return;
-            if (reducedMotion) layer.render(1);
-            else landscape.growing.push({ render: layer.render, elapsed: -280, duration: 2370, nextFrame: 0 });
+            if (reducedMotion || instant) layer.render(1);
+            else landscape.growing.push({ render: layer.render, elapsed: -280, duration: 2370, untilPaint: 0 });
         });
     };
 }

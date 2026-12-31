@@ -2,7 +2,7 @@
 
 ## Implementation and verification plan
 
-1. Put both maps on the sound picker. Start a game on each and return to the picker.
+1. Start a game with the vegetable patch and return to the map picker.
 2. Fit the new planting beds to the painting. Check that five pictures fit inside the clearing at phone and desktop sizes.
 3. Schedule sowing and growth by correct answer. Test the shortest and longest sound combinations, missed answers and repeatable seeds.
 4. Paint shoots, true leaves, flowers and edible parts as separate layers. Check the roots below the soil, the climbers against their supports, and the transition from flowers to fruit.
@@ -12,7 +12,7 @@
 
 ## Playing a round
 
-Select **Vegetable patch**, choose any three sounds and start. Drop a picture onto a flower to sow seeds or water a growing crop. An incorrect drop sends the picture home. After the last answer, a carrot shows how picking works. Tap a plant to collect one vegetable from it, or tap the basket to gather the rest. The original Garden remains available in the picker.
+Select **Veg patch**, choose three sounds and start. Drag a picture to a flower or tap the picture and its flower to sow seeds or water a growing crop. An incorrect match sends the picture home. After the last answer, a carrot shows how picking works. Tap a plant to collect one vegetable from it, or tap the basket to gather the rest.
 
 ## What changes between rounds
 

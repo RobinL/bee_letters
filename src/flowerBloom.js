@@ -1,15 +1,5 @@
 import Phaser from 'phaser';
 
-const bloomImages = import.meta.glob('./assets/images/flower/bloom/*.png', {
-    eager: true,
-    import: 'default'
-});
-
-export const BLOOM_TEXTURES = Object.entries(bloomImages).map(([path, url]) => ({
-    key: path.split('/').at(-1).replace('.png', ''),
-    url
-}));
-
 // Ring sizes reflect the width of each painted petal. Shorter inner rings fill out layered flowers.
 const singleFamilyBlooms = [
     { name: 'daisy', centre: 0.41, rings: [12] },

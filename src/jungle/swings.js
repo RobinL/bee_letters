@@ -114,13 +114,13 @@ class Swing {
     }
 
     board(sprite) {
-        const next = this.foot !== undefined;
+        const next = this.foot !== undefined && this.rider !== sprite;
         this.rider = sprite;
         this.foot = footing(sprite, this.contact);
         this.held = false;
         // Include the woven lip even during a new picture's 16px drop.
-        platformHitArea(sprite, this.foot, 156, 46);
-        if (next && !this.reducedMotion) this.returning = { t: 0, fresh: true, travel: 1 };
+        this.contains = platformHitArea(sprite, this.foot, 156, 46);
+        this.returning = next && !this.reducedMotion ? { t: 0, fresh: true, travel: 1 } : null;
         this.update(0);
     }
 
@@ -173,7 +173,6 @@ class Swing {
             }
         } else this.contact.setAlpha(1);
         rider.setRotation(angle).setPosition(x, y);
-        rider.glowEffect?.setPosition(x, y);
     }
 
     update(dt) {

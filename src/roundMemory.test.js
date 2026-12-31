@@ -56,3 +56,23 @@ test('a continued garden counts towards seeing all four endings', () => {
         assert.notEqual(four.at(-1), next());
     }
 });
+
+test('each place restores a balanced short round and its matching habitat', () => {
+    for (const [map, background] of [['garden'], ['reef'], ['patch'], ['jungle', 'river'], ['jungle', 'creek'], ['jungle', 'canopy']]) {
+        const round = { ...start(['s', 'a', 't']), map, background, quick: true, previous: ['apple'] };
+        if (map !== 'garden') delete round.ending;
+        const tray = pictureTray(round);
+        assert.equal(tray.total, 9);
+        assert.equal(new Set(Array.from(tray.slots.values(), item => item.letter)).size, 3);
+        for (let i = 0; i < 8; i++) {
+            answer(round, tray, i % tray.slots.size);
+            const restored = decodeRound(JSON.stringify(round));
+            assert.equal(restored.round.map, map);
+            assert.equal(restored.round.background, background);
+            assert.deepEqual(pictureTray(restored.round).slots, tray.slots);
+        }
+        for (const bad of [{ map: 'unavailable' }, { map: 'jungle', background: 'garden' }, { quick: 'false' }]) {
+            assert.equal(decodeRound(JSON.stringify({ ...round, ...bad })), null);
+        }
+    }
+});

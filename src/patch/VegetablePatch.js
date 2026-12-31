@@ -1,4 +1,6 @@
-import { Breeze } from '../garden/breeze.js';
+import Landscape from '../Landscape.js';
+import { painting } from '../garden/painting.js';
+import { copyBloom } from '../garden/plants.js';
 import { gardenRandom } from '../garden/planting.js';
 import { finishBeds, paintSoil, shade } from './bed.js';
 import { planPatch, roots } from './layout.js';
@@ -8,19 +10,13 @@ import { sow, water } from './planting.js';
 import { createVisitors } from './visitors.js';
 import { createHarvest } from './harvest.js';
 
-export default class VegetablePatch {
-    constructor(scene, offsetX, total) {
-        this.scene = scene;
-        this.offsetX = offsetX;
-        this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        this.seed = Math.floor(Math.random() * 2 ** 32);
+export default class VegetablePatch extends Landscape {
+    constructor(scene, offsetX, total, options) {
+        super(scene, offsetX, options);
         this.plan = planPatch(total, this.seed);
-        this.answered = 0;
-        this.textures = [];
         this.plants = new Map();
         this.art = name => scene.textures.get(name.startsWith('bloom-') ? name : 'patch-' + name).getSourceImage();
         if (!this.reducedMotion) {
-            this.breeze = new Breeze(offsetX, this.seed);
             this.visitors = createVisitors(scene, offsetX, gardenRandom(this.seed ^ 0x729c1741));
         }
         scene.add.image(offsetX, 0, 'patch-allotment').setOrigin(0).setDepth(-7);
@@ -33,17 +29,17 @@ export default class VegetablePatch {
         this.updateSoil = soilLife(this);
     }
 
-    freeSpot(items) {
-        // Keep a dragged item's original spot reserved while it returns home.
-        const free = this.plan.slots.filter(p => !items.some(item => item.originalX === this.offsetX + p.x));
-        return free[Math.floor(Math.random() * free.length)];
+    picture(slot) {
+        const { x, y } = this.plan.slots[slot];
+        return { x: this.offsetX + x, y };
     }
 
     canvas(w, h, x, y, depth) {
         const key = 'patch-layer-' + this.textures.length;
         this.textures.push(key);
-        const texture = this.scene.textures.createCanvas(key, w, h);
-        const image = this.scene.add.image(this.offsetX + x, y, key).setDepth(depth).setOrigin(0);
+        const texture = painting(this.scene.textures, key, w, h, this.paintScale);
+        const image = this.scene.add.image(this.offsetX + x, y, key)
+            .setDepth(depth).setOrigin(0).setScale(1 / this.paintScale);
         return { image, texture, ctx: texture.context };
     }
 
@@ -56,7 +52,7 @@ export default class VegetablePatch {
         const top = Math.ceil(height * (plot.border ? 2 : 1.27) + 20);
         const bottom = root ? 97 : 56;
         const { image, texture, ctx } = this.canvas(half * 2, top + bottom, x, y, -5 + y / 768);
-        image.setDisplayOrigin(half, top);
+        image.setDisplayOrigin(half * this.paintScale, top * this.paintScale);
         ctx.translate(half, top);
         const render = (t, picked = false) => {
             ctx.clearRect(-half, -top, 2 * half, top + bottom);
@@ -79,9 +75,30 @@ export default class VegetablePatch {
     }
 
     grow(flower) {
+        this.advance(flower, this.reducedMotion);
+        return copyBloom(this.scene.textures, flower.bloom);
+    }
+
+    // Game brackets a saved round's matches with this flag. Several
+    // answers can grow the same plant, so upload only its last painting.
+    set instant(restoring) {
+        if (restoring) this.replay = new Set();
+        else {
+            this.replay?.forEach(plant => plant.render(plant.t, plant.picked));
+            this.replay = null;
+        }
+    }
+
+    restoreMatch() {
+        // Each saved answer earns the same stages without an extra watering
+        // animation. The live breeze and the visitors continue as usual.
+        this.advance(null, true);
+    }
+
+    advance(flower, instant) {
         const steps = this.plan.answers[this.answered++];
         const { plot, sow: planting } = steps[0];
-        if (!this.reducedMotion) {
+        if (!instant) {
             const x = this.offsetX + plot.x;
             if (planting) sow(this.scene, flower, x, plot.y, plot.species);
             else water(this.scene, x, plot.y, plot.x < 672);
@@ -89,38 +106,56 @@ export default class VegetablePatch {
         steps.forEach(({ plot, t, sow }, i) => {
             const plant = this.plants.get(plot);
             plant.goal = t;
-            if (this.reducedMotion) {
+            if (instant) {
                 plant.t = t;
-                plant.render(t);
+                if (this.replay) this.replay.add(plant);
+                else plant.render(t);
             } else {
                 // Continue from the current drawing even during rapid matches.
+                if (!plant.job) {
+                    plant.job = { render: age => {
+                        plant.t = age === 1 ? plant.goal :
+                            plant.from + (plant.goal - plant.from) * age * age * (3 - 2 * age);
+                        if (plant.picked && plant.t === 1) this.pick(plant);
+                        else plant.render(plant.t);
+                        if (age === 1) plant.job = null;
+                    } };
+                    this.growing.push(plant.job);
+                }
                 plant.from = plant.t;
-                plant.elapsed = plant.t ? -Math.min(i * 75, 640) : -(sow ? 860 + i * 68 : 60);
-                plant.duration = Math.min(3650, 930 + 3600 * (t - plant.t));
-                plant.nextFrame = 0;
+                plant.job.elapsed = plant.t ? -Math.min(i * 75, 640) : -(sow ? 860 + i * 68 : 60);
+                plant.job.duration = Math.min(3650, 930 + 3600 * (t - plant.t));
+                plant.job.untilPaint = 0;
             }
         });
-        if (this.answered === this.plan.answers.length) this.beginHarvest();
+        if (this.answered === this.plan.answers.length) this.beginHarvest(instant);
     }
 
-    beginHarvest() {
-        this.harvest = createHarvest(this.scene, this.offsetX, this.seed, this.reducedMotion);
-        this.scene.input.on('pointerdown', this.pickAt, this);
+    beginHarvest(instant) {
+        this.harvest = createHarvest(this.scene, this.offsetX, this.seed, instant);
+        this.ending = { tap: (x, y) => this.pickAt(x, y) };
         // Show one example without requiring a child to read the prompt.
         const show = () => {
             const example = [...this.plants.values()].find(p => p.plot.species === 'carrot' && !p.picked);
             if (example) this.pick(example);
         };
-        if (this.reducedMotion) show();
-        else this.example = this.scene.time.delayedCall(1610, show);
+        if (instant) show();
+        else {
+            this.example = show;
+            // Include the example flight when deciding if a postcard is ready.
+            this.growing.push({ elapsed: -1610, duration: 1450, untilPaint: 0, render: () => {
+                this.example?.();
+                this.example = null;
+            } });
+        }
     }
 
-    pickAt(pointer) {
-        const x = pointer.x - this.offsetX, y = pointer.y;
-        if (x < 0 || (y < 62 && x > 1020)) return;
+    pickAt(worldX, y) {
+        const x = worldX - this.offsetX;
+        if (x < 0 || x > 1344 || y < 0 || y > 768) return false;
         if (Math.abs(x - 672) <= 130 && y > 302 && y < 516) {
             this.gather();
-            return;
+            return true;
         }
         // Young hands often tap the leaves above a carrot, or a different
         // fruit on the same stem. Accept the whole plant as a picking target.
@@ -140,24 +175,22 @@ export default class VegetablePatch {
             }
         }
         if (nearest) {
-            this.example?.remove();
+            this.example = null;
             this.pick(nearest);
+            return true;
         }
+        return false;
     }
 
     // One tap on the basket sweeps up the rest, even on a small phone.
     gather() {
         if (this.gathering) return;
         this.gathering = true;
-        this.example?.remove();
+        this.example = null;
         const remaining = [...this.plants.values()].filter(p => p.crop.harvest && !p.picked);
         remaining.sort((a, b) => a.plot.y - b.plot.y || a.plot.x - b.plot.x);
-        remaining.forEach((plant, i) => {
-            if (this.reducedMotion) this.pick(plant);
-            else this.scene.time.delayedCall(135 * i, () => {
-                if (!plant.picked) this.pick(plant);
-            });
-        });
+        if (this.reducedMotion) remaining.forEach(plant => this.pick(plant));
+        else this.queue = { remaining, elapsed: 0 };
     }
 
     pick(plant) {
@@ -169,22 +202,21 @@ export default class VegetablePatch {
         this.harvest.pick({ ...fruit, x: plot.x + fruit.x, y: plot.y + fruit.y });
     }
 
-    update(delta) {
+    update(delta, growthDelta = Math.min(125, delta)) {
         this.updateSoil(delta);
         if (this.reducedMotion) return;
-        this.breeze.update(delta, this.scene.input);
+        super.update(delta, growthDelta);
+        if (this.queue) {
+            this.queue.elapsed += Math.min(80, delta);
+            while (this.queue.elapsed >= 0 && this.queue.remaining.length) {
+                const next = this.queue.remaining.shift();
+                if (!next.picked) this.pick(next);
+                this.queue.elapsed -= 135;
+            }
+            if (!this.queue.remaining.length) this.queue = null;
+        }
         const flowers = [], foliage = [];
         for (const p of this.plants.values()) {
-            if (p.t < p.goal) {
-                p.elapsed += delta;
-                if (p.elapsed >= p.nextFrame) {
-                    const age = Math.min(1, p.elapsed / p.duration);
-                    p.t = age === 1 ? p.goal : p.from + (p.goal - p.from) * age * age * (3 - 2 * age);
-                    if (p.picked && p.t === 1) this.pick(p);
-                    else p.render(p.t);
-                    p.nextFrame = p.elapsed + 1000 / 25;
-                }
-            }
             if (p.t < 0.4 || p.picked) continue;
             const { plot, image, leaf, crop } = p;
             leaf.x = plot.x + plot.height * 0.55 * image.rotation;
@@ -202,10 +234,11 @@ export default class VegetablePatch {
     }
 
     destroy() {
-        this.scene.input.off('pointerdown', this.pickAt, this);
+        this.ending = this.example = this.queue = this.replay = null;
         this.harvest?.destroy();
         this.visitors?.destroy();
         this.plants.clear();
-        this.textures.forEach(key => this.scene.textures.remove(key));
+        super.destroy();
+        this.textures.length = 0;
     }
 }

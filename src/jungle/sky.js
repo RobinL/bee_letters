@@ -185,7 +185,7 @@ export function createSky(landscape, { skylight, answers }) {
             bounds: { left: 0, top: 0, width: width / scale, height: HEIGHT / scale }
         });
         sheet.render(1);
-        return sheet.image.setScale(scale).setVisible(false);
+        return sheet.image.setScale(scale / landscape.paintScale).setVisible(false);
     }
     const random = gardenRandom(seed ^ 0x5de741);
     const dayStar = scene.add.circle(offsetX + sky.x, sky.y, sky.radius, 0xfff9c8)
@@ -241,9 +241,10 @@ export function createSky(landscape, { skylight, answers }) {
             if (width > 24) shimmer.fillEllipse(left + 9, top + 3, span * 0.51, 1.3, 8);
         }
     }
-    function grow(answered) {
+    function grow(answered, instant) {
         progress = answered / answers.length;
-        if (reducedMotion) update(0);
+        if (instant) light = daylight(progress, 0);
+        if (reducedMotion || instant) update(0);
     }
     function choose(phase) {
         choice = phase;

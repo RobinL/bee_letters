@@ -63,10 +63,11 @@ export function nearestBloom(memories, x, y, sliding) {
     return closest;
 }
 
-export function createMemories(landscape, memories, left) {
+export function createMemories(landscape, memories, vine, width) {
     const { scene, offsetX, reducedMotion } = landscape;
     const group = scene.add.container(offsetX + 672, 373).setDepth(12).setVisible(false);
-    const mark = scene.add.graphics().setDepth(151).setVisible(false);
+    const mark = scene.add.graphics().setVisible(false);
+    vine.add(mark);
     let current, page, repeat, hide, finger;
     function close() {
         repeat?.remove();
@@ -98,7 +99,10 @@ export function createMemories(landscape, memories, left) {
         // to settle before starting a new spoken word during a swipe.
         repeat?.remove();
         hide?.remove();
-        const speak = () => scene.voice.speak(memory.source, memory.name, memory.source !== memory.letter);
+        // Saved matches keep the chosen flower, which can be a different
+        // sound from the artwork's original recording in a mixed round.
+        const split = memory.key.indexOf('_');
+        const speak = () => scene.voice.speak(memory.key.slice(0, split), memory.key.slice(split + 1), true);
         if (sliding) repeat = scene.time.delayedCall(145, speak);
         else speak();
         hide = scene.time.delayedCall(4200, () => {
@@ -106,16 +110,19 @@ export function createMemories(landscape, memories, left) {
             else scene.tweens.add({ targets: group, alpha: 0, duration: 430, onComplete: close });
         });
     }
-    function touch(x, y, p) {
+    function touch(worldX, worldY, p) {
         close();
-        if (x < left || x >= offsetX || !memories.length) return false;
+        const { x, y } = vine.getLocalTransformMatrix().applyInverse(worldX, worldY);
+        if (x < 0 || x >= width || y < 0 || y > 768 || !memories.length) return false;
         finger = p;
         show(nearestBloom(memories, x, y, false), false);
         return true;
     }
-    function move(p) {
-        if (p !== finger || !p.isDown || Math.abs(p.x - (left + offsetX) / 2) > 112) return;
-        show(nearestBloom(memories, p.x, p.y, true), true);
+    function move(p, worldX, worldY) {
+        if (p !== finger || !p.isDown) return;
+        const { x, y } = vine.getLocalTransformMatrix().applyInverse(worldX, worldY);
+        if (Math.abs(x - width / 2) > 112) return;
+        show(nearestBloom(memories, x, y, true), true);
     }
-    return { touch, move };
+    return { touch, move, close };
 }

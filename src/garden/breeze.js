@@ -61,8 +61,7 @@ export class Breeze {
         return plane;
     }
 
-    hinge(object, patch, { x = 0, y = 0, length = patch.height } = {}) {
-        const bend = flex(patch, length);
+    hinge(object, patch, { x = 0, y = 0, length = patch.height, bend = flex(patch, length) } = {}) {
         if (!bend) return;
         const phase = this.phase + patch.seed * 0.000000011 + x * 0.11 + length * 0.073;
         const speed = 8.5 - Math.min(4, Math.abs(length) * 0.017) + Math.sin(phase);

@@ -117,9 +117,6 @@ export function createFireflies(scene, offsetX, seed, reducedMotion, lastFlower)
     let used = 0, time = 0;
     let formation, automatic = !reducedMotion;
     const trail = [];
-    const hint = scene.add.text(offsetX / 2, 22, '', {
-        fontSize: '24px', fontFamily: 'Andika, sans-serif', color: '#4d3824'
-    }).setOrigin(0.5).setDepth(170);
 
     function flash(frame, x, y, width, alpha, height = width, angle = 0) {
         if (alpha < 0.012) return;
@@ -134,9 +131,12 @@ export function createFireflies(scene, offsetX, seed, reducedMotion, lastFlower)
         automatic = false;
         trail.length = 0;
         const start = time + approach;
+        const from = scene.layout.portrait
+            ? { x: flower.x - offsetX, y: flower.y - flower.radius * 0.74 }
+            : { x: flower.x - offsetX + flower.radius * 0.74, y: flower.y };
         formation = { route, letter: flower.letter, start,
             trace: createTrace(route.lights), until: start + route.duration + (demo ? 4 : 9),
-            from: { x: flower.x - offsetX + flower.radius * 0.74, y: flower.y } };
+            from };
         const width = 2 * Math.max(...route.lights.map(p => Math.abs(p.x - 672)));
         shadow.setDisplaySize(width + 365, 454);
         if (reducedMotion) update(0, 1);
@@ -146,7 +146,7 @@ export function createFireflies(scene, offsetX, seed, reducedMotion, lastFlower)
         automatic = false;
         if (reducedMotion) {
             formation = null;
-            update(0, scene.landscape.sky.dusk);
+            update(0, scene.garden.sky.dusk);
         } else if (formation) formation.release ??= time;
     }
 
@@ -249,12 +249,6 @@ export function createFireflies(scene, offsetX, seed, reducedMotion, lastFlower)
     function update(dt, dusk) {
         time += dt;
         if (automatic && dusk > 0.86) write(lastFlower, true);
-        const ready = formation && formation.release == null && time <= formation.until;
-        const copy = ready ? (formation.done == null ? 'Trace the lights' : '') : 'Tap a flower or the vine';
-        const colour = dusk < 0.58 ? '#4d3824' : '#fff5c6';
-        if (copy !== hint.text) hint.setText(copy);
-        if (colour !== hint.style.color) hint.setColor(colour);
-        hint.setVisible(reducedMotion || time > 4);
         used = 0;
         ink.clear();
         shadow.setVisible(false);
@@ -282,7 +276,6 @@ export function createFireflies(scene, offsetX, seed, reducedMotion, lastFlower)
     }
 
     function destroy() {
-        hint.destroy();
         ink.destroy();
         shadow.destroy();
         for (const sprite of pool) sprite.destroy();
@@ -290,5 +283,11 @@ export function createFireflies(scene, offsetX, seed, reducedMotion, lastFlower)
     }
 
     if (reducedMotion) update(0, 0);
-    return { update, write, clear, trace, brush, destroy };
+    return {
+        update, write, clear, trace, brush, destroy,
+        get hint() {
+            const ready = formation && formation.release == null && time <= formation.until;
+            return ready && formation.done == null ? 'Trace the lights' : 'Tap a flower or the vine';
+        }
+    };
 }

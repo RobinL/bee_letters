@@ -1,4 +1,4 @@
-// Run after npm run build:next. Use an installed Playwright browser or
+// Run after npm run build or npm run build:next. Use an installed Playwright browser or
 // provide CHROMIUM_PATH. No test hooks are needed in the shipped game.
 import assert from 'node:assert/strict';
 import { chromium, devices } from 'playwright';
@@ -24,6 +24,29 @@ async function check(page, url) {
     await page.route('https://www.googletagmanager.com/**', route => route.abort());
     await page.goto(url);
     await page.waitForSelector('#sounds button');
+    assert.equal(await page.locator('#places [aria-pressed="true"]').getAttribute('data-map'), 'garden');
+    assert.equal(await page.locator('#places button').count(), 4);
+    await page.selectOption('#length', 'quick');
+    for (const letter of round.letters) {
+        await page.locator('#sounds button').getByText(letter, { exact: true }).tap();
+    }
+    const packs = [];
+    page.on('request', request => {
+        if (request.url().endsWith('.pack')) packs.push(request.url().split('/').pop());
+    });
+    for (const map of ['garden', 'reef', 'patch', 'jungle']) {
+        await page.locator('[data-map=' + map + ']').tap();
+        await page.locator('#start').tap();
+        await page.waitForSelector('#play-bar:visible');
+        await page.waitForSelector('#loading-status', { state: 'hidden' });
+        assert.equal(await page.locator('#count').innerText(), '0 / 9');
+        if (map !== 'garden') assert.ok(packs.some(file => file.startsWith(map + '-')));
+        if (map === 'jungle') assert.ok(packs.every(file => !/^(creek|canopy)-/.test(file)));
+        await page.locator('#back').tap();
+        await page.waitForSelector('#menu:visible');
+    }
+    await page.locator('#clear').tap();
+    assert.equal(await page.locator('#start').isDisabled(), true);
     await page.evaluate(state => {
         sessionStorage.setItem('bee-letters/round-v1:' + location.pathname, JSON.stringify(state));
     }, round);
@@ -93,7 +116,7 @@ async function check(page, url) {
     assert.deepEqual(errors, []);
 }
 
-const server = await preview({ base: '/next/', preview: { host: '127.0.0.1', port: 0, open: false } });
+const server = await preview({ base: '/bee_letters/', preview: { host: '127.0.0.1', port: 0, open: false } });
 let browser;
 try {
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
@@ -102,7 +125,7 @@ try {
     });
     page.setDefaultTimeout(45000);
     await check(page, server.resolvedUrls.local[0]);
-    console.log('Phone checks passed for touch, reload, rotation, postcard, replay, pause and garden variants.');
+    console.log('Phone checks passed for four places, touch, reload, rotation, postcard, replay, pause and garden variants.');
 } finally {
     await browser?.close();
     await server.close();

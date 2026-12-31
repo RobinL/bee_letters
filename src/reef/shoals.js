@@ -115,12 +115,12 @@ export function createShoals(seed, reducedMotion = false) {
         fish.push(f);
     }
 
-    function grow(progress, remaining = []) {
+    function grow(progress, remaining = [], instant = false) {
         pictures = remaining;
         if (remaining.length) target = 1 - remaining.length / 5;
         let added = 0;
         while (fish.length < order.length && order[fish.length].at <= progress) {
-            recruit(order[fish.length].group, progress === 0 ? null : Math.min(0.55, 0.09 * added++));
+            recruit(order[fish.length].group, progress === 0 || instant ? null : Math.min(0.55, 0.09 * added++));
         }
     }
     grow(0);
@@ -251,7 +251,7 @@ export function createShoals(seed, reducedMotion = false) {
         for (const p of pictures) {
             const x = f.x + 0.34 * f.vx - p.x, y = f.y + 0.34 * f.vy - p.y;
             const distance = Math.hypot(x, y) || 0.01;
-            const clearance = BUBBLE_RADIUS + f.width / 2 + 70;
+            const clearance = (p.radius ?? BUBBLE_RADIUS) + f.width / 2 + 70;
             if (distance >= clearance) continue;
             const repel = 12 * (clearance - distance) / distance;
             const side = clamp((x * s.vy - y * s.vx) / 2600, -1, 1);
@@ -293,7 +293,7 @@ export function createShoals(seed, reducedMotion = false) {
         // No part of a visible fish should touch a picture's pulsing rim.
         f.visibility = 1;
         for (const p of pictures) {
-            const margin = Math.hypot(f.x - p.x, f.y - p.y) - BUBBLE_RADIUS * 1.05 - r;
+            const margin = Math.hypot(f.x - p.x, f.y - p.y) - (p.radius ?? BUBBLE_RADIUS) * 1.05 - r;
             f.visibility = Math.min(f.visibility, smooth(clamp(margin / 36, 0, 1)));
         }
 

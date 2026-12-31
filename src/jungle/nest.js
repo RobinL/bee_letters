@@ -283,11 +283,11 @@ export function createNest(scene, offsetX, seed, plan, reducedMotion) {
         for (const chick of chicks) chick(life, time, age, chosen, reducedMotion, rest);
     }
 
-    function grow(answered) {
+    function grow(answered, instant) {
         const stage = nestStage(answered, total);
         if (stage <= goal) return;
         goal = stage;
-        if (reducedMotion) {
+        if (reducedMotion || instant) {
             root.setVisible(true);
             life = goal;
             visits.age = life >= firstHatch ? 2.65 : -1;

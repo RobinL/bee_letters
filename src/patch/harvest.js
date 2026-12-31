@@ -1,4 +1,5 @@
 import { gardenRandom } from '../garden/planting.js';
+import { painting, releasePainting } from '../garden/painting.js';
 import { roots } from './layout.js';
 
 const RIM = 'harvest-rim';
@@ -12,7 +13,7 @@ const ease = t => t * t * (3 - 2 * t);
 // and in front on the right. Trace the near half and the lip just once.
 function paintLayers(textures) {
     const trug = textures.get('patch-trug').getSourceImage();
-    const rim = textures.createCanvas(RIM, trug.width, trug.height);
+    const rim = painting(textures, RIM, trug.width, trug.height);
     const ctx = rim.context;
     ctx.save();
     ctx.scale(trug.width / 383, trug.height / 337);
@@ -23,7 +24,7 @@ function paintLayers(textures) {
     ctx.restore();
     rim.refresh();
 
-    const shade = textures.createCanvas(SHADE, 128, 128);
+    const shade = painting(textures, SHADE, 128, 128);
     const wash = shade.context.createRadialGradient(64, 64, 0, 64, 64, 64);
     wash.addColorStop(0, '#49321591');
     wash.addColorStop(0.64, '#66452154');
@@ -161,8 +162,8 @@ export function createHarvest(scene, offsetX, seed, reducedMotion) {
         destroy() {
             flights.length = 0;
             group.destroy();
-            scene.textures.remove(RIM);
-            scene.textures.remove(SHADE);
+            releasePainting(scene.textures, RIM);
+            releasePainting(scene.textures, SHADE);
         }
     };
 }

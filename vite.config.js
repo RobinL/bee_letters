@@ -1,3 +1,4 @@
+import { buildArtPacks } from './scripts/artPacks.mjs';
 import { defineConfig } from 'vite';
 import { imagetools } from 'vite-imagetools';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -54,16 +55,14 @@ function buildLetterManifest() {
 
     fs.mkdirSync(path.dirname(outputPath), { recursive: true });
     fs.writeFileSync(outputPath, JSON.stringify({ items: letters, itemVoices, standaloneVoices }, null, 2));
+    return letters;
 }
 
 function letterManifestPlugin() {
     return {
         name: 'letter-manifest-generator',
-        buildStart() {
-            buildLetterManifest();
-        },
-        configureServer() {
-            buildLetterManifest();
+        async buildStart() {
+            await buildArtPacks(__dirname, buildLetterManifest());
         }
     };
 }
@@ -97,7 +96,7 @@ export default defineConfig(({ mode, command }) => {
                 manifest: false,
                 includeAssets: ['manifest.webmanifest', 'pwa-*.png', 'apple-touch-icon.png'],
                 workbox: {
-                    globPatterns: ['**/*.{html,js,css,woff2}', 'assets/*.png'],
+                    globPatterns: ['**/*.{html,js,css,woff2}', 'assets/*.png', 'assets/{garden,reef,patch,jungle}-*.webp'],
                     // Every tour design opens the same cached document.
                     ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^(seed|ending|variant)$/],
                     navigateFallbackAllowlist: mode === 'next'
@@ -107,7 +106,7 @@ export default defineConfig(({ mode, command }) => {
                     // and recording on the first visit to the menu.
                     runtimeCaching: [
                         {
-                            urlPattern: /\/assets\/[^/]+\.webp$/,
+                            urlPattern: /\/assets\/[^/]+\.(?:webp|pack)$/,
                             handler: 'CacheFirst',
                             options: {
                                 cacheName: `bee-letters-${mode}-pictures`,
@@ -116,7 +115,7 @@ export default defineConfig(({ mode, command }) => {
                         },
                         {
                             urlPattern: /\/assets\/voice(?:-mp3)?\/[^/]+\/[^/]+\.(?:webm|mp3)$/,
-                            handler: 'NetworkFirst',
+                            handler: 'StaleWhileRevalidate',
                             options: { rangeRequests: true }
                         },
                         {
@@ -146,16 +145,14 @@ export default defineConfig(({ mode, command }) => {
             }),
             imagetools({
                 defaultDirectives: (url) => {
-                    // The garden is already encoded at its intended size and quality.
-                    if (url.pathname.includes('/images/garden/')) return new URLSearchParams();
+                    // Map artwork is already encoded at its intended size and quality.
+                    if (url.pathname.endsWith('.webp')) return new URLSearchParams();
 
                     // Render at up to twice the in-game size. The shorter
                     // dimension follows the picture's original proportions.
                     const webp = (size, quality) => new URLSearchParams({
                         format: 'webp', quality, w: size, h: size, fit: 'inside', as: 'url'
                     });
-                    if (url.pathname.includes('/images/items/')) return webp('260', '73');
-                    if (url.pathname.includes('/flower/bloom/')) return webp('160', '80');
                     return webp('900', '68');
                 },
             })

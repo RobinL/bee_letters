@@ -2,33 +2,76 @@ import { registerSW } from 'virtual:pwa-register';
 import { setupMobileFullscreen } from './fullscreen.js';
 import { soundPicker } from './scenes/Menu.js';
 import { startMusic, stopMusic } from './music.js';
+import { directPlay, maps } from './maps.js';
+import { preparePictures } from './assets/packs.js';
 import paper from './assets/images/background/flower_background.png';
 
-registerSW({ immediate: true });
+registerSW();
 setupMobileFullscreen();
 document.documentElement.style.setProperty('--paper-texture', 'url("' + paper + '")');
 
 const loading = document.getElementById('loading-status');
-let engine;
-function prepareGame() {
-    return engine ??= import('./play.js').catch(() => { engine = null; });
+
+let current;
+function prepare(letters, settings) {
+    const key = [settings.map, settings.background, ...letters].join('/');
+    if (current?.key === key) return current.ready;
+    const ready = Promise.all([
+        import('./play.js').then(player => player.preparePlayer()),
+        maps[settings.map].load(),
+        preparePictures(settings, letters)
+    ]).then(([player, { default: Landscape }, pictures]) => {
+        if (current?.ready === ready) player.install(pictures);
+        return { player, Landscape };
+    }).catch(error => {
+        if (current?.ready === ready) current = null;
+        throw error;
+    });
+    current = { key, ready };
+    return ready;
 }
 
-const showMenu = soundPicker(async (letters, saved) => {
+// Don't start a map download when someone is still browsing the four
+// places. A first sound, a saved round or a direct link is enough.
+function warm(letters, settings) {
+    if (letters.length) prepare(letters, settings).catch(() => {});
+    else import('./play.js').catch(() => {});
+}
+
+async function start(letters, settings, saved) {
     loading.hidden = false;
-    loading.textContent = 'Growing your garden…';
+    loading.textContent = 'Getting your ' + maps[settings.map].name.toLowerCase() + ' ready…';
     startMusic();
-    const player = await prepareGame();
-    if (player) {
-        player.startRound(letters, showMenu, saved);
-    } else {
+    try {
+        const { player, Landscape } = await prepare(letters, settings);
+        player.startRound(letters, showMenu, saved, { ...settings, Landscape });
+    } catch (error) {
+        console.error(error);
         stopMusic();
-        loading.textContent = 'Couldn’t load the game. Check your connection and try again.';
-        window.setTimeout(() => {
+        loading.textContent = 'Couldn’t load the game. Check your connection.';
+        const actions = document.createElement('div');
+        actions.className = 'loading-actions';
+        const retry = document.createElement('button');
+        retry.textContent = 'Try again';
+        retry.onclick = () => start(letters, settings, saved);
+        const back = document.createElement('button');
+        back.textContent = 'Choose sounds';
+        back.onclick = () => {
             loading.hidden = true;
             showMenu();
-        }, 3000);
+        };
+        actions.append(retry, back);
+        loading.append(actions);
+        retry.focus();
     }
-});
+}
 
-document.getElementById('sounds').addEventListener('pointerdown', prepareGame, { once: true });
+const direct = directPlay(location.search);
+if (direct) {
+    // A link starts a quick round once. Refreshing it later must still
+    // offer Continue, including after switching to another place.
+    const url = new URL(location.href);
+    url.searchParams.delete('play');
+    history.replaceState(history.state, '', url);
+}
+const showMenu = soundPicker(start, warm, direct);

@@ -266,9 +266,9 @@ export function createNursery(scene, offsetX, seed, plan, reducedMotion) {
         }
     }
 
-    function grow(answered) {
+    function grow(answered, instant) {
         goal = answered / total * 9;
-        if (reducedMotion) {
+        if (reducedMotion || instant) {
             life = goal;
             draw();
         }

@@ -1,4 +1,6 @@
 import { Breeze } from './garden/breeze.js';
+import { advanceGrowth } from './garden/growth.js';
+import { painting, releasePainting } from './garden/painting.js';
 
 // Measure each painted silhouette once at quarter scale. A flower stem and
 // a whole tree can share the same patch, but need very different sizes of
@@ -41,11 +43,13 @@ function measure(ctx, part, bough) {
 export function carryPetal(scene, flower, x, y, duration = 810) {
     const petal = scene.add.image(0, 0, flower.bloom.upcoming[0].texture).setScale(0).setDepth(2);
     const trail = scene.add.graphics().setDepth(1);
-    const start = flower.x + flower.radius * 0.8;
+    const portrait = scene.layout.portrait;
+    const start = flower.x + (portrait ? 0 : flower.radius * 0.8);
+    const top = flower.y - (portrait ? flower.radius * 0.8 : 0);
     const size = 36 / petal.height;
-    const lift = Math.min(flower.y, 160);
+    const lift = Math.min(top, 160);
     const atX = t => start + (x - start) * t;
-    const atY = t => flower.y + (y - flower.y) * t - Math.sin(Math.PI * t) * lift;
+    const atY = t => top + (y - top) * t - Math.sin(Math.PI * t) * lift;
     scene.tweens.addCounter({
         from: 0, to: 1, duration, ease: 'Sine.easeInOut',
         onUpdate(tween) {
@@ -73,12 +77,13 @@ export function carryPetal(scene, flower, x, y, duration = 810) {
 // Shared painting and motion for one round. All scenery uses local coordinates
 // to the right of the letter column. Phaser owns the display objects on shutdown.
 export default class Landscape {
-    constructor(scene, offsetX, chooseSeed) {
+    constructor(scene, offsetX, { seed = Math.floor(Math.random() * 4294967296), paintScale = 1,
+        reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches }) {
         this.scene = scene;
         this.offsetX = offsetX;
-        this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        this.seed = Math.floor(Math.random() * 4294967296);
-        if (chooseSeed) this.seed = chooseSeed(this.seed);
+        this.reducedMotion = reducedMotion;
+        this.seed = seed;
+        this.paintScale = paintScale;
         this.answered = 0;
         this.textures = [];
         this.growing = [];
@@ -94,10 +99,12 @@ export default class Landscape {
     layer(group, part, bough = false) {
         const { left, top, width, height } = part.bounds ?? measure(this.sample, part, bough);
         const key = `landscape-patch-${this.textures.length}`;
-        const texture = this.scene.textures.createCanvas(key, width, height);
+        const scale = this.paintScale;
+        const texture = painting(this.scene.textures, key, width, height, scale);
         this.textures.push(key);
         const image = this.scene.add.image(part.x, part.y, key)
-            .setDisplayOrigin(part.x - left, part.y - top);
+            .setDisplayOrigin((part.x - left) * scale, (part.y - top) * scale)
+            .setScale(1 / scale);
         group.add(image);
         const ctx = texture.context;
         ctx.translate(-left, -top);
@@ -114,22 +121,16 @@ export default class Landscape {
         };
     }
 
-    update(delta) {
+    update(delta, growthDelta = delta) {
         this.breeze?.update(delta, this.scene.input);
-        for (let i = this.growing.length - 1; i >= 0; i--) {
-            const patch = this.growing[i];
-            patch.elapsed += delta;
-            if (patch.elapsed < patch.nextFrame) continue;
-            const t = Math.min(1, patch.elapsed / patch.duration);
-            patch.render(t);
-            patch.nextFrame = patch.elapsed + 1000 / 30;
-            if (t === 1) this.growing.splice(i, 1);
-        }
+        const compact = this.paintScale < 1;
+        advanceGrowth(this.growing, growthDelta, delta, 1000 / (compact ? 24 : 30), compact ? 6 : 9);
     }
 
     destroy() {
         this.breeze = null;
         this.growing.length = 0;
-        this.textures.forEach(key => this.scene.textures.remove(key));
+        this.textures.forEach(key => releasePainting(this.scene.textures, key));
+        this.sample.canvas.width = 1;
     }
 }

@@ -8,15 +8,29 @@ export const HEIGHT = 768;
 // Horizontal jitter is bounded so even the widest pulses cannot touch.
 export const BUBBLE_RADIUS = 76;
 
-export function bubblePosition({ minX, maxX, minY, maxY }, items, random = Math.random) {
+export function bubblePosition({ minX, maxX, minY, maxY }, items, random = Math.random, radius = BUBBLE_RADIUS) {
     const step = (maxX - minX) / 4;
-    const jitter = (step - 2 * BUBBLE_RADIUS * 1.05) / 2;
+    const jitter = (step - 2 * radius * 1.05) / 2;
     const free = [0, 1, 2, 3, 4].filter(index =>
         items.every(item => Math.round((item.originalX - minX) / step) !== index));
     const slot = free[Math.floor(random() * free.length)];
     const left = Math.max(minX, minX + step * slot - jitter);
     const right = Math.min(maxX, minX + step * slot + jitter);
     return { x: left + random() * (right - left), y: minY + random() * (maxY - minY) };
+}
+
+// Reserve the same five positions through resizes and saved rounds. Allow
+// room for the largest landscape pictures (146 rather than 130 pixels).
+export function bubbleSlots(seed) {
+    const random = randomStream(seed ^ 0x8723bc51);
+    const radius = BUBBLE_RADIUS * 146 / 130;
+    const bounds = { minX: 256, maxX: WIDTH - 256, minY: 322, maxY: 470 };
+    const items = [];
+    return Array.from({ length: 5 }, () => {
+        const { x, y } = bubblePosition(bounds, items, random, radius);
+        items.push({ originalX: x });
+        return { x, y, radius };
+    });
 }
 
 // The drifting pearl picks up an accent from this reef's palette.

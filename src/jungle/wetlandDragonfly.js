@@ -122,7 +122,8 @@ function perch(group, layers, { stems, roost }, offsetX) {
     const matrix = image.getLocalTransformMatrix(), parent = group.getLocalTransformMatrix();
     const point = {};
     return () => {
-        image.getWorldTransformMatrix(matrix, parent).transformPoint(roost.x - image.x, roost.y - image.y, point);
+        image.getWorldTransformMatrix(matrix, parent).transformPoint(
+            (roost.x - image.x) / image.scaleX, (roost.y - image.y) / image.scaleY, point);
         return { x: point.x - offsetX, y: point.y };
     };
 }

@@ -1,15 +1,14 @@
 import Phaser from 'phaser';
 import { arrangePetals, BLOOM_STYLES } from '../flowerBloom.js';
-import { loadGardenArt } from '../garden/assets.js';
-import Garden from '../garden/Garden.js';
+import { preparePictures, installPictures } from '../assets/packs.js';
 import { copyBloom } from '../garden/plants.js';
 import { ENDINGS, GARDEN_HEIGHT, GARDEN_WIDTH, gardenRandom } from '../garden/planting.js';
-import { ENDING_TIME } from '../garden/endings.js';
 import { fitCamera, surface, watchSize } from '../display.js';
 import { painting, releasePainting } from '../garden/painting.js';
 import { explore, prompts } from '../garden/explore.js';
 import { gardenDeck, places, placeFor, seedIn } from '../garden/places.js';
-import { nextVariant, variations } from '../garden/variations.js';
+
+let Garden, ENDING_TIME, nextVariant, variations;
 
 const chapters = ['borders', ...ENDINGS];
 const buttons = Array.from(document.querySelectorAll('[data-chapter]'));
@@ -57,34 +56,10 @@ class Tour extends Phaser.Scene {
         }
     }
 
-    preload() {
-        this.failed = false;
-        this.load.on('loaderror', () => { this.failed = true; });
-        this.load.on('progress', fraction => {
-            loading.textContent = 'Planting seeds… ' + Math.round(fraction * 100) + '%';
-        });
-        loadGardenArt(this.load);
-    }
-
     create() {
-        if (this.failed) {
-            if (!this.retrying) {
-                this.retrying = true;
-                loading.textContent = 'Trying to load the missing pictures…';
-                this.time.delayedCall(700, () => this.scene.restart());
-                return;
-            }
-            const retry = document.createElement('button');
-            retry.textContent = 'Try again';
-            retry.onclick = () => {
-                this.retrying = false;
-                this.scene.restart();
-            };
-            loading.textContent = 'A few pictures are missing.';
-            loading.append(retry);
-            return;
-        }
         if (!loading.hidden) {
+            installPictures(this.textures, this.registry.get('pictures'));
+            this.registry.remove('pictures');
             loading.hidden = true;
             document.querySelectorAll('button').forEach(button => button.disabled = false);
             for (const button of buttons) {
@@ -263,7 +238,7 @@ class Tour extends Phaser.Scene {
     }
 
     update(_, delta) {
-        if (this.paused || this.failed) return;
+        if (this.paused) return;
         // Keep the tour short on slower devices. The smoothed physics step
         // can discard time while many stems unfurl in the same frame.
         const elapsedFrame = Math.min(150, this.game.loop.rawDelta || delta);
@@ -297,13 +272,32 @@ class Tour extends Phaser.Scene {
     }
 }
 
-new Phaser.Game({
-    type: Phaser.CANVAS,
-    parent: stage,
-    width: GARDEN_WIDTH,
-    height: GARDEN_HEIGHT,
-    audio: { noAudio: true },
-    backgroundColor: '#f6f1dc',
-    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    scene: [Tour]
-});
+async function launch() {
+    let images;
+    try {
+        [images, { default: Garden, ENDING_TIME, nextVariant, variations }] = await Promise.all([
+            preparePictures({ map: 'garden' }, []),
+            import('../garden/Garden.js')
+        ]);
+    } catch {
+        loading.textContent = 'A few pictures are missing. ';
+        const retry = document.createElement('button');
+        retry.textContent = 'Try again';
+        retry.onclick = launch;
+        loading.append(retry);
+        return;
+    }
+    new Phaser.Game({
+        type: Phaser.CANVAS,
+        parent: stage,
+        width: GARDEN_WIDTH,
+        height: GARDEN_HEIGHT,
+        audio: { noAudio: true },
+        backgroundColor: '#f6f1dc',
+        scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+        callbacks: { preBoot: game => game.registry.set('pictures', images) },
+        scene: [Tour]
+    });
+}
+
+launch();

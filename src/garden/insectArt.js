@@ -104,13 +104,29 @@ function peacock({ frame, pen, spot, wash }) {
     pen('M10 19L12 19M21 6L22 8M19 0L20 -1M25 -20L26 -20', null, '#f7dcaa', 1.4);
 }
 
+// The vegetable patch pairs this pale wing with the common butterfly body.
+function cabbageWhite(ctx, frame, pen, spot) {
+    frame('white-wing');
+    const cream = ctx.createLinearGradient(6, 16, 14, -16);
+    cream.addColorStop(0, '#e3db97');
+    cream.addColorStop(0.66, '#fffeef');
+    cream.addColorStop(1, '#f1ecd5');
+    pen('M1 3Q16 -7 20 4C23 14 6 24 1 8Z', cream);
+    pen('M1 4C2 -9 19 -22 26 -18Q30 -15 25 -4Q22 4 1 4Z', cream);
+    pen('M17 -17Q23 -21 26 -18Q29 -15 26 -7Q25 -15 17 -17', INK);
+    pen('M2 3Q11 -5 22 -15M10 -5L25 -6M3 4Q11 6 13 15', null, '#837e644e', 0.8);
+    spot(16, -7, 2.2);
+    spot(12, 0, 1.6);
+}
+
 // Paint the parts once at double resolution. Each wing pivots around the
 // centre of its frame, so a flutter only needs to move two small images.
 export function paintAtlas(textures, species) {
     const size = 128;
     const painters = { bumblebee, hoverfly, peacock, elephantMoth, gardenTiger, marbledWhite, silverY, swallowtail };
     const insects = species.map(kind => painters[kind]).filter(Boolean);
-    const columns = Math.ceil((7 + WINGS.length + seedFrames + 2 * insects.length) / 2);
+    const white = species.includes('cabbageWhite');
+    const columns = Math.ceil((7 + WINGS.length + seedFrames + 2 * insects.length + Number(white)) / 2);
     const atlas = painting(textures, ATLAS, size * columns, size * 2);
     const ctx = atlas.context;
     let slot = 0;
@@ -217,6 +233,7 @@ export function paintAtlas(textures, species) {
         spot(14, 9, 1.3);
         spot(12, -9, 1.4, '#ffffffae');
     });
+    if (white) cabbageWhite(ctx, frame, pen, spot);
     frame('tongue');
     pen('M-0.9 0C-0.6 8 4 14 0 24C5 14 1.4 8 0.9 0Z', INK, INK, 0.85);
     for (const paint of insects) paint({ frame, pen, spot, wash });

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createFrond } from './current.js';
 
-function colony(species, webgl = true) {
+function colony(species, webgl = true, scale = 1) {
     const vertices = [];
     const mesh = {
         setDepth() { return this; }, setScale() { return this; }, setOrtho() {}, addFace() {},
@@ -14,12 +14,26 @@ function colony(species, webgl = true) {
     };
     const scene = { sys: { game: { renderer: { gl: webgl } } }, add: { mesh: () => mesh } };
     const image = {
-        width: 124, height: 144, destroy() {},
+        width: 124 * scale, height: 144 * scale, destroy() {},
         texture: { key: 'patch', getSourceImage() { return this; } }
     };
-    const move = createFrond(scene, image, { species, x: 320, y: 670, seed: 73 });
+    const move = createFrond(scene, image, { species, x: 320, y: 670, seed: 73 }, scale);
     return { vertices, move, image };
 }
+
+test('compact paintings keep their root and cropped edges in the same world coordinates', () => {
+    const full = colony('fan');
+    const phone = colony('fan', true, 0.75);
+    full.move(1, 33, 0.4);
+    phone.move(1, 33, 0.4);
+    phone.vertices.forEach(({ x, y, u, v }, i) => {
+        const expected = full.vertices[i];
+        assert.ok(Math.abs(x / 0.75 - expected.x) < 1e-6);
+        assert.ok(Math.abs(y / 0.75 - expected.y) < 1e-6);
+        assert.equal(u, expected.u);
+        assert.equal(v, expected.v);
+    });
+});
 
 test('roots stay fixed and each strand keeps its painted length under a wake', () => {
     for (const kind of ['fan', 'anemone', 'kelp', 'ribbons']) {

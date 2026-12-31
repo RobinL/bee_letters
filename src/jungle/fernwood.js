@@ -96,7 +96,7 @@ export function createFernwood(landscape) {
             }
         });
         layer.render(1);
-        return layer.image.setScale(2);
+        return layer.image.setScale(2 / landscape.paintScale);
     });
     return (t, dusk) => {
         layers[0].setX(2 * Math.sin(t * 0.48)).setAlpha(0.59 + dusk * 0.24);

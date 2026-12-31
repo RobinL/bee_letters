@@ -4,6 +4,18 @@ import { createShoals } from './shoals.js';
 import { createMigrations } from './migrations.js';
 import { WIDTH, BUBBLE_RADIUS } from './layout.js';
 
+test('saved fish are immediately visible, then the next match recruits normally', () => {
+    const s = createShoals(88);
+    for (let i = 1; i <= 9; i++) s.grow(i / 10, [], true);
+    assert.ok(s.fish.every(f => f.arrival === 1));
+    const count = s.fish.length;
+    s.grow(1);
+    assert.ok(s.fish.length > count);
+    assert.ok(s.fish.slice(count).every(f => f.arrival <= 0));
+    for (let i = 0; i < 40; i++) s.update(50);
+    assert.ok(s.fish.every(f => f.arrival === 1));
+});
+
 test('the same seed gives the same fish and swimming at different frame rates', () => {
     const simulate = (seed, fps) => {
         const shoals = createShoals(seed);

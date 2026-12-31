@@ -4,6 +4,7 @@ import { WIDTH } from './layout.js';
 import { randomStream } from './random.js';
 import { createMigrations } from './migrations.js';
 import { createShoals } from './shoals.js';
+import { releasePainting } from '../garden/painting.js';
 
 const arrivals = [0.06, 0.22, 0.37, 0.52, 0.68, 0.8, 0.92];
 
@@ -41,17 +42,17 @@ export function createWildlife(scene, offsetX, seed, reducedMotion) {
     }
     drawBackground();
 
-    function grow(progress, pictures) {
-        shoals.grow(progress, pictures);
+    function grow(progress, pictures, instant) {
+        shoals.grow(progress, pictures, instant);
         migrations.grow(progress);
-        if (reducedMotion) drawBackground();
+        if (reducedMotion || instant) drawBackground();
     }
 
     // Individual territorial fish settle near their coral. Reserve a short
     // stretch of reef for each and keep away from the picture bubbles.
     const families = ['clown', 'butterfly', 'tang', 'parrot', 'longnose'];
     const first = Math.floor(random() * families.length);
-    function visit(patch, progress) {
+    function visit(patch, progress, instant) {
         const index = residents.length;
         if (index === arrivals.length || progress < arrivals[index]) return;
         const side = patch.y < 599;
@@ -65,7 +66,7 @@ export function createWildlife(scene, offsetX, seed, reducedMotion) {
             const horse = scene.add.image(offsetX + x, y, artKey('seahorse'))
                 .setOrigin(0.5, 0.92).setFlipX(x > WIDTH / 2).setDepth(-2.6);
             const size = 73 / horse.height;
-            let age = 0;
+            let age = instant && !reducedMotion ? 1 : 0;
             function swim(dt) {
                 age += dt;
                 horse.setScale(size * (reducedMotion ? 1 : Math.min(1, age * 1.6)));
@@ -81,7 +82,7 @@ export function createWildlife(scene, offsetX, seed, reducedMotion) {
         const phase = range(0, Math.PI * 2);
         const pace = range(0.37, 0.65);
         const size = range(66, 86);
-        let age = 0;
+        let age = instant && !reducedMotion ? 1 : 0;
         function swim(dt) {
             age += dt;
             const t = phase + pace * age;
@@ -95,13 +96,13 @@ export function createWildlife(scene, offsetX, seed, reducedMotion) {
         residents.push({ x, y, swim });
     }
 
-    function finish(kind) {
+    function finish(kind, instant) {
         shoals.finish();
         const direction = random() < 0.5 ? 1 : -1;
         const pace = kind === 'whaleShark' ? 0.16 : 0.2;
         const size = kind === 'turtle' ? 310 : 370;
         const pose = create(kind, -2);
-        let age = 0;
+        let age = instant && !reducedMotion ? 1 : 0;
         guest = { width: size, height: kind === 'manta' ? 234 : 196, swim(dt) {
             age += dt;
             const t = pace * age;
@@ -129,7 +130,7 @@ export function createWildlife(scene, offsetX, seed, reducedMotion) {
         poses.clear();
         residents.length = 0;
         guest = null;
-        for (const { key } of rigs.values()) scene.textures.remove(key);
+        for (const { key } of rigs.values()) releasePainting(scene.textures, key);
         rigs.clear();
     }
 

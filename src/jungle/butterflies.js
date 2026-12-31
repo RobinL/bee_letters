@@ -253,9 +253,9 @@ export function createButterflies(scene, offsetX, seed, plan, reducedMotion) {
         }
     }
 
-    function grow(answered) {
+    function grow(answered, instant) {
         goal = answered === total ? 10 : answered * 8.1 / total;
-        if (reducedMotion) {
+        if (reducedMotion || instant) {
             life = goal;
             age = goal === 10 ? portraitAge(butterflies) : 0;
             metamorphosis();

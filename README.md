@@ -1,21 +1,24 @@
 # Bee Letters
 
-Choose three sounds, a place and a round length. Tap each sound to hear it. A small flower marks a selection and tapping it again removes it. The picker remembers your three sounds during this visit so you can change places. **Clear** lets you start a fresh set.
+Choose **Garden** (the default), **Coral reef**, **Veg patch** or **Jungle**, then pick three sounds. Each sound plays as you select it. Tap a selected sound again to remove it or press × to clear the selection. You can switch places without losing the sounds you picked.
 
-Drag a picture onto its flower, or tap the picture and then the flower. A picture can belong to more than one sound. Tap a flower with no picture selected to hear its sound. After two misses on the same picture, follow the bee.
+Drag a picture onto a matching flower or shell. You can also tap a picture and then its matching sound. Some pictures match more than one sound. Tap an empty target to hear its sound. After two misses, follow the bee.
 
 | Place | Where to find the pictures | What to watch for |
 | --- | --- | --- |
-| Amazon river | Drifting logs | Eggs hatch in a woven nest above the water |
-| Forest creek | Flowering lily pads | Tadpoles grow legs and hop between leaves |
-| Deep canopy | Hanging leaf baskets | A caterpillar pupates and a flight of butterflies emerges |
-| Garden | The cottage lawn | Flowers and trees grow around the cottage |
+| Garden | On the lawn | Creepers and flowers followed by a pond, a blossom tree, an orchard or a windmill |
+| Coral reef | Inside bubbles | Swimming fish, growing coral and a large visitor at the end |
+| Veg patch | Between the beds | Vegetables ripen for picking. Tap the basket to gather the harvest |
+| Jungle · Amazon river | Drifting logs | Eggs hatch in a woven nest above the water |
+| Jungle · Forest creek | Flowering lily pads | Tadpoles grow legs and hop between leaves |
+| Jungle · Deep canopy | Hanging baskets | A caterpillar pupates and butterflies emerge |
 
-**9 pictures** gives each sound a turn and favours new words on replay. **All pictures** plays the complete set for your three sounds. Append `?play=jungle`, `?play=creek`, `?play=canopy` or `?play=garden` to the game URL to go straight into a short round with s, a and t.
+**All pictures** plays the complete set for your three sounds. **9 pictures** gives each sound a turn and favours new words on replay. Append `?play=garden`, `?play=reef`, `?play=patch`, `?play=jungle`, `?play=creek` or `?play=canopy` to the game URL to start a short round with s, a and t. **Garden tour** opens the four Garden endings and their variations.
 
-- Tap the music note to mute or restore the music. The spoken sounds stay audible.
-- Hold the arrow to leave a round early. After the last match, **Back** returns to the picker and **Again** grows a new landscape with the same sounds.
-- On a phone, turn the screen sideways for larger pictures. The game follows the device’s reduced motion setting when a round starts.
+- Use the speaker to mute the music. The spoken sounds stay audible.
+- The arrow returns to the picker. If you reload a tab during play, choose **Continue** to resume your last match.
+- After the last match, zoom in, save a postcard or press **Play again** to grow a new landscape.
+- On a phone, play upright with a picture tray or turn sideways to find pictures within the scene. The game follows the device’s reduced motion setting when a round starts.
 
 ## Explore a finished jungle
 
@@ -34,11 +37,14 @@ Use a recent Node.js release (tested with Node 24). Install the pinned dependenc
 | `npm run dev` | Start Vite at `/bee_letters/` with the picture catalogue at `/bee_letters/catalogue/` |
 | `npm test` | Run the Node test suite |
 | `npm run build` | Build the website and service worker in `dist/` |
+| `npm run test:phone` | Check the built picker, four places, replay and tour with Playwright Chromium. Set `CHROMIUM_PATH` for a system browser |
 | `npm run preview` | Serve the built site locally |
 | `npm run build:offline` | Write `dist/bee-letters.html` with all four places, the font, pictures and audio embedded |
 
 Open the offline file in a browser that permits local HTML games. It makes no network requests. Copy it out of `dist/` before the next website build, which replaces that directory.
 
-Vite rebuilds `src/generated/letterManifest.json` from the pictures in `src/assets/images/items/` and recordings in `public/assets/voice/`. When changing speech, refresh that manifest and run `python3 scripts/build_voice_banks.py` with FFmpeg installed. Commit the updated MP3s and `src/generated/voiceBanks.json` together. Browsers with WebM use individual clips. Other supported devices play the same speech from timed sections of one MP3 per sound group.
+Vite rebuilds `src/generated/letterManifest.json` from the pictures in `src/assets/images/items/` and recordings in `public/assets/voice/`. When changing speech, refresh that manifest and run `python3 scripts/build_voice_banks.py` with FFmpeg installed. Commit the updated MP3s and `src/generated/voiceBanks.json` together. Web Audio plays words from one MP3 per sound group with individual MP3 and WebM fallbacks.
+
+Vite uses `scripts/artPacks.mjs` to group WebP images by map, jungle habitat and sound. The native picker uses four small previews. Phaser loads separately and prepares the selected paintings and words while you choose the sounds. Speech loads independently of the first frame. The catalogue reuses the same word packs as you scroll. Generated packs live under `src/generated/packs/` and are excluded from Git.
 
 See [the jungle implementation notes](src/jungle/README.md) for the procedural layout, wildlife and browser checks.

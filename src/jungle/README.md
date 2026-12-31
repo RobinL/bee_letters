@@ -12,7 +12,7 @@
 8. Pass a rain shower over the river and let the sun set. Check the first crossing, night lighting and the switch back to day.
 9. Write the selected sounds in fireflies. Trace a loop and a dotted i with separate touches and check that the word and sound recordings never overlap.
 10. Leave during growth, play a fresh round, and check the original garden. Run `npm test`, `npm run build` and `npm run build:offline`.
-11. Open each play link from the [main README](../../README.md) in a fresh tab. Check that the game loads only the chosen background, nine pictures and the matching voices. Play again and check for nine different starter words.
+11. Open each play link from the [main README](../../README.md) in a fresh tab. Check that the game loads only the chosen background, the three sound packs and the matching voices. Play again and check for nine different starter words.
 12. Lift a lily pad’s picture from the rim and a basket’s picture from the weave. Release over a wrong answer. Check that each picture meets its moving support on the return journey.
 13. Compare the egg, tadpole and frog stages with the caterpillar, chrysalis and butterfly stages. Check that a tap on the completed creek calls the fish, and a tap in the glade calls the butterflies.
 14. Try **Back**, change only the place and start again. Check all three sounds are unchanged, then use **Clear** and try a full round with new sounds. Repeat with reduced motion.
@@ -23,7 +23,7 @@ Run `planJungle(numberOfPictures, seed, background)` with `river`, `creek` or `c
 
 The three 1344 × 768 paintings and 49 WebP cutouts in `src/assets/images/jungle` were made with the built-in image generator. Each background stays fixed. The game draws and animates the changing vegetation, lighting and wildlife around it.
 
-The season in `seasons.js` connects the width of the canopy opening, the dominant plants, the light and the timing of the rain. Each place remembers its previous seed in the Phaser registry to avoid consecutive rounds with the same season. Macaws, egrets or parakeets cross in a seeded formation. A clearing sky can bring them back after the shower.
+The season in `seasons.js` connects the width of the canopy opening, the dominant plants, the light and the timing of the rain. Jungle uses the round seed unchanged. On resume, `restoreMatch` rebuilds the completed plants, growth stages and vine in answer order without replaying the petal flights or rain. Macaws, egrets or parakeets cross in a seeded formation. A clearing sky can bring them back after the shower.
 
 ### Forest creek
 
@@ -54,7 +54,9 @@ The tanager family lives in a woven nest on a reserved branch. The number of mat
 
 ## Rendering and movement
 
-The shared `Landscape` renderer measures each layer and caches its painting as a Phaser texture. The breeze rotates mature fronds, stems and hanging sprays about their own pivots. Reduced motion draws the complete plants and a still view of the river at each stage.
+The `Landscape` renderer measures each layer during the petal flight and caches its painting as a Phaser texture. The breeze rotates mature fronds, stems and hanging sprays about their own pivots. Reduced motion draws the complete plants and a still view of the river at each stage.
+
+In portrait, the pictures sit on the paper below the scene and the vine runs left to right. Rotate the phone to bring back the same passengers on their logs, lily pads or baskets. At the end of the round, try tapping and sliding along the vine in both orientations. In the close view, drag to pan, or tap an animal or the sky. Return to the full view to trace a letter.
 
 ## Floating pictures and wildlife
 
@@ -72,4 +74,4 @@ Run `node --test --test-isolation=none` for individual test names and `npm run b
 
 ## Adding a map
 
-Register its preview art and landscape class in `src/maps.js` and include its artwork folder in the Vite configuration. The menu loads the preview textures first. The preloader reuses them when it loads the rest of the selected map. The game calls `grow(flower, picture)` once per correct answer, `update(delta)` each frame and `destroy()` on shutdown.
+Add the illustrated choice in `index.html`, its lazy loader in `src/maps.js` and its paintings in `scripts/artPacks.mjs`. The picker requests the scene artwork when the player chooses a sound. The game calls `grow(flower, picture)` once per correct answer, `update(delta)` each frame and `destroy()` on shutdown.

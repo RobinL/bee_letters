@@ -2,7 +2,7 @@
 
 ## Implementation and verification plan
 
-1. Give the menu two illustrated map choices. Select three sounds and check that either map starts with the same set of pictures.
+1. Select three sounds and check that the reef uses the same picture pool as the other maps.
 2. Plan the reef from a round seed. Check the clear water around the five picture slots, the controls, and the number of rewards for every possible round length.
 3. Paint the water, distant reefs and rocky shelves from the same plan. Check the open channel on several seeds before any matches.
 4. Put the letters in shells. Try a wrong match and then a correct one. Only the correct match should recolour the shell, send a pearl to the reef and start a colony.
@@ -12,7 +12,7 @@
 
 ## How a round works
 
-Choose **Coral reef** or **Garden** on the sound picker. The first visit selects the reef. The Phaser registry remembers the choice between rounds until the page reloads. Both maps use the same picture pool, phonics matches, recordings and music.
+Choose **Coral reef** and select three sounds. Drag a picture bubble to a matching shell or tap the bubble and then the shell. In portrait orientation the bubbles and shells move below the reef. Turning the screen back restores each bubble to its original place in the water.
 
 To reproduce a layout, call `planReef(numberOfDistinctPictures, seed)` in `layout.js`. The planner chooses one of eight combinations of corals and colours. It builds the wall and the foreground ridge before allocating the rewards. The same plan positions the rocks under the growing colonies. A separate random stream for each colony keeps its shape independent of animation speed. Five loosely spaced slots reserve room for the pulsing picture bubbles.
 

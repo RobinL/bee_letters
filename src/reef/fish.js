@@ -1,4 +1,5 @@
 import { artKey } from './art.js';
+import { painting as makePainting } from '../garden/painting.js';
 
 const TAU = Math.PI * 2;
 const residents = new Set(['clown', 'butterfly', 'tang', 'parrot', 'longnose']);
@@ -197,7 +198,7 @@ export function makeRig(scene, species) {
     const padY = mesh ? 1 : Math.ceil(height * 0.24) + 1;
     const w = width + padX * 2, h = height + padY * 2;
     const key = 'reef-rig-' + species;
-    const texture = scene.textures.createCanvas(key, w * 4, h * (mesh ? 2 : 6));
+    const texture = makePainting(scene.textures, key, w * 4, h * (mesh ? 2 : 6));
     const ctx = texture.context;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(source, 0, 0, width, height);
@@ -207,7 +208,7 @@ export function makeRig(scene, species) {
     function frame(name) {
         const left = next % 4 * w;
         const top = Math.floor(next / 4) * h;
-        texture.add(name, 0, left, top, w, h);
+        texture.texture.add(name, 0, left, top, w, h);
         next++;
         const base = left + padX + (top + padY) * atlas.width;
         return (x, y, u, v) => sample(atlas.data, 4 * (base + y * atlas.width + x), painting, u, v);

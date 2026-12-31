@@ -41,7 +41,7 @@ test('a single shared texture holds the light, leaving the blue water and unlit 
         scene, plan: { seed: 2 }, offsetX: 0,
         canvas: () => ({
             context: { createImageData: rgba, putImageData() { writes++; } },
-            add() { frames++; }, refresh() { writes++; }
+            texture: { add() { frames++; } }, refresh() { writes++; }
         })
     }, { getImageData: () => water, putImageData() { writes++; } });
     assert.equal(frames, 8);

@@ -9,6 +9,7 @@
     "dev": "vite",
     "build": "vite build",
     "build:next": "vite build --mode next",
+    "build:offline": "node scripts/offline.mjs",
     "deploy:next": "npm run build:next && gh-pages -d dist -e next",
     "preview": "vite preview",
     "predeploy": "npm run build",
@@ -21,6 +22,7 @@
   "devDependencies": {
     "gh-pages": "^6.2.0",
     "playwright": "^1.66.1",
+    "sharp": "^0.34.5",
     "vite": "npm:rolldown-vite@7.2.5",
     "vite-imagetools": "^9.0.2",
     "vite-plugin-pwa": "^0.21.2"

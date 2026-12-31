@@ -10,9 +10,11 @@ export function sow(scene, flower, x, y, species) {
     seed.fillStyle(pea ? 0x9eb248 : bean ? 0xb06076 : 0xf5d78b).fillEllipse(0, 0, rx * 2, 15);
     seed.fillStyle(0xfff9c6).fillEllipse(-3, -3, 7, 3);
     seed.fillStyle(0x996432, 0.7).fillEllipse(4, 3, 6, 2);
-    const sx = flower.x + flower.radius * 0.75;
+    const portrait = scene.layout?.portrait;
+    const sx = flower.x + (portrait ? 0 : flower.radius * 0.75);
+    const sy = flower.y - (portrait ? flower.radius * 0.75 : 0);
     const atX = t => sx + (x - sx) * t;
-    const atY = t => flower.y + (y - flower.y) * t - Math.sin(t * Math.PI) * Math.min(flower.y * 0.7, 195);
+    const atY = t => sy + (y - sy) * t - Math.sin(t * Math.PI) * Math.min(sy * 0.7, 195);
     scene.tweens.addCounter({
         from: 0, to: 1, duration: 1040,
         onUpdate(tween) {

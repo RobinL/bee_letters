@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import manifest from '../generated/letterManifest.json' with { type: 'json' };
-import { WIDTH, HEIGHT, BUBBLE_RADIUS, bubblePosition, planReef } from './layout.js';
+import { WIDTH, HEIGHT, BUBBLE_RADIUS, bubblePosition, bubbleSlots, planReef } from './layout.js';
 import { randomStream } from './random.js';
 
 // A picture shared between two sounds is only dragged once.
@@ -16,6 +16,22 @@ for (let i = 0; i < groups.length; i++) {
 }
 
 const seeds = Array.from({ length: 64 }, (_, i) => Math.round(i * 0xffffffff / 63));
+
+test('phone-sized bubbles keep five stable, separate slots across restores', () => {
+    for (const seed of seeds) {
+        const slots = bubbleSlots(seed);
+        assert.equal(slots.length, 5);
+        assert.deepEqual(slots, bubbleSlots(seed));
+        const radius = BUBBLE_RADIUS * 146 / 130 * 1.05;
+        for (const p of slots) {
+            assert.ok(p.x - radius > 163 && p.x + radius < WIDTH - 163);
+            assert.ok(p.y - radius > 230 && p.y + radius < 561);
+            for (const q of slots) {
+                if (p !== q) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) >= 2 * radius);
+            }
+        }
+    }
+});
 
 test('each distinct picture earns growth, with a prominent first reward', () => {
     for (const size of sizes) {

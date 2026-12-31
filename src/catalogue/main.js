@@ -1,7 +1,7 @@
 import '@fontsource/andika/latin-400.css';
 import '@fontsource/andika/latin-700.css';
 import { LETTER_ITEMS, LETTER_ITEM_VOICES, PHONICS_PATTERN_ORDER } from '../config.js';
-import { getItemImageUrl } from '../assets/itemAssets.js';
+import { readPack } from '../assets/packs.js';
 
 const root = document.getElementById('catalogue-root');
 
@@ -110,7 +110,6 @@ function createBackgroundSelector() {
 
 function createItemCard(letter, itemName) {
     const playable = hasVoice(letter, itemName);
-    const imageUrl = getItemImageUrl(letter, itemName);
 
     const card = document.createElement('button');
     card.type = 'button';
@@ -121,9 +120,7 @@ function createItemCard(letter, itemName) {
     const img = document.createElement('img');
     img.className = 'item-image';
     img.alt = formatItemLabel(itemName);
-    img.loading = 'lazy';
-    img.decoding = 'async';
-    img.src = imageUrl;
+    img.dataset.key = letter + '_' + itemName;
 
     const imageWrap = document.createElement('div');
     imageWrap.className = 'item-image-wrap';
@@ -148,9 +145,41 @@ function createItemCard(letter, itemName) {
     return card;
 }
 
+// The catalogue and the game share one set of drawings. Fetch a sound
+// group as it approaches the viewport, including the section just below.
+const observer = new IntersectionObserver(entries => {
+    for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        observer.unobserve(target);
+        fillPictures(target);
+    }
+}, { rootMargin: '600px' });
+
+async function fillPictures(section) {
+    try {
+        const images = new Map(await readPack('words-' + section.dataset.letter));
+        for (const placeholder of section.querySelectorAll('img')) {
+            const image = images.get(placeholder.dataset.key);
+            image.alt = placeholder.alt;
+            image.className = placeholder.className;
+            placeholder.replaceWith(image);
+        }
+    } catch {
+        const retry = document.createElement('button');
+        retry.textContent = 'Reload pictures';
+        retry.onclick = () => {
+            retry.remove();
+            fillPictures(section);
+        };
+        section.querySelector('h2').append(' ', retry);
+    }
+}
+
 function createLetterSection(letter) {
     const section = document.createElement('section');
     section.className = 'letter-section';
+    section.dataset.letter = letter;
+    observer.observe(section);
 
     const heading = document.createElement('h2');
     heading.className = 'letter-heading';

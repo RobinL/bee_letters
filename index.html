@@ -35,10 +35,30 @@
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
                     </a>
                 </header>
+                <div id="places" role="group" aria-label="Choose a place to play">
+                    <button data-map="garden" aria-pressed="true"><img alt="" src="/src/assets/images/maps/garden.webp">Garden</button>
+                    <button data-map="reef" aria-pressed="false"><img alt="" src="/src/assets/images/maps/reef.webp">Coral reef</button>
+                    <button data-map="patch" aria-pressed="false"><img alt="" src="/src/assets/images/maps/patch.webp">Veg patch</button>
+                    <button data-map="jungle" aria-pressed="false"><img alt="" src="/src/assets/images/maps/jungle.webp">Jungle</button>
+                </div>
+                <div id="options">
+                    <select id="length" aria-label="Round length">
+                        <option value="all">All pictures</option>
+                        <option value="quick">9 pictures</option>
+                    </select>
+                    <select id="habitat" aria-label="Jungle habitat" hidden>
+                        <option value="river">Amazon river</option>
+                        <option value="creek">Forest creek</option>
+                        <option value="canopy">Deep canopy</option>
+                    </select>
+                </div>
                 <h2 id="pick-title">Pick three sounds</h2>
                 <div id="sounds" role="group" aria-labelledby="pick-title"></div>
                 <div class="picker-bottom">
                     <div id="choices" aria-hidden="true"><span></span><span></span><span></span></div>
+                    <button id="clear" aria-label="Clear sounds" title="Clear sounds" hidden>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+                    </button>
                     <button id="start" disabled><span>Start game</span>
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
                     </button>

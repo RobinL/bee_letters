@@ -1,4 +1,5 @@
-import { paintWildlifeAtlas } from '../garden/wildlife.js';
+import { ATLAS, paintAtlas } from '../garden/insectArt.js';
+import { releasePainting } from '../garden/painting.js';
 import { GARDEN_HEIGHT, GARDEN_WIDTH } from '../garden/planting.js';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -10,8 +11,8 @@ function sameBed(a, b) {
 }
 
 export function createVisitors(scene, offsetX, random) {
-    const atlas = paintWildlifeAtlas(scene.textures);
-    const image = key => scene.add.image(0, 0, atlas, key);
+    paintAtlas(scene.textures, ['cabbageWhite']);
+    const image = key => scene.add.image(0, 0, ATLAS, key);
     const choose = list => list[Math.floor(random() * list.length)];
     const visitors = ['ladybird', 'bee', 'butterfly'].map((kind, i) => {
         const group = scene.add.container(0, 0, [image(kind)]).setDepth(-2).setVisible(false);
@@ -63,7 +64,8 @@ export function createVisitors(scene, offsetX, random) {
         const x = v.from.x + (v.to.x - v.from.x) * blend;
         const y = v.from.y + (v.to.y - v.from.y) * blend;
         // A nearby touch lifts the insect briefly without intercepting the drag.
-        const reach = pointer ? Math.max(0, 1 - Math.hypot(x - pointer.x + offsetX, y - pointer.y) / 90) : 0;
+        const reach = pointer ? Math.max(0, 1 - Math.hypot(
+            x + offsetX - (pointer.worldX ?? pointer.x), y - (pointer.worldY ?? pointer.y)) / 90) : 0;
         v.lift += (reach - v.lift) * (1 - Math.exp(-dt * (reach > v.lift ? 8 : 3)));
         const lift = v.lift + (v.leaving ? 1 - v.opacity : 0);
         const active = Math.min(1, arc * 2.5 + lift);
@@ -136,7 +138,7 @@ export function createVisitors(scene, offsetX, random) {
 
     function destroy() {
         for (const { group } of visitors) group.destroy();
-        scene.textures.remove(atlas);
+        releasePainting(scene.textures, ATLAS);
     }
     return { update, destroy };
 }

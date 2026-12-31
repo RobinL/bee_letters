@@ -70,9 +70,12 @@ function drawCard(scene, words, canvas) {
 
 export function attachPostcard(scene, button) {
     const dialog = document.getElementById('postcard');
+    const title = 'My ' + scene.place.name.toLowerCase();
+    document.getElementById('print-title').textContent = title;
     const image = dialog.querySelector('img');
     const save = dialog.querySelector('a');
     const status = dialog.querySelector('[role=status]');
+    save.download = title.toLowerCase().replaceAll(' ', '-') + '.png';
     let current;
 
     function release() {
@@ -103,7 +106,7 @@ export function attachPostcard(scene, button) {
         };
         try {
             const words = examples(scene.round);
-            image.alt = 'My garden with ' + words.map(w => w.name).join(', ');
+            image.alt = title + ' with ' + words.map(w => w.name).join(', ');
             drawCard(scene, words, canvas);
             canvas.toBlob(ready);
             scene.game.loop.sleep();

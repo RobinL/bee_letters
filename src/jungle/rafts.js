@@ -135,6 +135,10 @@ class LilyRaft extends FloatingPlatform {
         if (!this.reducedMotion) this.spin = this.plan.side * 0.54;
     }
 
+    restore(rides) {
+        this.open = this.goal = Math.min(1, this.plan.opening + rides * 0.17);
+    }
+
     // A bud opens a little further with each new passenger. While the
     // picture is aloft the flower straightens and the bead of water rolls.
     details(dt, angle, phase) {
