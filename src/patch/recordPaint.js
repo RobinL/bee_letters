@@ -16,9 +16,11 @@ export function stamps(crop, t, picked = false) {
             [a, b, c, d] = [a * co + c * si, b * co + d * si, c * co - a * si, d * co - b * si];
         },
         scale(u, v) { a *= u; b *= u; c *= v; d *= v; },
-        drawImage({ key }, left, top, width, height) {
+        drawImage(image, ...rects) {
+            // Only the destination rectangle affects the footprint of a crop.
+            const [left, top, width = image.width, height = image.height] = rects.slice(-4);
             const u = left + width * 0.5, v = top + height * 0.5;
-            images.push({ key, a, b, c, d, x: x + a * u + c * v, y: y + b * u + d * v,
+            images.push({ key: image.key, a, b, c, d, x: x + a * u + c * v, y: y + b * u + d * v,
                 width: width * Math.hypot(a, b), height: height * Math.hypot(c, d), angle: Math.atan2(b, a) });
         }
     };
