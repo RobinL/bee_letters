@@ -1,6 +1,7 @@
 import { centreTexture, petalSize } from '../flowerBloom.js';
 import { makeBrush, flowerGroup } from './botany.js';
-import { growBough, growClimber } from './climber.js';
+import { growArch, growBough, growClimber } from './climber.js';
+import { grove, meadow } from './meadow.js';
 import { gardenRandom } from './planting.js';
 import { makeTree } from './trees.js';
 import { makeWeb } from './web.js';
@@ -63,29 +64,37 @@ function undergrowth(brush, patch) {
         const x = range(-span / 2, span / 2);
         leaf(type, { x, y: 0, at: range(0.08, 0.5) }, h * range(0.66, 1.42), range(-0.82, 0.82));
     }
-    // Small sprigs of the matched flower thread through each low drift.
-    flowerGroup(brush, 'echo', span * 0.58, h * range(0.8, 1.24), range(-17, 17));
+    if (range(0, 1) < 0.53) {
+        flowerGroup(brush, 'echo', span * 0.58, h * range(0.78, 1.14), range(-17, 17));
+    } else {
+        stamp(patch.accent, { x: range(-28, 28), y: 0, at: 0.44 }, h * 0.85);
+    }
 }
 
 function companions(brush, patch) {
-    const { width, accent, ground, kind, bed } = patch;
+    const { width, height, accent, ground, kind, bed } = patch;
     const { stamp, range, pick, leaf } = brush;
-    const scale = bed === 'back' ? 0.79 : bed === 'front' ? 1.3 : 1;
+    const scale = Math.min(height / 139, bed === 'back' ? 0.81 : bed === 'front' ? 1.16 : 0.94);
     const side = pick([-1, 1]);
     const x = side * Math.min(47, width * 0.34);
-    stamp(ground, { x, y: 2 }, range(51, 101) * scale, { duration: 0.56 });
-    stamp(pick(['grass', 'iris', 'fern', 'primrose', 'sage']),
-        { x: -x, y: 7, at: 0.21 }, range(45, 80) * scale, { duration: 0.55 });
-    const leaves = pick(['fern', 'lance', 'sword', 'round', 'sprig']);
-    for (let i = -3; i <= 3; i++) {
-        leaf(leaves, { x: range(-25, 25), y: 3, at: range(0.1, 0.42) },
-            range(43, 79) * scale, i * range(0.18, 0.42));
+    const shade = kind === 'tree' || kind === 'climber' || kind === 'arch';
+    const leaves = shade ? pick(['fern', 'round', 'sprig']) : pick(['lance', 'sword', 'wheat', 'round']);
+    stamp(ground, { x, y: 3 }, range(54, 88) * scale, { duration: 0.56 });
+    if (shade || range(0, 1) < 0.34) {
+        stamp(pick(['grass', 'iris', 'fern', 'primrose', 'sage']),
+            { x: -x, y: 7, at: 0.21 }, range(43, 74) * scale, { duration: 0.55 });
     }
-    if (kind === 'flowers' || kind === 'tree' || kind === 'climber') {
-        if (patch.species !== 'echo' && range(0, 1) < 0.58) {
-            flowerGroup(brush, 'echo', 55 * scale, range(61, 89) * scale, -x * 0.55);
-        }
-        stamp(accent, { x: x * 0.41, y: 8, at: 0.41 }, range(43, 78) * scale, { duration: 0.55 });
+    // A spray of leaves hugs one side of the plant. Keep the upper part of
+    // the stems and the silhouettes of low flowers visible.
+    const fan = range(-0.48, 0.48);
+    for (let i = -4; i <= 4; i++) {
+        leaf(leaves, { x: -x * 0.61 + range(-14, 14), y: 3, at: range(0.1, 0.42) },
+            range(31, 73) * scale, fan + i * range(0.13, 0.32));
+    }
+    if (patch.species !== 'echo' && range(0, 1) < 0.32) {
+        flowerGroup(brush, 'echo', 55 * scale, range(52, 81) * scale, -x * 0.55);
+    } else {
+        stamp(accent, { x: -x * 0.18, y: 8, at: 0.41 }, range(41, 68) * scale, { duration: 0.55 });
     }
 }
 
@@ -109,7 +118,7 @@ export function makePatch(patch, art, bloom) {
     const { stamp, range } = brush;
     let perch = { x: 0, y: -height * 0.72 };
     let tree, web;
-    const grounded = kind !== 'bough' && kind !== 'pots';
+    const grounded = kind !== 'bough' && kind !== 'pots' && kind !== 'grove';
     if (kind === 'bough') {
         growBough(brush, patch);
         perch = { x: width / 2, y: 118 };
@@ -119,6 +128,12 @@ export function makePatch(patch, art, bloom) {
     } else if (kind === 'understory') {
         undergrowth(brush, patch);
         if (patch.web) web = makeWeb(random, 138, 116);
+    } else if (kind === 'drift') {
+        perch = flowerGroup(brush, species, width, height);
+    } else if (kind === 'meadow') {
+        meadow(brush, width, height);
+    } else if (kind === 'grove') {
+        grove(brush, patch);
     } else if (kind === 'visitor') {
         const facesRight = species !== 'squirrel';
         const side = x < 672 ? 1 : -1;
@@ -128,8 +143,10 @@ export function makePatch(patch, art, bloom) {
     } else {
         if (kind === 'tree') tree = makeTree(random, art, height, species);
         if (kind === 'climber') growClimber(brush, patch);
+        if (kind === 'arch') growArch(brush, patch);
         if (kind === 'flowers') perch = flowerGroup(brush, species, width, height);
         companions(brush, patch);
+        if (patch.skirt) meadow(brush, width * 1.16, 39, 10);
         if (kind === 'hive' || kind === 'toadstool') {
             stamp(kind, { x: 0, y: 3, at: 0.24 }, kind === 'hive' ? 88 : 69, { duration: 0.61 });
         }

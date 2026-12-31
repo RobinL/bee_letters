@@ -1,4 +1,4 @@
-import { colourWash } from './botany.js';
+import { colourWash, makeBrush } from './botany.js';
 
 // An orchard in 220 local units. Forks remember when the parent reaches them;
 // a shoot, its leaves and finally its fruit can then grow in a single pass.
@@ -149,12 +149,10 @@ function bark(ctx, branches, cherry, t) {
     }
 }
 
-export function makeTree(random, art, height, species) {
+function orchard({ random, range, art, species, branch, wood }) {
     const cherry = species === 'cherry';
     const pear = species === 'pear';
     const willow = species === 'willow';
-    const range = (a, b) => a + (b - a) * random();
-    const wood = [];
     const behind = [];
     const above = [];
     const harvest = [];
@@ -171,27 +169,6 @@ export function makeTree(random, art, height, species) {
         if (cherry) blossom(ctx);
         else fruit(ctx, pear);
     });
-
-    // Sample a crooked, tapering bough. A side shoot can sprout from any sample.
-    function branch(root, x, y, radius, bend, taper = 0.75) {
-        const samples = [];
-        const distance = Math.max(1, Math.hypot(x - root.x, y - root.y));
-        const waviness = range(0.6, 2.5);
-        for (let i = 0; i <= 8; i++) {
-            const f = i / 8;
-            const bow = Math.sin(Math.PI * f) * (bend + waviness * Math.sin(f * 10));
-            const r = radius * (1 - f * taper) + (root.y === 0 ? 8 * (1 - f) ** 11 : 0);
-            samples.push({
-                x: root.x + (x - root.x) * f + (y - root.y) * bow / distance,
-                y: root.y + (y - root.y) * f - (x - root.x) * bow / distance,
-                dx: root.y === 0 ? r : (root.y - y) * r / distance,
-                dy: root.y === 0 ? 0 : (x - root.x) * r / distance,
-                start: root.start + distance * f / 400
-            });
-        }
-        wood.push(samples);
-        return samples;
-    }
 
     function crown(tip, size, front) {
         const { x, y, start } = tip;
@@ -257,13 +234,6 @@ export function makeTree(random, art, height, species) {
     crown(leader[8], 72, true);
 
     return (ctx, t) => {
-        if (t <= 0) return;
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(-134, -height, 268, height);
-        ctx.clip();
-        ctx.scale(height / 220, height / 220);
-        ctx.lineJoin = 'round';
         function paintLeaves(layer) {
             for (const { image, x, y, w, h, start, flip, hanging } of layer) {
                 const growth = phase(t, start, 0.26);
@@ -289,6 +259,199 @@ export function makeTree(random, art, height, species) {
             ctx.drawImage(budImage, -10, -12, 20, 20);
             ctx.restore();
         }
+    };
+}
+
+// A rowan carries its berries on a fan of short stalks just below the leaves.
+function berryCluster(range) {
+    return tile(54, 52, ctx => {
+        ctx.translate(27, 1);
+        ctx.scale(2, 2);
+        const berries = Array.from({ length: 9 }, (_, i) => ({
+            x: 6 * (i % 3 - 1) + range(-2.1, 2.1),
+            y: 8 + Math.floor(i / 3) * 5 + range(-1.6, 1.6)
+        }));
+        ctx.strokeStyle = '#715338';
+        for (const { x, y } of berries) {
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.quadraticCurveTo(x, 2, x, y);
+            ctx.stroke();
+        }
+        for (const { x, y } of berries) {
+            ctx.beginPath();
+            ctx.arc(x, y, range(2.6, 3.5), 0, 2 * Math.PI);
+            ctx.fillStyle = range(0, 1) < 0.6 ? '#e64525' : '#fa7825';
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#ffe696';
+            ctx.fillRect(x - 1.4, y - 1.9, 1.8, 1.4);
+        }
+    });
+}
+
+// Crop the grain of a single painted petal into a long, blush-tipped tepal.
+function magnoliaPetal(cup, shade) {
+    return tile(36, 60, ctx => {
+        ctx.beginPath();
+        ctx.moveTo(19, 59);
+        ctx.bezierCurveTo(-2, 51, -7, 17, 21, 1);
+        ctx.bezierCurveTo(38, 16, 40, 42, 19, 59);
+        ctx.strokeStyle = '#8e4e59';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.clip();
+        ctx.drawImage(cup, -42, -9, 127, 103);
+        const wash = ctx.createLinearGradient(1, 12, 21, 54);
+        wash.addColorStop(0, '#fffceefe');
+        wash.addColorStop(0.46, '#fff4e2b2');
+        wash.addColorStop(1, shade);
+        ctx.fillStyle = wash;
+        ctx.fillRect(0, 0, 36, 60);
+        ctx.strokeStyle = '#bb3e6955';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(18, 58);
+        ctx.quadraticCurveTo(12, 41, 18, 18);
+        ctx.stroke();
+    });
+}
+
+function floweringTree({ random, range, art, branch, wood, species }) {
+    const rowan = species === 'rowan';
+    const colours = rowan ? { berries: berryCluster(range) } : {
+        petal: magnoliaPetal(art('head-tulip'), '#ad2350'),
+        ivory: magnoliaPetal(art('head-tulip'), '#e78297')
+    };
+    const { stamp, paint } = makeBrush(random, key => colours[key] ?? art(key), 0);
+    const terminals = [];
+    const lean = range(-11, 11);
+    const trunk = branch({ x: 0, y: 0, start: 0 }, lean, rowan ? -88 : -53, rowan ? 6 : 8, range(-8, 8), 0.4);
+
+    // The magnolia forks close to the ground. A rowan opens into an airy,
+    // flatter crown on a longer trunk. Spurs alternate along each bough.
+    for (let i = -2; i <= 2; i++) {
+        const side = Math.sign(i) || 1;
+        const x = i * range(33, 40) + lean * 0.45;
+        const y = i === 0 ? -192 : -186 + Math.abs(i) * (rowan ? 23 : 34) + range(-15, 15);
+        const base = trunk[8 - Math.abs(i) - (i > 0 ? 1 : 0)];
+        const arm = branch(base, x, y, rowan ? 2.7 : 3.8, side * range(-20, 7));
+        terminals.push(arm[8]);
+        for (let j = 0; j < 3; j++) {
+            const origin = arm[j * 2 + (random() < 0.5 ? 3 : 4)];
+            const sign = j % 2 ? -side : side;
+            const dx = Math.max(-82, Math.min(82, origin.x + sign * range(13, 38)));
+            const dy = Math.max(-189, origin.y - range(18, 43));
+            const shoot = branch(origin, dx, dy, 1.38, range(-8, 8));
+            terminals.push(shoot[8]);
+        }
+    }
+    const flowers = [];
+    for (const { x, y, start } of terminals) {
+        const point = { x, y, at: start };
+        for (const side of [-1, 1]) {
+            const length = Math.min(219 + y, rowan ? range(24, 35) : range(19, 30));
+            const angle = side * range(0.62, 1.42);
+            stamp(rowan ? 'leaf-sprig' : 'leaf-lance', point, length,
+                { width: length * 0.5, angle, unfold: angle / 2 });
+            if (rowan) {
+                stamp('leaf-sprig', point, length * 0.86, { width: length * 0.4, angle: angle + side });
+            }
+        }
+        if (flowers.some(p => Math.hypot(x - p.x, y - p.y) < 18)) continue;
+        flowers.push(point);
+    }
+    for (const p of flowers) {
+        const point = { ...p, at: Math.min(0.81, 0.43 + p.at * 0.56 + random() * 0.08) };
+        const angle = range(-0.48, 0.48);
+        if (rowan) {
+            stamp('berries', point, range(16, 28), { anchorY: 0, angle });
+        } else {
+            const size = range(17, 26);
+            const open = range(0.4, 1.24);
+            for (const k of [0, -1, 1, -0.41, 0.41]) {
+                stamp(Math.abs(k) === 1 ? 'ivory' : 'petal', point, k ? size * 0.83 : size,
+                    { width: size * 0.47, angle: angle + k * open, unfold: k * open });
+            }
+        }
+    }
+    return (ctx, t) => {
+        bark(ctx, wood, true, t);
+        paint(ctx, t);
+    };
+}
+
+function cypress({ random, range, art, branch, wood }) {
+    const oak = art('oak');
+    const tones = {
+        shade: foliage(oak, '#396954', '#0a374358'),
+        light: foliage(oak, '#7ca353', '#c0bd6340'),
+        needles: colourWash(art('leaf-fern'), '#55915d', 1, '#30634949')
+    };
+    const { stamp, paint } = makeBrush(random, key => tones[key] ?? art(key), 0);
+    const trunk = branch({ x: 0, y: 0, start: 0 }, range(-8, 8), -181, 6, range(-6, 6));
+    const width = range(24, 38);
+    // Pairs of steeply rising branches converge towards a single leader.
+    for (let i = 1; i <= 8; i++) {
+        const p = trunk[i];
+        const taper = Math.sqrt((9 - i) / 8);
+        for (const side of (i === 8 ? [0] : [-1, 1, 0])) {
+            const x = p.x + side * width * taper * range(0.65, 1);
+            const y = p.y - range(27, 41) * taper;
+            const arm = branch(p, x, y, 1.75 * taper, -side * 6);
+            const point = { x: arm[3].x, y: arm[3].y, at: arm[3].start * 1.32 };
+            const length = Math.min((side ? 198 : 219) + point.y, range(51, 79) * taper + 14);
+            const angle = side * range(0.09, 0.4) + range(-0.15, 0.15);
+            const tone = random() < 0.36 ? 'oak' : side < 0 ? 'light' : 'shade';
+            stamp(tone, point, length, { width: width * taper + 6, angle, unfold: angle });
+            stamp('needles', { x, y, at: point.at + 0.04 }, length * 0.63,
+                { width: length * 0.3, angle: angle + range(-0.35, 0.35) });
+        }
+    }
+    return (ctx, t) => {
+        bark(ctx, wood, false, t);
+        paint(ctx, t);
+    };
+}
+
+export function makeTree(random, art, height, species) {
+    const range = (a, b) => a + (b - a) * random();
+    const wood = [];
+    // Sample a crooked, tapering bough. A side shoot can sprout from any sample.
+    function branch(root, x, y, radius, bend, taper = 0.75) {
+        const samples = [];
+        const distance = Math.max(1, Math.hypot(x - root.x, y - root.y));
+        const waviness = range(0.6, 2.5);
+        for (let i = 0; i <= 8; i++) {
+            const f = i / 8;
+            const bow = Math.sin(Math.PI * f) * (bend + waviness * Math.sin(f * 10));
+            const r = radius * (1 - f * taper) + (root.y === 0 ? 8 * (1 - f) ** 11 : 0);
+            samples.push({
+                x: root.x + (x - root.x) * f + (y - root.y) * bow / distance,
+                y: root.y + (y - root.y) * f - (x - root.x) * bow / distance,
+                dx: root.y === 0 ? r : (root.y - y) * r / distance,
+                dy: root.y === 0 ? 0 : (x - root.x) * r / distance,
+                start: root.start + distance * f / 400
+            });
+        }
+        wood.push(samples);
+        return samples;
+    }
+
+    const plan = { branch, range, random, art, wood, species };
+    const paint = species === 'cypress' ? cypress(plan)
+        : species === 'magnolia' || species === 'rowan' ? floweringTree(plan)
+            : orchard(plan);
+    return (ctx, t) => {
+        if (t <= 0) return;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(-134, -height, 268, height);
+        ctx.clip();
+        ctx.scale(height / 220, height / 220);
+        ctx.lineJoin = 'round';
+        paint(ctx, t);
         ctx.restore();
     };
 }

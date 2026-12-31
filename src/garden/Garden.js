@@ -61,32 +61,33 @@ export default class Garden {
             carryPetal(this.scene, flower, this.offsetX + x, Math.min(y, GARDEN_HEIGHT - 30));
         }
         patches.forEach((patch, i) => {
-            this.plant(patch, bloom, progress, 580 + i * 145);
+            this.plant(patch, bloom, progress, 580 + i * (patch.bed === 'bank' ? 87 : 145));
         });
         if (progress === 1) {
-            const { seed, accent } = patches[0];
-            revealPond(this.scene, this.offsetX, this.reducedMotion, gardenRandom(seed), accent);
+            const { seed, accent, pool } = patches[0];
+            revealPond(this.scene, this.offsetX, this.reducedMotion, gardenRandom(seed), accent, pool);
         }
     }
 
     plant(patch, bloom, progress, delay) {
         const { scene, offsetX } = this;
         const { x, y, kind, height, width } = patch;
-        const art = name => scene.textures.get(`garden-${name}`).getSourceImage();
+        const art = name => scene.textures.get(name.startsWith('bloom-') ? name : `garden-${name}`).getSourceImage();
         const { paint, perch } = makePatch(patch, art, bloom);
         // Only upload this small rectangle while the plant is growing. Once it
         // matures Phaser draws it as a single, static, non-interactive image.
         const bough = kind === 'bough';
         const margin = kind === 'pots' ? 196 : Math.max(142, width / 2 + 65);
         const left = Math.max(0, Math.floor(x - margin));
-        const right = bough ? 365 : Math.min(GARDEN_WIDTH, Math.ceil(x + margin));
-        const top = Math.max(0, Math.floor(y - Math.max(215, height + 38)));
+        const right = bough ? Math.ceil(width + 40) : Math.min(GARDEN_WIDTH, Math.ceil(x + margin));
+        const top = Math.max(0, Math.floor(y - Math.max(215, height + 52)));
         const bottom = bough ? 248 : Math.min(GARDEN_HEIGHT, Math.ceil(y + 24));
         const key = `garden-patch-${this.textures.length}`;
         const texture = scene.textures.createCanvas(key, right - left, bottom - top);
         this.textures.push(key);
         const feature = ['hive', 'toadstool', 'pots', 'bough'].includes(kind);
-        const depth = kind === 'visitor' ? -4.1 : -5 + y / GARDEN_HEIGHT;
+        // The far lip tucks behind the water, the near lip overlaps it.
+        const depth = kind === 'visitor' ? -3.95 : -5 + y / GARDEN_HEIGHT;
         scene.add.image(offsetX + left, top, key).setOrigin(0)
             .setDepth(feature ? -3.9 : depth);
         const ctx = texture.context;
@@ -98,12 +99,12 @@ export default class Garden {
             paint(ctx, t);
             ctx.restore();
             texture.refresh();
-            if (t === 1) this.wildlife.visit(perch.x, perch.y, progress, patch);
+            if (t === 1 && kind !== 'grove') this.wildlife.visit(perch.x, perch.y, progress, patch);
         };
         if (this.reducedMotion) {
             render(1);
         } else {
-            const duration = ['tree', 'climber', 'bough'].includes(kind) || patch.web ? 2040 : 1470;
+            const duration = ['tree', 'climber', 'bough', 'arch'].includes(kind) || patch.web ? 2040 : 1470;
             this.growing.push({ render, elapsed: -delay, duration, nextFrame: 0 });
         }
     }

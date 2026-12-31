@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { GARDEN_HEIGHT } from './planting.js';
 
 // Little reed beds run along the banks. Keep one sunny rock free for a frog.
 function plantBanks(scene, garden, random, reducedMotion, accent, frogSide) {
@@ -62,14 +63,14 @@ function addFrog(scene, garden, side, reducedMotion) {
     scene.time.delayedCall(3400, hop);
 }
 
-export function revealPond(scene, offsetX, reducedMotion, random, accent) {
-    const scale = 0.88 + random() * 0.16;
-    const side = random() < 0.5 ? 1 : -1;
+export function revealPond(scene, offsetX, reducedMotion, random, accent, pool) {
+    const { x, y, size: scale } = pool;
+    const side = -pool.side;
     const pond = scene.add.image(0, 0, 'garden-pond').setDisplaySize(644, 270).setFlipX(side > 0);
     const flock = scene.add.container();
     // Between the fence and the front border, where tall stems can lean over the water.
-    const garden = scene.add.container(offsetX + 594 + random() * 146, 397 + random() * 21,
-        [pond, flock]).setDepth(-4.45).setScale(scale);
+    const garden = scene.add.container(offsetX + x, y, [pond, flock])
+        .setDepth(-5 + y / GARDEN_HEIGHT).setScale(scale);
     const route = new Phaser.Curves.Ellipse(2, 21, 95 + random() * 24, 30 + random() * 8);
     const point = new Phaser.Math.Vector2();
     plantBanks(scene, garden, random, reducedMotion, accent, side);

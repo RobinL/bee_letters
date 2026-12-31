@@ -1,3 +1,6 @@
+import { wildflowers } from './wildflowers.js';
+import { rayFlowers } from './rayFlowers.js';
+
 // Preserve pencil lines and paper grain when shifting the hue of a petal or canopy.
 export function colourWash(image, colour, strength, wash, width = image.width, height = image.height) {
     const canvas = document.createElement('canvas');
@@ -106,7 +109,10 @@ export function makeBrush(random, art, tint) {
         ctx.lineCap = ctx.lineJoin = 'round';
         for (const stroke of strokes) stroke(ctx, t);
     }
-    return { shoot, stamp, leaf, head, paint, range, pick };
+    // Custom strokes share the same draw order and clock as the painted parts.
+    // Sample all variation while designing the plant, never while drawing it.
+    const custom = draw => strokes.push(draw);
+    return { shoot, stamp, leaf, head, paint, custom, range, pick, random, tint };
 }
 
 // Lengths are relative to a mature stem. Basal leaves fan out from the crown
@@ -164,16 +170,30 @@ function branches(brush, cane, type, height, size, sign) {
 }
 
 export function flowerGroup(brush, type, width, height, x = 0, y = 0) {
+    if (['lupin', 'queenAnne', 'delphinium', 'bleedingHeart'].includes(type)) {
+        return wildflowers(brush, type, width, height, x, y);
+    }
+    if (['dahlia', 'cosmos', 'coneflower'].includes(type)) {
+        return rayFlowers(brush, type, width, height, x, y);
+    }
     const { shoot, head, leaf, range, pick } = brush;
     const form = forms[type];
     const size = Math.min(67, height * form.size);
-    const count = Math.min(6, Math.max(2, Math.round(width / Math.max(size * 0.85, height * 0.21))));
+    const count = Math.min(5, Math.max(2, Math.round(width / Math.max(size * 1.03, height * 0.24))));
     const wind = range(-0.13, 0.13) * height;
     const tall = Math.floor(range(0, count));
+    const tips = [];
     let highest;
     for (let i = 0; i < count; i++) {
-        const dx = width * ((i + range(0.24, 0.76)) / count - 0.5);
-        const h = height * (i === tall ? 1 : range(0.62, 0.92));
+        const dx = width * ((i + range(0.19, 0.81)) / count - 0.5);
+        // Stagger the crowns. Select a clear patch of sky for each open
+        // flower while retaining one dominant stem in the group.
+        let h = i === tall ? height : height * range(0.6, 0.87);
+        for (let retry = 0; retry < 5 && i !== tall; retry++) {
+            if (tips.every(p => Math.hypot(dx - p.dx, h - p.h) > size * 0.94)) break;
+            h = height * range(0.54, 0.91);
+        }
+        tips.push({ dx, h });
         const d = size * range(0.81, 1.06) * Math.sqrt(h / height);
         const sign = dx > 0 ? 1 : -1;
         const base = { x: x + dx * range(0.37, 0.84), y, at: range(0, 0.19) };
