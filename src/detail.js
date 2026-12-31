@@ -3,8 +3,8 @@ import { releasePainting } from './garden/painting.js';
 // A drawing has the same pivot, occupied rectangle and moving parent at
 // either resolution. Keep its ordinary texture for instant pans and zoom
 // out. Redraw the original strokes only for the parts in the close view.
-export function detailSize(width, height, density) {
-    const scale = Math.min(Math.ceil(density * 2) / 2, 3,
+export function detailSize(width, height, density, limit = 3) {
+    const scale = Math.min(Math.ceil(density * 2) / 2, limit,
         2048 / Math.max(width, height), Math.sqrt(1750000 / (width * height)));
     return { scale, pixels: Math.ceil(width * scale) * Math.ceil(height * scale) };
 }
@@ -37,7 +37,8 @@ export function detailCache(scene) {
         const swap = geometry?.swap ?? (key => {
             image.setTexture(key).setOrigin(originX, originY).setDisplaySize(w, h);
         });
-        const entry = { image, draw, w, h, base, swap, bounds: geometry?.bounds, ready: false };
+        const entry = { image, draw, w, h, base, swap, bounds: geometry?.bounds,
+            ceiling: geometry?.ceiling ?? 5, ready: false };
         entries.add(entry);
 
         // Phaser normally submits every visible sprite, even when it
@@ -68,8 +69,16 @@ export function detailCache(scene) {
         };
     }
 
+    function limit() {
+        return scene.displayDensity > 1.1 ? 5 : 3;
+    }
+
     function sameLevel(scale) {
-        return density && scale >= density - 0.58 && (density === 3 || scale <= density + 0.08);
+        // Larger steps at high magnification. A single stroke can span
+        // several display pixels, so avoid repainting it at every notch.
+        const step = density > 3 ? 1 : 0.5;
+        return density && density <= limit() && scale >= density - step - 0.08 &&
+            (density === limit() || scale <= density + 0.08);
     }
 
     function focus(next) {
@@ -101,7 +110,7 @@ export function detailCache(scene) {
         dirty = false;
         const { x, y, width, height } = view;
         if (!sameLevel(view.density)) {
-            density = Math.min(3, Math.ceil(view.density * 2) / 2);
+            density = Math.min(limit(), view.density > 3 ? Math.ceil(view.density) : Math.ceil(view.density * 2) / 2);
         }
         const nearby = [];
         for (const entry of entries) {
@@ -148,8 +157,9 @@ export function detailCache(scene) {
                 if (entry.high && entry.scale >= density && entry.cost <= available) {
                     target = entry.size;
                 }
-                for (let step = density * 2; step > target.scale * 2; step--) {
-                    const size = detailSize(entry.w, entry.h, step / 2);
+                const ceiling = Math.min(density, entry.ceiling);
+                for (let step = ceiling * 2; step > target.scale * 2; step--) {
+                    const size = detailSize(entry.w, entry.h, step / 2, ceiling);
                     if (size.pixels <= available) {
                         target = size;
                         break;

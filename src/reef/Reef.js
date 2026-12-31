@@ -255,18 +255,21 @@ export default class Reef {
         const paint = makeColony(patch, this.art);
         const sway = !this.reducedMotion && createFrond(this.scene, image, patch, scale);
         const surface = sway ? sway.surface : image;
+        // A projection of an existing bitmap has a finite amount of
+        // detail. Reserve the largest close-ups for generated branches.
+        const ceiling = ['antler', 'harp', 'candelabra', 'carnation', 'porites'].includes(patch.species) ? 5 : 3;
         const detail = this.scene.detail?.track(surface, pen => {
             pen.translate(cx / scale, base / scale);
             paint(pen, 1);
         }, sway ? {
-            width: ctx.canvas.width / scale, height: ctx.canvas.height / scale,
+            ceiling, width: ctx.canvas.width / scale, height: ctx.canvas.height / scale,
             bounds: { x: this.offsetX + x - cx / scale, y: y - base / scale, width: w, height: h },
             swap(key) {
                 const { width, height } = surface;
                 surface.setTexture(key);
                 surface.setSize(width, height);
             }
-        } : null);
+        } : { ceiling });
         const { worms, specimens } = this;
         function render(t) {
             ctx.imageSmoothingQuality = t === 1 ? 'high' : 'low';

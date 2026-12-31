@@ -139,7 +139,26 @@ test('detail follows visible plants, invalidates on picking and frees the extra 
         assert.deepEqual(row.map(item => item.texture.key), sharp);
     }
     assert.equal(count, uploads);
-    move(80);
+    // Extra density is reserved for close inspection on Retina displays.
+    // It still obeys the per-painting and aggregate pixel limits.
+    cache.focus(null);
+    scene.displayDensity = 1.75;
+    scene.garden.paintScale = 1.75;
+    cache.focus({ x: 80, y: 55, density: 7, width: 200, height: 140 });
+    scene.events.emit('postupdate');
+    assert.equal(cache.pixels, 100 * 80 * 25);
+    const fine = a.texture.key;
+    for (const density of [5, 4.06, 3.98, 6]) {
+        cache.focus({ x: 80, y: 55, density, width: 200, height: 140 });
+        scene.events.emit('postupdate');
+        assert.equal(a.texture.key, fine);
+    }
+    cache.focus({ x: 1330, y: 60, width: 500, height: 130, density: 8 });
+    for (let i = 0; i < row.length; i++) {
+        scene.events.emit('postupdate');
+        assert.ok(cache.pixels <= 15500000);
+    }
+    assert.equal(canvases.size, row.length);
     scene.events.emit('shutdown');
     assert.equal(canvases.size, 0);
     assert.equal(scene.events.listenerCount('postupdate'), 0);
