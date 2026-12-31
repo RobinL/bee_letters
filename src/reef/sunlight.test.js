@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WIDTH } from './layout.js';
-import { createSunlight, refract } from './sunlight.js';
+import { createSunlight, refract, waterScale } from './sunlight.js';
 
 test('light narrows when it brightens and follows the same swell in a mirrored lagoon', () => {
     const beam = { anchor: 396, image: {}, x: 396 };
@@ -51,4 +51,76 @@ test('a single shared texture holds the light, leaving the blue water and unlit 
     const before = writes;
     for (let frame = 0; frame < 600; frame++) shine(frame / 60);
     assert.equal(writes, before);
+});
+
+test('Retina water keeps a bounded backing store even at extreme pixel densities', () => {
+    assert.equal(waterScale(), 1);
+    assert.equal(waterScale(0.6), 1);
+    assert.equal(waterScale(1.1), 1);
+    assert.equal(waterScale(1.2), 1.25);
+    assert.equal(waterScale(1.45), 1.5);
+    assert.equal(waterScale(4), 1.5);
+});
+
+test('sunlight finds the painted shaft at every density and mirrors it across the full width', () => {
+    const reused = [[], []];
+    for (const scale of [1, 1.25, 1.5]) {
+        for (const flip of [0, 1]) {
+            const width = WIDTH * scale, height = 352 * scale;
+            const water = new Uint8ClampedArray(4 * width * height);
+            const index = (x, y) => (y * width + (flip ? width - 1 - x : x)) * 4;
+            // A warm patch on the third beam and a second outside it.
+            for (const x of [378, 1160]) {
+                for (let j = -2; j <= 2; j++) {
+                    for (let i = -2; i <= 2; i++) {
+                        water.set([219, 235, 208, 255], index(Math.round(x * scale) + i, 100 * scale + j));
+                    }
+                }
+            }
+            const images = reused[flip];
+            const scene = { add: { image: () => {
+                assert.equal(scale, 1, 'the same eight sprites should survive a live resolution change');
+                return {
+                    setTexture() { return this; },
+                    setOrigin(x, y) { this.originY = y; return this; },
+                    setScale(s) { this.scaleY = s; return this; },
+                    setDepth() { return this; }
+                };
+            } } };
+            const frames = [];
+            const shine = createSunlight({
+                scene, plan: { seed: flip }, offsetX: 448, waterScale: scale,
+                canvas(key, w, h) {
+                    assert.equal(w, 672 * scale);
+                    assert.equal(h, height);
+                    return {
+                        key, refresh() {},
+                        context: { createImageData: () => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} },
+                        texture: { add(name, source, x, y, fw, fh) {
+                            assert.ok(x >= 0 && y >= 0 && x + fw <= w && y + fh <= h);
+                            assert.ok([x, y, fw, fh].every(Number.isInteger));
+                            frames.push(fh);
+                        } }
+                    };
+                }
+            }, {
+                getImageData(x, y, w, h) {
+                    assert.deepEqual([x, y, w, h], [0, 0, width, height]);
+                    return { data: water };
+                },
+                putImageData() {}
+            }, images);
+            shine(8.2);
+            const sample = x => water[index(Math.round(x * scale), 100 * scale)];
+            assert.ok(sample(378) < 200);
+            assert.equal(sample(1160), 219);
+            assert.equal(images.length, 8);
+            assert.ok(Math.abs(images[2].x - 448 - (flip ? WIDTH - 396 : 396)) < 6);
+            for (const [i, image] of images.entries()) {
+                assert.equal(Math.sign(image.scaleX), flip ? -1 : 1);
+                assert.ok(Math.abs(image.originY * frames[i] * image.scaleY - 80) < 1e-6);
+                assert.ok(Math.abs(Math.abs(image.scaleX * scale * 0.5) - 1) < 0.08);
+            }
+        }
+    }
 });
