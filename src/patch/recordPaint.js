@@ -8,6 +8,7 @@ export function stamps(crop, t, picked = false) {
     const ctx = {
         beginPath() {}, fill() {}, stroke() {}, moveTo() {}, lineTo() {}, ellipse() {},
         quadraticCurveTo() {}, bezierCurveTo() {}, fillRect() {},
+        createRadialGradient() { return { addColorStop() {} }; },
         save() { stack.push([a, b, c, d, x, y]); },
         restore() { [a, b, c, d, x, y] = stack.pop(); },
         translate(u, v) { x += a * u + c * v; y += b * u + d * v; },

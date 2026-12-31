@@ -2,7 +2,7 @@ import Landscape from '../Landscape.js';
 import { painting } from '../garden/painting.js';
 import { copyBloom } from '../garden/plants.js';
 import { gardenRandom } from '../garden/planting.js';
-import { dugHole, finishBeds, paintSoil, rowMarker, shade } from './bed.js';
+import { bedLayers, dugHole, paintSoil, rowMarker, shade } from './bed.js';
 import { patchDeck, planPatch, roots } from './layout.js';
 import { alliums } from './kitchen.js';
 import { soilLife } from './soilLife.js';
@@ -30,9 +30,11 @@ export default class VegetablePatch extends Landscape {
             this.visitors = createVisitors(scene, offsetX, gardenRandom(this.seed ^ 0x729c1741));
         }
         scene.add.image(offsetX, 0, 'patch-' + this.plan.setting).setOrigin(0).setDepth(-7);
-        const bed = this.canvas(1344, 768, 0, 0, -6);
-        finishBeds(bed.ctx, this.plan.plots, this.art, this.seed);
-        bed.texture.refresh();
+        for (const layer of bedLayers(this.plan.plots, this.art, this.seed)) {
+            const bed = this.canvas(layer.width, layer.height, layer.left, layer.top, -6);
+            layer.paint(bed.ctx);
+            bed.texture.refresh();
+        }
         // Give the pebbles their own thin strip. This can stay sharp at
         // the roots without allocating another full-sized garden.
         const soil = this.canvas(1344, 100, 0, 668, -5.98, Math.max(1.5, this.paintScale));

@@ -147,17 +147,17 @@ export function rowMarker(ctx, row, art, seed) {
     ctx.restore();
 }
 
-export function finishBeds(ctx, plots, art, seed) {
+// Each end pot overlaps a tool. Bake them together in their original
+// order, and keep the lavender and the hat or barrow on their own.
+export function bedLayers(plots, art, seed) {
     const random = gardenRandom(seed ^ 0x391cb46);
+    const groups = new Map();
     function place(key, x, y, w, tilt = 0) {
         const image = art(key);
         const h = image.height * w / image.width;
-        ctx.save();
-        ctx.translate(x, y);
-        shade(ctx, w * 1.18);
-        ctx.rotate(tilt);
-        ctx.drawImage(image, -w / 2, -h, w, h);
-        ctx.restore();
+        const quarter = Math.floor(x / (1344 / 4));
+        if (!groups.has(quarter)) groups.set(quarter, []);
+        groups.get(quarter).push({ image, x, y, w, h, tilt, shadow: w * 1.18 });
     }
     const pots = ['clay', 'blue', 'bowl'];
     for (const { x, y, pot } of plots) {
@@ -172,4 +172,38 @@ export function finishBeds(ctx, plots, art, seed) {
     const side = random() < 0.5 ? 1 : -1;
     place('packet', 672 - side * 560, 576, 43, side * 0.17);
     place('trowel', 672 + side * 535, 580, 29, -side * 0.73);
+    return Array.from(groups.values(), crop);
+}
+
+function crop(props) {
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const { x, y, w, h, tilt, shadow } of props) {
+        // The tool rotates about its foot. Its shadow stays horizontal.
+        const sin = Math.abs(Math.sin(tilt));
+        const reach = Math.max(shadow / 2, w / 2 + h * sin);
+        const foot = Math.max(shadow / 10, w / 2 * sin);
+        left = Math.min(left, x - reach);
+        right = Math.max(right, x + reach);
+        top = Math.min(top, y - h - foot);
+        bottom = Math.max(bottom, y + foot);
+    }
+    // Leave a filtering gutter. Multiples of four land on the same pixel
+    // grid as the full bed at every quarter-step painting resolution.
+    left = 4 * Math.floor(left / 4) - 4;
+    top = 4 * Math.floor(top / 4) - 4;
+    const width = 4 * Math.ceil(right / 4) + 4 - left;
+    const height = 4 * Math.ceil(bottom / 4) + 4 - top;
+    return {
+        left, top, width, height,
+        paint(ctx) {
+            for (const { image, x, y, w, h, tilt, shadow } of props) {
+                ctx.save();
+                ctx.translate(x - left, y - top);
+                shade(ctx, shadow);
+                ctx.rotate(tilt);
+                ctx.drawImage(image, -w / 2, -h, w, h);
+                ctx.restore();
+            }
+        }
+    };
 }
