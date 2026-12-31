@@ -15,8 +15,7 @@ function image(x, y, key) {
     };
 }
 
-function mill(reducedMotion = false) {
-    const seed = 54;
+function mill(reducedMotion = false, seed = 54) {
     const { sails, blooms } = windmillLayout(gardenRandom(seed));
     const cornflowers = blooms.filter(p => !p.poppy);
     const sprites = [];
@@ -28,7 +27,7 @@ function mill(reducedMotion = false) {
     const rotor = sprites[0];
     assert.deepEqual(garden.textures, [rotor.key]);
     return {
-        rotor, sprites, cornflowers, update,
+        rotor, sprites, cornflowers, update, sails,
         press(dx = 0, dy = 0) {
             return tap(group.x + (sails.x + dx) * group.scaleX, group.y + (sails.y + dy) * group.scaleY);
         },
@@ -40,7 +39,7 @@ function mill(reducedMotion = false) {
     };
 }
 
-test('tapping wheat lifts four petals from the open flowers as the sails accelerate', () => {
+test('tapping the field lifts four petals from the open flowers as the sails accelerate', () => {
     const { rotor, sprites, cornflowers, update, press, step } = mill();
     update(100, 0.55);
     assert.equal(press(), false);
@@ -70,6 +69,24 @@ test('repeated taps sustain one gust and both sails and petals settle', () => {
     for (let i = 0; i < 420; i++) step();
     assert.ok(Math.abs(step() - 0.36) < 0.001);
     assert.ok(sprites.slice(1).every(p => !p.visible));
+});
+
+test('each field releases petals from the tapped bank, even when mirrored', () => {
+    for (let seed = 0; seed < 40; seed++) {
+        for (const side of [-1, 1]) {
+            const { rotor, sails, press, sprites, cornflowers, update } = mill(false, seed);
+            assert.equal(rotor.rotation, sails.angle);
+            update(0, 1);
+            assert.equal(press(side * 240, 155), true);
+            update(0, 1);
+            const petal = sprites[1];
+            assert.ok((petal.x - rotor.x) * side > 0);
+            assert.ok(cornflowers.some(p => p.x === petal.x && p.y === petal.y));
+            for (const p of cornflowers) {
+                assert.equal(press(p.x - rotor.x, p.y - rotor.y), true);
+            }
+        }
+    }
 });
 
 test('reduced motion displays fully spread, still sails and leaves the field untouched', () => {

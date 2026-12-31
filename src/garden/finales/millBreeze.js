@@ -61,11 +61,11 @@ function cornflowerDrift(garden, group, x, cornflowers) {
 
 // Use the painted beam itself for the rotor. The field can stay still
 // while the mill turns, without copying the sails to a second canvas.
-export function turnSails(garden, group, { x, y, radius, beam, cornflowers }) {
+export function turnSails(garden, group, { x, y, radius, beam, cornflowers, angle }) {
     const key = 'garden-sails';
     garden.scene.textures.addImage(key, beam);
     garden.textures.push(key);
-    const rotor = garden.scene.add.image(x, y, key).setRotation(0.62);
+    const rotor = garden.scene.add.image(x, y, key).setRotation(angle);
     group.add(rotor);
     const { breeze } = garden;
     if (!breeze || garden.reducedMotion) return { update() {}, tap: () => false };
@@ -78,8 +78,10 @@ export function turnSails(garden, group, { x, y, radius, beam, cornflowers }) {
             const dx = (worldX - group.x) / group.scaleX - x;
             const dy = (worldY - group.y) / group.scaleY - y;
             const wheel = dx * dx + dy * dy <= (radius + 18) ** 2;
-            const wheat = ((Math.abs(dx) - 192) / 203) ** 2 + ((dy - 168) / 139) ** 2 <= 1;
-            if (!wheel && !wheat) return false;
+            // Round the corners, leaving the outer flowers within reach
+            // even on the near bank of the canal.
+            const field = ((Math.abs(dx) - 192) / 207) ** 4 + ((dy - 173) / 139) ** 4 <= 1;
+            if (!wheel && !field) return false;
             // Repeated taps sustain a gust without stacking impulses.
             gust = 1;
             if (progress >= 0.78) {

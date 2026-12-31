@@ -1,75 +1,41 @@
-const tau = 2 * Math.PI;
-const ink = '#67432d';
-const gold = '#ffd98e';
-const dark = '#49352b';
+import { tau, ink, gold, dark, wash, mark, oval, line, grain, tile, shadow, glow, lantern, windowBox, door, rail } from './windmillBrush.js';
+import { gallery, postMill, islandMill } from './windmillBuildings.js';
+import { channel, bridge, shocks, terrace, tulips, cypress } from './windmillFields.js';
 
-function wash(ctx, x, y, x1, y1, ...colours) {
-    const colour = ctx.createLinearGradient(x, y, x1, y1);
-    colours.forEach((c, i) => colour.addColorStop(i / (colours.length - 1), c));
-    return colour;
-}
-
-function mark(ctx, d, fill, stroke = ink, width = 1) {
-    const path = typeof d === 'string' ? new Path2D(d) : d;
-    if (fill) {
-        ctx.fillStyle = fill;
-        ctx.fill(path);
-    }
-    if (stroke) {
-        ctx.strokeStyle = stroke;
-        ctx.lineWidth = width;
-        ctx.stroke(path);
-    }
-    return path;
-}
-
-function oval(ctx, x, y, w, h, colour, edge, tilt = 0) {
-    const p = new Path2D();
-    p.ellipse(x, y, w, h, tilt, 0, tau);
-    mark(ctx, p, colour, edge || null, 0.85);
-}
-
-function line(ctx, x, y, x1, y1, colour, size = 1) {
-    ctx.strokeStyle = colour;
-    ctx.lineWidth = size;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x1, y1);
-    ctx.stroke();
-}
-
-// Layer dry pencil and speckled highlights over the wash, once per tile.
-// Vary the length of the marks to suggest crumbling plaster and wood grain.
-function grain(ctx, random, width, height) {
-    const paper = tile(53, 59, surface => {
-        for (let i = 0; i < 450; i++) {
-            surface.fillStyle = i % 2 ? '#fffcda42' : '#58271129';
-            surface.fillRect(random() * 53, random() * 59, 0.8 + random() ** 3 * 3, 1.3);
-        }
-    });
-    ctx.globalCompositeOperation = 'source-atop';
-    ctx.fillStyle = ctx.createPattern(paper, 'repeat');
-    ctx.fillRect(0, 0, width, height);
-}
-
-function tile(width, height, draw, random) {
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.lineJoin = ctx.lineCap = 'round';
+// A lateen sail has one edge lashed to a radial spar. A line to the
+// next spar pulls the outer corner taut and leaves the linen bellied.
+function canvasSail(ctx, count, colour) {
+    const x = Math.sin(tau / count) * 136;
+    const y = -Math.cos(tau / count) * 136;
+    line(ctx, 0, -136, x, y, ink, 1.3);
+    const w = 0.48 * x, h = -136 + 0.48 * (y + 136);
+    const cloth = wash(ctx, 0, -87, w, -59, '#e2c295', '#fff9da', '#fffce9', '#f3d593');
+    const sail = `M0 -134Q${w * 0.42} ${h - 4} ${w} ${h}Q21 -77 0 -37Z`;
+    const clothPath = mark(ctx, sail, cloth, ink, 1.5);
     ctx.save();
-    draw(ctx);
+    ctx.clip(clothPath);
+    for (let i = 0; i < 3; i++) {
+        const y = -117 + 16 * i;
+        mark(ctx, `M0 ${y}Q12 ${y + 12} ${w} ${y + 19}`, null, '#ceb78f', 1.1);
+    }
+    mark(ctx, `M0 -134Q${w * 0.42} ${h - 4} ${w} ${h}`, null, colour, 9);
+    mark(ctx, 'M0 -37Q14 -61 33 -72L0 -26Z', '#c1a67777', null);
     ctx.restore();
-    if (random) grain(ctx, random, width, height);
-    return canvas;
+    line(ctx, 0, -43, w, h, '#95663a80');
+    rail(ctx, 0, 0, 0, -138, 3.8);
+    for (let y = -33; y > -140; y -= 19) line(ctx, -3, y, 4, y - 1, dark, 2);
+    oval(ctx, 0, -137, 3, 3, colour, dark);
 }
 
-function blades(ctx) {
+function blades(ctx, { kind, colour, sails }) {
     // Two tied stocks, each carrying a pair of handed, tapering sweeps.
     // The linen stops short of the leech to expose the lattice behind it.
-    for (let i = 0; i < 4; i++) {
-        ctx.rotate(Math.PI / 2);
+    for (let i = 0; i < sails.count; i++) {
+        ctx.rotate(tau / sails.count);
+        if (kind === 'island') {
+            canvasSail(ctx, sails.count, colour);
+            continue;
+        }
         const cloth = wash(ctx, -6, 0, 24, 0, '#ffeab6', '#fffcde', '#f4dfae', '#eac688');
         mark(ctx, 'M-7 -39L-10 -136L23 -136L17 -39Z', '#fff3bf6b', ink, 2.6);
         for (let j = 0; j <= 9; j++) {
@@ -78,13 +44,25 @@ function blades(ctx) {
             line(ctx, x, y, x1, y, ink, 2.8);
             line(ctx, x, y - 0.55, x1, y - 0.55, gold, 1);
         }
-        mark(ctx, 'M1 -39L1 -136L16 -136Q13 -90 12 -72L11 -39Z', cloth, '#926137', 1.2);
+        if (kind === 'gallery') {
+            mark(ctx, 'M-4 -39L-9 -136H23Q12 -88 17 -39Z', cloth, '#926137', 1.6);
+            mark(ctx, 'M-9 -136H23L21 -124H-8Z', colour);
+            mark(ctx, 'M-6 -42L-9 -135', null, colour, 3);
+        } else if (kind === 'post') {
+            mark(ctx, 'M0 -38L0 -136H23L16 -38Z', colour);
+            for (let i = 0; i < 11; i++) {
+                const y = -40 - 8.7 * i;
+                line(ctx, 2, y, 15 + i * 0.58, y - 1, '#fff8d7', 5.8);
+            }
+        } else {
+            mark(ctx, 'M1 -39L1 -136L16 -136Q13 -90 12 -72L11 -39Z', cloth, '#926137', 1.2);
+        }
         for (let j = 0; j < 9; j++) {
             const y = -40 - j * 10.8;
             line(ctx, 3, y, 10 + j * 0.6, y - 1, '#b0885266');
             line(ctx, 3, y - 1, 10 + j * 0.6, y - 2, '#fffaf1d9');
         }
-        mark(ctx, 'M1 -135L16 -135L15.5 -130L1 -130ZM1 -127L15 -127L15 -124L1 -124Z', '#bb4933', null);
+        mark(ctx, 'M1 -135L16 -135L15.5 -130L1 -130ZM1 -127L15 -127L15 -124L1 -124Z', kind === 'tower' ? '#bb4933' : gold, null);
         const pole = wash(ctx, -4, 0, 4, 0, '#6d3822', '#df9955', '#a66238', '#865232');
         mark(ctx, 'M-5 0L-2 -138L2 -138L5 0Z', pole, '#52321f', 1.6);
         mark(ctx, 'M-3 -14L-1 -132', null, '#ffe7a7', 1);
@@ -103,9 +81,14 @@ function blades(ctx) {
 
 function roof(ctx, random) {
     // A flared cap with curved courses of overlapping pantiles.
-    const cap = 'M-65 -174C-48 -193 -61 -234 -15 -251Q-6 -255 0 -264Q6 -255 16 -251C59 -235 49 -192 65 -174Q2 -154 -65 -174Z';
+    const slate = random() < 0.34;
+    const cap = slate ?
+        'M-65 -174Q-36 -195 -32 -228Q-26 -242 0 -264Q26 -242 32 -228Q36 -195 65 -174Q2 -154 -65 -174Z' :
+        'M-65 -174C-48 -193 -61 -234 -15 -251Q-6 -255 0 -264Q6 -255 16 -251C59 -235 49 -192 65 -174Q2 -154 -65 -174Z';
     mark(ctx, 'M-65 -174Q-1 -160 65 -174L56 -166Q0 -148 -56 -166Z', '#673424');
-    const path = mark(ctx, cap, wash(ctx, -60, -225, 53, -181, '#b94f32', '#ee8751', '#cb4b32', '#92322e', '#752923'));
+    const tiles = slate ? ['#476269', '#91abb0', '#596b81', '#464456', '#372f30'] :
+        ['#b94f32', '#ee8751', '#cb4b32', '#92322e', '#752923'];
+    const path = mark(ctx, cap, wash(ctx, -60, -225, 53, -181, ...tiles));
     ctx.save();
     ctx.clip(path);
     for (let i = 0; i < 8; i++) {
@@ -120,7 +103,7 @@ function roof(ctx, random) {
             t.lineTo(x, y1);
             t.quadraticCurveTo(x + w * 0.5, y1 + 3, x + w, y1 - 0.5);
             t.lineTo(x + w + dx, y1 - 12);
-            mark(ctx, t, random() < 0.4 ? '#6c271636' : '#ffbb651c', '#661f19aa', 1);
+            mark(ctx, t, random() < 0.4 ? '#6c271636' : '#ffbb651c', slate ? '#233547a8' : '#661f19aa', 1);
             line(ctx, x + 2, y1 - 1, x + 2 + dx, y1 - 10, '#ffe29574', 1.8);
         }
     }
@@ -139,74 +122,7 @@ function roof(ctx, random) {
     oval(ctx, -6, -294, 1.2, 1.2, dark);
 }
 
-function windowBox(ctx, x, y, scale, colour) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(scale, scale);
-    mark(ctx, 'M-13 0V-24A13 13 0 0 1 13 -24V0Z', '#f5dcaa', ink, 1.8);
-    mark(ctx, 'M-10 -2V-23A10 10 0 0 1 10 -23V-2Z',
-        wash(ctx, 0, -26, 9, -2, '#3c4448', '#789799', '#c8e1d8'), ink);
-    mark(ctx, 'M0 -34V0M-10 -23H10M-10 -13H10', null, '#fff1c1', 2.3);
-    mark(ctx, 'M-10 -15L-4 -21M3 -6L7 -10', null, '#fffbea90', 1.2);
-    for (const side of [-1, 1]) {
-        ctx.save();
-        ctx.scale(side, 1);
-        mark(ctx, 'M14 -27L24 -25V-2L14 -3Z', colour);
-        mark(ctx, 'M19 -25V-4M15 -22H23M15 -7H23', null, '#365548');
-        mark(ctx, 'M16 -23L23 -22M16 -8L23 -7', null, '#ffeebb');
-        ctx.restore();
-    }
-    mark(ctx, 'M-17 -2H17L14 3H-15Z', '#c38352');
-    mark(ctx, 'M-14 -1H13', null, '#ffda86');
-    ctx.restore();
-}
-
-function door(ctx, colour, random) {
-    ctx.save();
-    ctx.translate(-6, 6);
-    const arch = 'M-23 0V-42A23 23 0 0 1 23 -42V0Z';
-    mark(ctx, arch, null, '#83634b', 21);
-    mark(ctx, arch, null, '#d8ae7a', 18);
-    for (let i = 0; i < 10; i++) {
-        const a = Math.PI * i / 9;
-        line(ctx, 22 * Math.cos(a), -42 - 22 * Math.sin(a), 33 * Math.cos(a), -42 - 33 * Math.sin(a), ink);
-    }
-    for (const sign of [-1, 1]) {
-        for (let i = -32; i < 0; i += 11) {
-            line(ctx, 21 * sign, i, 32 * sign, i + random(), ink);
-            line(ctx, 23 * sign, i + 1, 31 * sign, i + 1, '#ffedbe', 1.5);
-        }
-    }
-    mark(ctx, 'M-7 -78L7 -78L4 -64H-4Z', '#f4d49a');
-    const hole = mark(ctx, arch, colour, '#59412c', 3.7);
-    ctx.save();
-    ctx.clip(hole);
-    for (let i = -18; i <= 22; i += 8) {
-        line(ctx, i, 0, i, -65, '#354a40', 1.1);
-        line(ctx, i + 1, 0, i + 1, -65, '#efe7ac88', 1.6);
-        for (let j = 0; j < 5; j++) {
-            const x = i + random() * 6, y = -55 * random();
-            line(ctx, x, y, x + 0.5, y - 12, '#2f513966');
-        }
-    }
-    mark(ctx, arch, null, '#31373066', 11);
-    for (const y of [-37, -9]) {
-        line(ctx, -23, y, -8, y, dark, 3.3);
-        oval(ctx, -8, y, 2.6, 2.6, dark);
-        oval(ctx, -17, y, 0.8, 0.8, gold);
-    }
-    mark(ctx, 'M0 -58L9 -49L0 -40L-9 -49Z', '#fac658', ink, 2);
-    mark(ctx, 'M0 -57V-41M-8 -49H8', null, '#926941', 1.5);
-    oval(ctx, 14, -24, 4.3, 4.3, dark);
-    oval(ctx, 13, -25, 3.2, 3.2, '#dc9b31');
-    oval(ctx, 12, -26, 1.5, 1.5, '#ffefab');
-    ctx.restore();
-    mark(ctx, 'M-43 4L25 4L33 12L33 15H-47L-47 11Z', '#aa9070');
-    mark(ctx, 'M-43 4L25 4L33 11H-47Z', '#ead5a7');
-    ctx.restore();
-}
-
-function tower(ctx, random, art, colour) {
+function tower(ctx, random, art, { colour, warmth }) {
     const wall = 'M-47 -189L-53 -139Q-63 -65 -88 -4Q-10 18 88 -4Q67 -59 53 -139L47 -189Z';
     const stone = wash(ctx, -70, -118, 69, -110, '#dac291', '#fff4cf', '#fff1c9', '#ead8b3', '#bc9f7d', '#927160');
     const path = mark(ctx, wall, stone, ink, 1.8);
@@ -230,13 +146,13 @@ function tower(ctx, random, art, colour) {
     }
     mark(ctx, 'M-66 -186H62V-151Q8 -129 -66 -145Z', '#622d233f', null);
     ctx.restore();
-    windowBox(ctx, -6, -91, 1.05, colour);
+    windowBox(ctx, -6, -91, 1.05, colour, warmth);
     ctx.save();
     ctx.translate(51, -51);
     ctx.transform(0.58, -0.1, 0, 0.79, 0, 0);
-    windowBox(ctx, 0, 0, 1, colour);
+    windowBox(ctx, 0, 0, 1, colour, warmth);
     ctx.restore();
-    door(ctx, colour, random);
+    door(ctx, colour, random, warmth);
     // Small glossy leaves creep up the sunlit edge of the plaster.
     mark(ctx, 'M-68 -27Q-43 -54 -55 -86Q-60 -106 -38 -128', null, '#706337', 2);
     for (let i = 0; i < 27; i++) {
@@ -253,9 +169,10 @@ function tower(ctx, random, art, colour) {
     ctx.drawImage(art('primrose'), 41, -36, 77, 46);
     ctx.drawImage(art('poppy'), 33, -47, 47, 56);
     ctx.drawImage(art('grass'), -76, -20, 43, 34);
+    lantern(ctx, -44, -51, warmth);
 }
 
-function yard(ctx, random, art) {
+function yard(ctx, random, art, { kind, width, warmth }) {
     const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
     shade.addColorStop(0, '#7e732c99');
     shade.addColorStop(0.7, '#94a53a85');
@@ -268,6 +185,16 @@ function yard(ctx, random, art) {
         ctx.fillRect(-1, -1, 2, 2);
         ctx.restore();
     }
+    shadow(ctx, 8, 5, 124, 23);
+    if (kind === 'gallery') {
+        channel(ctx, random, art, warmth);
+        return;
+    }
+    if (kind === 'post') {
+        ctx.translate(105 * width, 0);
+        ctx.scale(-1, 1);
+    }
+    if (kind === 'island') ctx.scale(0.68, 1);
     const trail = 'M-30 5C-68 54 66 57 105 82Q146 103 135 122L267 117C241 61 44 46 24 6Z';
     const dirt = wash(ctx, 0, 0, 0, 122, '#a57b45', '#e2be88', '#f1d1a0', '#ecc286da', '#ecc28600');
     const path = mark(ctx, trail, dirt, null);
@@ -279,9 +206,18 @@ function yard(ctx, random, art) {
         ctx.globalAlpha = Math.min(1, (110 - y) / 32);
         oval(ctx, x, y, random() * 3.7, random() * 1.8, i % 2 ? '#85461c4d' : '#fff7cf92', null, random() * 0.38);
     }
+    if (kind === 'island') {
+        for (let i = 0; i < 32; i++) {
+            const y = 17 + random() * 94;
+            const x = (y - 7) * 1.95 - 38 + 78 * random();
+            ctx.globalAlpha = Math.min(1, (113 - y) / 25);
+            oval(ctx, x, y, 9 + random() * 14, 3 + random() * 5, i % 2 ? '#f9e4c3' : '#d1bc9b', '#957855', 0.08);
+        }
+    }
     ctx.restore();
     mark(ctx, 'M-29 13C-43 50 79 56 108 82M41 20Q70 39 147 56', null, '#a4824777', 1.4);
-    oval(ctx, 18, -2, 119, 20, '#644b293e');
+    shadow(ctx, 10, 0, 74, 18);
+    if (warmth) glow(ctx, 1, 18, 45, 24, warmth * 0.68);
     // Grass softens the two verges, running out into the lawn in pairs.
     for (const [x, y, w] of [[23, 62, 23], [56, 74, 29], [86, 89, 20], [121, 109, 34],
         [187, 64, 26], [237, 88, 17], [268, 103, 41], [-156, 101, 53], [-113, 102, 38]]) {
@@ -323,25 +259,14 @@ function wheat(ctx, random, ripe) {
     }
 }
 
-function rail(ctx, x, y, x1, y1, size) {
-    line(ctx, x, y, x1, y1, '#65452b', size + 2.6);
-    line(ctx, x, y, x1, y1, '#b9814d', size);
-    const angle = Math.atan2(y1 - y, x1 - x);
-    for (const [offset, colour] of [[-0.34, '#fbd29b'], [0.33, '#824920']]) {
-        const dx = -Math.sin(angle) * offset * size, dy = Math.cos(angle) * offset * size;
-        line(ctx, x + dx, y + dy, x1 + dx, y1 + dy, colour, 1.9);
-    }
-    line(ctx, x, y, x1, y1, '#825636', 0.9);
-}
-
-function fence(ctx, art) {
-    for (const [x, y, w] of [[-161, 93, 68], [-220, 86, 43], [305, 42, 65], [185, 49, 32]]) {
-        oval(ctx, x, y, w, 8, '#62401b36');
-    }
+function fence(ctx, random, art) {
+    const lift = random() * 12 - 6;
+    shadow(ctx, -132, 94, 53, 11);
     // Two stretches of split rails frame the bend in the path.
-    for (const posts of [[[-346, 26], [-273, 62], [-180, 83], [-93, 74]], [[186, 50], [260, 44], [333, 17]]]) {
+    for (const posts of [[[-346, 26], [-273, 62 + lift], [-180, 83], [-93, 74 + lift]], [[186, 50], [260, 44 - lift], [333, 17 + lift]]]) {
         for (let i = 1; i < posts.length; i++) {
             const [x, y] = posts[i - 1], [x1, y1] = posts[i];
+            shadow(ctx, (x + x1) / 2, (y + y1) / 2, 49, 11);
             for (const offset of [22, 43]) rail(ctx, x - 6, y - offset, x1 + 6, y1 - offset + 2, 7);
             if (i === 2) rail(ctx, x, y - 22, x1, y1 - 41, 6.5);
         }
@@ -381,37 +306,55 @@ function cornflower(ctx) {
     }
 }
 
-// Cache the costly washes and inkwork once. Only the sheaves and flower
-// stems move individually during the reveal.
-export function windmillArt(random, art, colour, radius) {
+// Crop each painting to its width, top and bottom relative to the door.
+// Only the chosen mill's panels are made, once, for the reveal.
+const panels = {
+    tower: {
+        body: [tower, 248, -196, 25], cap: [roof, 144, -310, -149], gate: [fence, 742, -54, 112]
+    },
+    gallery: {
+        body: [gallery.body, 248, -206, 24], cap: [gallery.cap, 134, -308, -164], gate: [bridge, 340, -8, 119]
+    },
+    post: {
+        body: [postMill.body, 288, -222, 22], cap: [postMill.cap, 196, -309, -181], gate: [shocks, 742, -152, 74]
+    },
+    island: {
+        body: [islandMill.body, 248, -176, 22], cap: [islandMill.cap, 216, -307, -129], gate: [terrace, 742, -36, 82]
+    }
+};
+
+export function windmillArt(random, art, plan) {
+    const { kind, sails: { radius } } = plan;
+    const paper = grain(random);
+    function panel(draw, width, top, bottom) {
+        const image = tile(width, bottom - top, ctx => {
+            ctx.translate(width / 2, -top);
+            draw(ctx, random, art, plan);
+        }, paper);
+        return { image, x: -width / 2, y: top };
+    }
     const beam = tile(2 * radius, 2 * radius, ctx => {
         ctx.translate(radius, radius);
-        blades(ctx);
-    }, random);
-    const body = tile(260, 216, ctx => {
-        ctx.translate(128, 192);
-        tower(ctx, random, art, colour);
-    }, random);
-    const cap = tile(144, 160, ctx => {
-        ctx.translate(72, 309);
-        roof(ctx, random);
-    }, random);
-    const earth = tile(800, 240, ctx => {
-        ctx.translate(400, 112);
-        yard(ctx, random, art);
-    }, random);
-    const gate = tile(742, 162, ctx => {
-        ctx.translate(371, 48);
-        fence(ctx, art);
-    }, random);
-    const sheaves = Array.from({ length: 7 }, (_, i) => tile(120, 140, ctx => {
-        ctx.translate(60, 137);
-        wheat(ctx, random, i >= 2);
-    }));
+        ctx.scale(radius / 143, radius / 143);
+        blades(ctx, plan);
+    }, paper);
+    const house = panels[kind];
+    const body = panel(...house.body);
+    const cap = panel(...house.cap);
+    const earth = panel(yard, 800, -112, 128);
+    const gate = panel(...house.gate);
+    let crops;
+    if (kind === 'gallery') crops = tulips(random, paper);
+    else if (kind === 'island') crops = { cypress: cypress(random, paper) };
+    else {
+        crops = Array.from({ length: 7 }, (_, i) => tile(120, 140, ctx => {
+            ctx.translate(60, 137);
+            wheat(ctx, random, i >= 2);
+        }));
+    }
     const corn = tile(28, 28, ctx => {
         ctx.translate(14, 14);
         cornflower(ctx);
     });
-
-    return { beam, body, cap, earth, gate, sheaves, corn };
+    return { beam, body, cap, earth, gate, crops, corn };
 }
