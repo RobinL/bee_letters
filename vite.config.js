@@ -92,9 +92,9 @@ export default defineConfig(({ mode, command }) => {
             // Older installations serve their cached picker for /?play=…
             // until the next worker activates. Give shared links a fresh
             // entry document with the same hashed game assets.
-            mode !== 'offline' && {
+            {
                 name: 'quick-play-entry',
-                apply: 'build',
+                apply: (_, env) => env.command === 'build' && env.mode !== 'offline',
                 generateBundle: {
                     order: 'post',
                     handler(_, bundle) {
