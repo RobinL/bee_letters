@@ -1,10 +1,10 @@
 import { gardenRandom } from '../garden/planting.js';
 import { smooth } from './sky.js';
+import { createTrace } from './tracing.js';
 import { pointAt, traceSound } from './letters.js';
 
 const KEY = 'jungle-fireflies';
 const approach = 0.72;
-const linger = 3.4;
 
 // One atlas for both the lead beetle and the much smaller pinpricks of
 // light. The amber outer halo stays transparent at the edge of the sprite.
@@ -117,6 +117,9 @@ export function createFireflies(scene, offsetX, seed, reducedMotion, lastFlower)
     let used = 0, time = 0;
     let formation, automatic = !reducedMotion;
     const trail = [];
+    const hint = scene.add.text(offsetX / 2, 22, '', {
+        fontSize: '24px', fontFamily: 'Andika, sans-serif', color: '#4d3824'
+    }).setOrigin(0.5).setDepth(170);
 
     function flash(frame, x, y, width, alpha, height = width, angle = 0) {
         if (alpha < 0.012) return;
@@ -126,10 +129,13 @@ export function createFireflies(scene, offsetX, seed, reducedMotion, lastFlower)
             .setDisplaySize(width, height).setRotation(angle).setAlpha(alpha);
     }
 
-    function write(flower) {
+    function write(flower, demo = false) {
         const route = traceSound(flower.letter);
         automatic = false;
-        formation = { route, start: time + approach,
+        trail.length = 0;
+        const start = time + approach;
+        formation = { route, letter: flower.letter, start,
+            trace: createTrace(route.lights), until: start + route.duration + (demo ? 4 : 9),
             from: { x: flower.x - offsetX + flower.radius * 0.74, y: flower.y } };
         const width = 2 * Math.max(...route.lights.map(p => Math.abs(p.x - 672)));
         shadow.setDisplaySize(width + 365, 454);
@@ -138,19 +144,34 @@ export function createFireflies(scene, offsetX, seed, reducedMotion, lastFlower)
 
     function clear() {
         automatic = false;
-        if (formation) {
-            if (reducedMotion) {
-                formation = null;
-                update(0, 0);
-            } else formation.release ??= time;
+        if (reducedMotion) {
+            formation = null;
+            update(0, scene.landscape.sky.dusk);
+        } else if (formation) formation.release ??= time;
+    }
+
+    function trace(x, y, previous) {
+        if (!formation || formation.release != null || formation.done != null) return false;
+        const { trace, route, until } = formation;
+        if (!reducedMotion && time > until) return false;
+        if (!previous && !trace.near(x, y)) return false;
+        trace.mark(x, y, previous);
+        formation.start = Math.min(formation.start, time - route.duration);
+        formation.until = time + 15;
+        if (trace.complete) {
+            formation.done = time;
+            formation.until = time + 2.4;
+            scene.voice.speak(formation.letter);
         }
+        if (reducedMotion) update(0, 1);
+        return true;
     }
 
     function describe() {
-        const { route, start, from, release } = formation;
+        const { route, start, from, release, until, trace, done } = formation;
         const t = reducedMotion ? route.duration : time - start;
         const after = t - route.duration;
-        const scatter = release == null ? after - linger : time - release;
+        const scatter = time - (release ?? until);
         const fade = 1 - smooth(0, 0.57, scatter);
         if (scatter > 1.65) {
             formation = null;
@@ -165,7 +186,7 @@ export function createFireflies(scene, offsetX, seed, reducedMotion, lastFlower)
                 const first = path.points[0];
                 const reach = (t - path.start) * route.speed;
                 const tip = pointAt(path, reach);
-                ink.lineStyle(5.2, 0xffe35b, fade * 0.82);
+                ink.lineStyle(5.2, trace.lit.size ? 0xa0e5f8 : 0xffe35b, fade * 0.82);
                 ink.beginPath().moveTo(first.x, first.y);
                 for (const p of path.points) {
                     if (p.at > reach) break;
@@ -182,7 +203,20 @@ export function createFireflies(scene, offsetX, seed, reducedMotion, lastFlower)
             const y = light.y - drift * (47 + i % 8 * 17) + drift * Math.sin(angle) * 24;
             const size = light.dot ? 99 : 58 + 6 * Math.cos(angle);
             const alpha = (1 - smooth(0.18, 0.96, drift)) * (0.92 + 0.08 * Math.sin(angle));
-            flash(0, x, y, size, alpha);
+            if (trace.lit.has(light)) flash(1, x, y, size * 1.10, alpha);
+            else if (trace.lit.size) flash(2, x, y, size * 0.8, alpha * 0.67);
+            else flash(0, x, y, size, alpha);
+        }
+        // A completed letter sends a little swarm out from its own strokes.
+        if (!reducedMotion && done != null && time - done < 1.65) {
+            const u = (time - done) / 1.65;
+            for (let i = 0; i < 25; i++) {
+                const p = route.lights[Math.floor(i * route.lights.length / 25)];
+                const angle = i * 2.4 + 0.78 * u;
+                const reach = (138 + i % 5 * 15) * (1 - (1 - u) ** 3);
+                flash(i % 2, p.x + Math.cos(angle) * reach, p.y + Math.sin(angle) * reach - u * 56,
+                    68 - 25 * u, (1 - u) * fade);
+            }
         }
         if (reducedMotion || after > 0.3 || !fade) return;
         const lead = leaderAt(route, from, t);
@@ -214,7 +248,13 @@ export function createFireflies(scene, offsetX, seed, reducedMotion, lastFlower)
 
     function update(dt, dusk) {
         time += dt;
-        if (automatic && dusk > 0.86) write(lastFlower);
+        if (automatic && dusk > 0.86) write(lastFlower, true);
+        const ready = formation && formation.release == null && time <= formation.until;
+        const copy = ready ? (formation.done == null ? 'Trace the lights' : '') : 'Tap a flower';
+        const colour = dusk < 0.58 ? '#4d3824' : '#fff5c6';
+        if (copy !== hint.text) hint.setText(copy);
+        if (colour !== hint.style.color) hint.setColor(colour);
+        hint.setVisible(reducedMotion || time > 4);
         used = 0;
         ink.clear();
         shadow.setVisible(false);
@@ -242,11 +282,13 @@ export function createFireflies(scene, offsetX, seed, reducedMotion, lastFlower)
     }
 
     function destroy() {
+        hint.destroy();
         ink.destroy();
         shadow.destroy();
         for (const sprite of pool) sprite.destroy();
         scene.textures.remove(KEY);
     }
 
-    return { update, write, clear, brush, destroy };
+    if (reducedMotion) update(0, 0);
+    return { update, write, clear, trace, brush, destroy };
 }

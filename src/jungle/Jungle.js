@@ -65,8 +65,15 @@ export default class Jungle extends Landscape {
         if (!this.reducedMotion) {
             this.petals = createPetalFall(scene, offsetX, this.seed, this.river);
         }
-        this.touch = p => this.explore(p.x - this.offsetX, p.y, p);
+        this.touch = p => {
+            this.finger = null;
+            this.explore(p.x - this.offsetX, p.y, p);
+        };
+        this.move = p => {
+            if (p === this.finger?.pointer) this.followFinger();
+        };
         scene.input.on('pointerdown', this.touch);
+        scene.input.on('pointermove', this.move);
         this.platforms = planLogs(this.seed ^ 0x45728abc).slice(0, total)
             .map(plan => new FloatingLog(scene, offsetX, plan, this.reducedMotion, this.river));
         const clearings = [...opening, ...answers.flat()].filter(p => p.guest).map(p => ({
@@ -87,6 +94,10 @@ export default class Jungle extends Landscape {
             return;
         }
         if (this.shower.touch(x, y) || this.nest.touch(x, y)) return;
+        if (pointer && this.fireflies.trace(x, y)) {
+            this.finger = { pointer, x, y, tracing: true };
+            return;
+        }
         if (this.reducedMotion) {
             this.fireflies.clear();
             return;
@@ -119,10 +130,14 @@ export default class Jungle extends Landscape {
             return;
         }
         if (Math.hypot(x - finger.x, y - finger.y) < 7) return;
-        this.fireflies.brush(x, y);
-        if (this.time - finger.last > 0.21) {
-            this.river.disturb(x, y);
-            finger.last = this.time;
+        if (finger.tracing) {
+            this.fireflies.trace(x, y, finger);
+        } else {
+            this.fireflies.brush(x, y);
+            if (this.time - finger.last > 0.21) {
+                this.river.disturb(x, y);
+                finger.last = this.time;
+            }
         }
         finger.x = x;
         finger.y = y;
@@ -130,6 +145,7 @@ export default class Jungle extends Landscape {
 
     listen(flower) {
         if (!this.fireflies) return;
+        this.finger = null;
         this.sky.choose('night');
         this.fireflies.write(flower);
     }
@@ -242,7 +258,9 @@ export default class Jungle extends Landscape {
     }
 
     destroy() {
-        if (this.touch) this.scene.input.off('pointerdown', this.touch);
+        this.scene.input.off('pointerdown', this.touch);
+        this.scene.input.off('pointermove', this.move);
+        this.finger = null;
         this.ants = null;
         this.fireflies?.destroy();
         this.nest.destroy();
