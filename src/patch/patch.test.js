@@ -89,9 +89,9 @@ test('seeds reproduce both the beds and timing while varying the layout between 
         }
         assert.equal(plan.slots.length, 5);
         for (const point of plan.slots) {
-            assert.ok(point.x > 230 && point.x < 1110 && point.y > 310 && point.y < 480);
+            assert.ok(point.x > 260 && point.x < 1084 && point.y > 327 && point.y < 457);
             for (const other of plan.slots) {
-                if (point !== other) assert.ok(Math.hypot(point.x - other.x, point.y - other.y) > 165);
+                if (point !== other) assert.ok(Math.hypot(point.x - other.x, point.y - other.y) >= 185);
             }
         }
     }

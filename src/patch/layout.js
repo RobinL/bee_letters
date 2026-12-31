@@ -197,14 +197,31 @@ export function patchDeck(random, savedSeed) {
     };
 }
 
+// Reserve a clear circle for every picture, even the larger toys used on
+// small screens. Staggered neighbours can sit closer across the lawn.
+// Distribute the remaining space without moving a toy into either pot.
+function pictures({ choose, shuffle, range }) {
+    const path = choose([
+        [-1, 1, -1, 1, -1], [-0.8, 0.4, 1, 0.25, -0.9],
+        [-0.2, 1, -1, -0.6, 0.9], [-0.9, 0.9, 0, -1, 0.8]
+    ]);
+    const lift = choose([-1, 1]) * range(42, 55);
+    const y = path.map(v => 392 + v * lift + range(-9, 9));
+    const gaps = y.slice(1).map((value, i) => Math.sqrt(185 ** 2 - (value - y[i]) ** 2));
+    const weights = gaps.map(() => range(0.54, 1.46));
+    const sum = list => list.reduce((a, b) => a + b, 0);
+    let x = range(263, 284);
+    const spare = (1344 - x - range(263, 284) - sum(gaps)) / sum(weights);
+    return shuffle(y.map((height, i) => {
+        if (i) x += gaps[i - 1] + weights[i - 1] * spare;
+        return { x, y: height };
+    }));
+}
+
 export function planPatch(total, seed) {
     const { plots, rows, palette, add } = beds(seed);
     borders(add, palette, rows, choices(seed ^ 0xc340b238));
-    const lawn = choices(seed ^ 0x39636deb);
-    const slots = lawn.shuffle(Array.from({ length: 5 }, (_, i) => ({
-        x: 256 + 208 * i + lawn.range(-13, 13),
-        y: (i % 2 ? 444 : 350) + lawn.range(-26, 24)
-    })));
+    const slots = pictures(choices(seed ^ 0x39636deb));
     const answers = schedule(plots, total, choices(seed ^ 0xb018b42c));
     return { plots, rows, planting: palette.name, answers, slots };
 }
