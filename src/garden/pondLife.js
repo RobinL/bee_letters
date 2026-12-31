@@ -1,8 +1,20 @@
-// The painted waterline is an ellipse. Leave a little room for reeds and
-// cap the ripple's diameter by the space left to the bank in either axis.
-export function rippleWidth(x, y) {
-    const depth = 1 - (x / 282) ** 2 - ((y - 34) / 64) ** 2;
-    return depth > 0.2 ? Math.min(125, 282 * depth) : 0;
+// Leave a little room for reeds. Try progressively smaller rings until
+// even the widest part clears the bends of both banks.
+export function rippleWidth(x, y, { bank, radius }) {
+    for (const width of [125, 100, 79, 58, 39]) {
+        if (Math.abs(x) + width / 2 > radius - 7) continue;
+        const margin = width * 0.11 + 3;
+        let clear = true;
+        for (let i = -2; i <= 2; i++) {
+            const px = x + i * width / 4;
+            if (y < bank(px, false) + margin || y > bank(px, true) - margin) {
+                clear = false;
+                break;
+            }
+        }
+        if (clear) return width;
+    }
+    return 0;
 }
 
 const clamp = (a, x, b) => Math.max(a, Math.min(x, b));
@@ -20,35 +32,43 @@ export function swim(x, y, t, out) {
     return out;
 }
 
-// A single little swimmer investigates the splash. Both pieces stay
-// submerged behind the birds and the lily pads.
-export function pondFish(scene, garden, image) {
-    const tail = image('tail').setPosition(-13, 1);
-    const body = image('fish');
-    const fish = scene.add.container(0, 0, [tail, body]).setVisible(false);
-    garden.add(fish);
+// Sometimes two smaller fry trail the first fish. Keep their paths in the
+// same deep oval, slightly apart where they rise to investigate the splash.
+export function pondFish(scene, garden, image, shoal) {
+    const duration = 1.76;
+    const swimmers = (shoal ? [1, 0.69, 0.56] : [1]).map((size, i) => {
+        const tail = image('tail').setPosition(-13, 1);
+        const fish = scene.add.container(0, 0, [tail, image('fish')]).setVisible(false);
+        garden.add(fish);
+        return { fish, tail, size, delay: i * 0.21, offset: [0, -16, 15][i] };
+    });
+    const lastDive = duration + swimmers.at(-1).delay;
     const point = {};
     let start = -Infinity, x, y;
     return {
         visit(time, px, py) {
-            if (time - start < 1.78) return;
+            if (time - start < lastDive) return;
             start = time;
             x = px;
             y = py;
-            fish.setVisible(true).setAlpha(0);
         },
         update(time) {
-            if (!fish.visible) return;
-            const t = (time - start) / 1.76;
-            if (t >= 1) {
-                fish.setVisible(false);
-                return;
+            if (start === -Infinity) return;
+            const elapsed = time - start;
+            for (const { fish, tail, size, delay, offset } of swimmers) {
+                if (elapsed < delay || elapsed >= duration + delay) {
+                    fish.setVisible(false);
+                    continue;
+                }
+                const t = (elapsed - delay) / duration;
+                swim(x, y + offset, t, point);
+                const scale = point.size * size;
+                fish.setVisible(true).setPosition(point.x, point.y)
+                    .setScale(x < 0 ? -scale : scale, scale)
+                    .setAlpha(point.alpha).setRotation(point.angle);
+                tail.rotation = 0.55 * Math.sin(t * 36);
             }
-            swim(x, y, t, point);
-            const side = x < 0 ? -1 : 1;
-            fish.setPosition(point.x, point.y).setScale(side * point.size, point.size)
-                .setAlpha(point.alpha).setRotation(point.angle);
-            tail.rotation = 0.55 * Math.sin(t * 36);
+            if (elapsed >= lastDive) start = -Infinity;
         }
     };
 }
@@ -91,9 +111,7 @@ export function ripples(garden, image) {
     };
 }
 
-export function pondFrog(scene, garden, image, side, reducedMotion) {
-    const rock = { x: 256 * side, y: -23 };
-    const pad = { x: 230 * side, y: 65 };
+export function pondFrog(scene, garden, image, { side, rock, pad }, reducedMotion) {
     const splash = reducedMotion ? null : ripples(garden, image);
     const frog = scene.add.image(rock.x, rock.y, 'garden-frog').setOrigin(0.5, 1).setDisplaySize(45, 39);
     frog.setFlipX(side > 0);
