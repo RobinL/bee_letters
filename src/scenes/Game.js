@@ -10,6 +10,7 @@ import {
 } from '../config.js';
 import { getRoundPictures } from '../phonicsRound.js';
 import { createRoundControls } from '../roundControls.js';
+import { spreadOrbit } from '../orbit.js';
 import { createMatching } from '../matching.js';
 import { createVoice } from '../voice.js';
 import { selectedMap } from '../maps.js';
@@ -32,6 +33,7 @@ export default class Game extends Phaser.Scene {
         // Reset transient scene state on every run (scene instances are reused).
         this.activeOrbiters = [];
         this.gameComplete = false;
+        this.finishedFor = 0;
         this.voice = createVoice(this, VOICE_DEFAULT_VOLUME);
 
         if (Array.isArray(savedLetters) && savedLetters.length) {
@@ -81,27 +83,47 @@ export default class Game extends Phaser.Scene {
         this.landscape.update(delta);
         this.matching.update(delta);
         this.controls.update();
-        // Update all orbiting pictures
-        this.activeOrbiters = this.activeOrbiters.filter(orbitData => this.updateOrbitingItem(orbitData, delta));
+        if (this.gameComplete) this.finishedFor += delta;
+        if (this.activeOrbiters.length) this.updateOrbiters(delta);
     }
 
-    updateOrbitingItem(orbitData, delta) {
-        if (!orbitData || !orbitData.sprite || !orbitData.sprite.active || !orbitData.sprite.scene) {
-            return false;
+    updateOrbiters(delta) {
+        for (const flower of this.flowers) {
+            const ring = [];
+            for (const p of this.activeOrbiters) {
+                if (p.flower !== flower) continue;
+                p.age += delta;
+                if (flower.bloom === p.bloom && p.age - delta < ORBIT_PERIOD) {
+                    const travel = Math.PI * 2 * Math.min(1, p.age / ORBIT_PERIOD);
+                    p.angle = p.startAngle + travel;
+                    paintBloomPetals(this, flower, p.bloom, travel);
+                } else {
+                    ring.push(p);
+                }
+            }
+            spreadOrbit(ring, delta);
         }
-
-        orbitData.travelledAngle += (Math.PI * 2 * delta) / ORBIT_PERIOD;
-        this.positionOrbitingItem(orbitData);
-        paintBloomPetals(this, orbitData.flower, orbitData.bloom, orbitData.travelledAngle);
-        return true;
+        this.activeOrbiters = this.activeOrbiters.filter(p => {
+            // Leave time for the last full sweep, then clear the column
+            // before the fireflies invite another tap.
+            const past = Math.max(p.age - BEE_FLIGHT_DURATION, this.finishedFor - ORBIT_PERIOD - 200);
+            if (past >= 500) {
+                p.sprite.destroy();
+                return false;
+            }
+            this.positionOrbitingItem(p, 1 - Math.max(0, past) / 500);
+            return true;
+        });
     }
 
-    positionOrbitingItem({ sprite, flower, radius, startAngle, travelledAngle }) {
-        const angle = startAngle + travelledAngle;
+    positionOrbitingItem({ sprite, flower, radius, angle, settled, scale }, opacity = 1) {
+        // Settle into a slightly flatter ellipse to leave a gap between
+        // pictures sharing the space between two neighbouring flowers.
         sprite.setPosition(
-            flower.x + Math.cos(angle) * radius,
-            flower.y + Math.sin(angle) * radius
+            flower.x + Math.cos(angle) * (radius + settled * 15),
+            flower.y + Math.sin(angle) * (radius - settled * 20)
         );
+        sprite.setScale(scale * (1 - 0.16 * settled) * opacity).setAlpha(opacity);
     }
 
     startItemOrbit(sprite, flower) {
@@ -111,13 +133,13 @@ export default class Game extends Phaser.Scene {
             flower,
             bloom: startBloom(flower, startAngle, this.flowers),
             startAngle,
-            travelledAngle: 0,
+            angle: startAngle, age: 0, settled: 0,
+            scale: ORBIT_PICTURE_DIAGONAL / Math.hypot(sprite.width, sprite.height),
             radius: flower.radius + ORBIT_PICTURE_DIAGONAL / 2 + ORBIT_FLOWER_GAP
         };
 
         // Leave room for the whole picture outside the petals, even at the closest edge.
         sprite.setDepth(150);
-        sprite.setScale(ORBIT_PICTURE_DIAGONAL / Math.hypot(sprite.width, sprite.height));
         this.positionOrbitingItem(orbitData);
 
         // Hide the glow effect when orbiting
@@ -132,37 +154,6 @@ export default class Game extends Phaser.Scene {
             return;
         }
         this.activeOrbiters.push(orbitData);
-
-        // Remove item after duration
-        this.time.delayedCall(BEE_FLIGHT_DURATION, () => {
-            if (!sprite || !sprite.active || !sprite.scene) {
-                const staleIndex = this.activeOrbiters.indexOf(orbitData);
-                if (staleIndex > -1) {
-                    this.activeOrbiters.splice(staleIndex, 1);
-                }
-                return;
-            }
-
-            // Fade out item
-            this.tweens.add({
-                targets: sprite,
-                alpha: 0,
-                scale: 0,
-                duration: 500,
-                ease: 'Power2',
-                onComplete: () => {
-                    // Clean up glow effect if it exists
-                    if (sprite.glowEffect) {
-                        sprite.glowEffect.destroy();
-                    }
-                    sprite.destroy();
-                    const index = this.activeOrbiters.indexOf(orbitData);
-                    if (index > -1) {
-                        this.activeOrbiters.splice(index, 1);
-                    }
-                }
-            });
-        });
     }
 
     onCorrectMatch(sprite, flower, itemData) {
