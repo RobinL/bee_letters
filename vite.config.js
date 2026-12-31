@@ -108,8 +108,8 @@ export default defineConfig({
         }),
         imagetools({
             defaultDirectives: (url) => {
-                // The garden is already encoded at its intended size and quality.
-                if (url.pathname.includes('/images/garden/')) return new URLSearchParams();
+                // The garden and patch paintings are already encoded at their intended sizes.
+                if (/\/images\/(garden|patch)\//.test(url.pathname)) return new URLSearchParams();
 
                 if (url.pathname.includes('/flower/bloom/')) {
                     return new URLSearchParams({ format: 'webp', quality: '74', as: 'url' });

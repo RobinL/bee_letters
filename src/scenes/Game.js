@@ -9,6 +9,7 @@ import {
     VOICE_DEFAULT_VOLUME
 } from '../config.js';
 import { getRoundPictures } from '../phonicsRound.js';
+import VegetablePatch from '../patch/VegetablePatch.js';
 import Garden from '../garden/Garden.js';
 import { chooseOpeningBlooms, createBloom, paintBloomPetals, startBloom } from '../flowerBloom.js';
 
@@ -45,7 +46,10 @@ export default class Game extends Phaser.Scene {
         this.sidebarWidth = width * SIDEBAR_RATIO;
 
         const pictures = getRoundPictures(this.activeLetters);
-        this.garden = new Garden(this, this.sidebarWidth, pictures.length);
+        this.isPatch = this.registry.get('map') === 'patch';
+        const Habitat = this.isPatch ? VegetablePatch : Garden;
+        this.habitat = new Habitat(this, this.sidebarWidth, pictures.length);
+        this.stillPatch = this.isPatch && this.habitat.reducedMotion;
 
         // Add flower background on the left side (flower area)
         this.createFlowerBackground(this.sidebarWidth, height);
@@ -98,7 +102,7 @@ export default class Game extends Phaser.Scene {
     }
 
     update(time, delta) {
-        this.garden.update(delta);
+        this.habitat.update(delta);
         // Update all orbiting pictures
         this.activeOrbiters = this.activeOrbiters.filter(orbitData => this.updateOrbitingItem(orbitData, delta));
     }
@@ -140,6 +144,7 @@ export default class Game extends Phaser.Scene {
 
         // Hide the glow effect when orbiting
         if (sprite.glowEffect) {
+            this.tweens.killTweensOf(sprite.glowEffect);
             sprite.glowEffect.destroy();
             sprite.glowEffect = null;
         }
@@ -182,6 +187,7 @@ export default class Game extends Phaser.Scene {
         // Enable drag events
         this.input.on('dragstart', (pointer, gameObject) => {
             if (gameObject === this.sliderKnob) return;
+            this.tweens.killTweensOf(gameObject);
             // Bring to top when dragging
             this.children.bringToTop(gameObject);
             gameObject.setTint(0xcccccc);
@@ -230,6 +236,8 @@ export default class Game extends Phaser.Scene {
                     // Wrong match - return to original position
                     this.onWrongMatch(gameObject, closestFlower, itemData);
                 }
+            } else if (this.isPatch) {
+                this.onWrongMatch(gameObject, null, itemData);
             }
         });
     }
@@ -252,8 +260,14 @@ export default class Game extends Phaser.Scene {
         this.playLetterPulse(flower.letterText);
 
         // Circle the flower and replace its petals as the picture passes.
-        this.startItemOrbit(sprite, flower);
-        this.garden.grow(flower);
+        if (this.stillPatch) {
+            sprite.glowEffect.destroy();
+            sprite.destroy();
+        } else {
+            this.startItemOrbit(sprite, flower);
+        }
+        this.habitat.grow(flower);
+        if (this.isPatch) this.instructionText.setVisible(false);
 
         // Add a new item if any remain in the pool
         this.spawnItemFromPool();
@@ -270,8 +284,9 @@ export default class Game extends Phaser.Scene {
             targets: sprite,
             x: itemData.originalX,
             y: itemData.originalY,
-            duration: 300,
-            ease: 'Back.easeOut'
+            duration: this.stillPatch ? 1 : 300,
+            ease: 'Back.easeOut',
+            onUpdate: () => sprite.glowEffect?.setPosition(sprite.x, sprite.y)
         });
 
         // Flash the flower red and shrink the letter before restoring it
@@ -294,7 +309,7 @@ export default class Game extends Phaser.Scene {
         const centerX = sidebarWidth / 2;
         const centerY = height / 2;
 
-        const flowerBg = this.add.image(centerX, centerY, 'flower_bg');
+        const flowerBg = this.add.image(centerX, centerY, this.isPatch ? 'patch-panel' : 'flower_bg');
 
         // Stretch to fit the sidebar exactly (allow aspect ratio change)
         flowerBg.setDisplaySize(sidebarWidth, height);
@@ -304,7 +319,7 @@ export default class Game extends Phaser.Scene {
     drawLayoutZones(sidebarWidth, width, height) {
         // Draw separator line
         const graphics = this.add.graphics();
-        graphics.lineStyle(3, 0x228B22, 1); // Forest green line
+        graphics.lineStyle(3, this.isPatch ? 0x937440 : 0x228B22, 1);
         graphics.beginPath();
         graphics.moveTo(sidebarWidth, 0);
         graphics.lineTo(sidebarWidth, height);
@@ -354,7 +369,7 @@ export default class Game extends Phaser.Scene {
     }
 
     playLetterPulse(letterText) {
-        if (!letterText) return;
+        if (!letterText || this.stillPatch) return;
         this.tweens.killTweensOf(letterText);
         letterText.setScale(1);
 
@@ -372,7 +387,7 @@ export default class Game extends Phaser.Scene {
     }
 
     playLetterShrink(letterText) {
-        if (!letterText) return;
+        if (!letterText || this.stillPatch) return;
         this.tweens.killTweensOf(letterText);
 
         this.tweens.add({
@@ -492,6 +507,10 @@ export default class Game extends Phaser.Scene {
     }
 
     findSpawnPosition(targetSize) {
+        if (this.isPatch) {
+            const { x, y } = this.habitat.freeSpot(this.items);
+            return { x: this.sidebarWidth + x, y };
+        }
         const { minX, maxX, minY, maxY } = this.spawnBounds;
 
         const candidateRadius = targetSize / 2;
@@ -557,6 +576,7 @@ export default class Game extends Phaser.Scene {
 
         // Store reference on item for cleanup and position sync
         item.glowEffect = glow;
+        if (this.stillPatch) return;
 
         // Pulse from 0 up to a little larger than the sprite (capped at ~2x the sprite size)
         const maxGlowScale = Math.min(
@@ -579,7 +599,7 @@ export default class Game extends Phaser.Scene {
     showCompletionMessage() {
         this.instructionText.setVisible(false);
         const x = (this.sidebarWidth + this.cameras.main.width) / 2;
-        const message = this.add.text(x, 277, 'You grew a garden!', {
+        const message = this.add.text(x, this.isPatch ? 263 : 277, this.isPatch ? 'Pick your vegetables!' : 'You grew a garden!', {
             fontSize: '40px',
             fontFamily: 'Andika, Arial, sans-serif',
             fill: '#47512c',
@@ -804,12 +824,11 @@ export default class Game extends Phaser.Scene {
     }
 
     cleanupScene() {
-        this.garden.destroy();
+        this.habitat.destroy();
         this.clearBackHold(this.backButtonBg);
         this.activeOrbiters = [];
-        if (this.music) {
-            this.music.stop();
-        }
+        this.music?.destroy();
+        this.music = null;
     }
 
     updateSliderKnob(volume) {
@@ -818,7 +837,7 @@ export default class Game extends Phaser.Scene {
     }
 
     createInstructionText() {
-        const padding = 16;
+        const padding = this.isPatch ? 79 : 16;
         const instructions = this.activeLetters.some(sound => sound.length > 1)
             ? 'Drag each picture to a matching sound'
             : 'Drag the glowing items to the letters';

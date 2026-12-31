@@ -11,9 +11,9 @@ const WINGS = [
 
 // Paint the parts once at double resolution. Each wing pivots around the
 // centre of its frame, so a flutter only needs to move two small images.
-function paintAtlas(textures) {
+export function paintWildlifeAtlas(textures) {
     const size = 128;
-    const atlas = textures.createCanvas(ATLAS, size * (6 + WINGS.length + seedFrames), size);
+    const atlas = textures.createCanvas(ATLAS, size * (7 + WINGS.length + seedFrames), size);
     const ctx = atlas.context;
     let slot = 0;
     function frame(name) {
@@ -112,6 +112,18 @@ function paintAtlas(textures) {
         spot(14, 9, 1.3);
         spot(12, -9, 1.4, '#ffffffae');
     });
+    // A cabbage white for the vegetables. Keep the garden's palette separate.
+    frame('white-wing');
+    const cream = ctx.createLinearGradient(6, 16, 14, -16);
+    cream.addColorStop(0, '#e3db97');
+    cream.addColorStop(0.66, '#fffeef');
+    cream.addColorStop(1, '#f1ecd5');
+    pen('M1 3Q16 -7 20 4C23 14 6 24 1 8Z', cream);
+    pen('M1 4C2 -9 19 -22 26 -18Q30 -15 25 -4Q22 4 1 4Z', cream);
+    pen('M17 -17Q23 -21 26 -18Q29 -15 26 -7Q25 -15 17 -17', INK);
+    pen('M2 3Q11 -5 22 -15M10 -5L25 -6M3 4Q11 6 13 15', null, '#837e644e', 0.8);
+    spot(16, -7, 2.2);
+    spot(12, 0, 1.6);
     paintSeeds(frame, pen, spot);
     // Fine, broken flecks of light and shade on the painted areas only.
     ctx.resetTransform();
@@ -121,6 +133,7 @@ function paintAtlas(textures) {
             i % 2 ? '#fffbd41a' : '#47332c11');
     }
     atlas.refresh();
+    return ATLAS;
 }
 
 export function createWildlife(scene, offsetX, width, height, random, reducedMotion, breeze) {
@@ -129,7 +142,7 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
     const choose = list => list[Math.floor(random() * list.length)];
     const pollinators = random() < 0.5 ? ['bee', 'butterfly'] : ['butterfly', 'bee'];
     let nextFlight = 0;
-    paintAtlas(scene.textures);
+    paintWildlifeAtlas(scene.textures);
     const image = name => scene.add.image(0, 0, ATLAS, name);
     const seed = reducedMotion ? null : image('dandelion').setDepth(-2).setAlpha(0);
     const driftSeeds = seed && seedDrift(seed, offsetX, breeze, random);

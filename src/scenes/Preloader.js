@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { AVAILABLE_SOUNDS, LETTER_ITEMS, LETTER_ITEM_VOICES, STANDALONE_VOICES } from '../config.js';
 import { getRoundPictures } from '../phonicsRound.js';
+import { loadPatch } from '../patch/art.js';
 import { BLOOM_TEXTURES } from '../flowerBloom.js';
 import { ITEM_IMAGE_MAP } from '../assets/itemAssets.js';
 import bee1 from '../assets/images/bees/bee_1.png';
@@ -79,16 +80,20 @@ export default class Preloader extends Phaser.Scene {
             }
         });
 
-        // Load bee sprites
-        this.load.image('bee_1', STATIC_IMAGE_URLS.bee_1);
-        this.load.image('bee_2', STATIC_IMAGE_URLS.bee_2);
+        if (this.registry.get('map') === 'patch') {
+            loadPatch(this);
+        } else {
+            // Load bee sprites
+            this.load.image('bee_1', STATIC_IMAGE_URLS.bee_1);
+            this.load.image('bee_2', STATIC_IMAGE_URLS.bee_2);
 
-        for (const [path, url] of Object.entries(gardenArt)) {
-            const name = path.split('/').at(-1).replace('.webp', '');
-            this.load.image(`garden-${name}`, url);
+            for (const [path, url] of Object.entries(gardenArt)) {
+                const name = path.split('/').at(-1).replace('.webp', '');
+                this.load.image(`garden-${name}`, url);
+            }
+            // Load flower column background
+            this.load.image('flower_bg', STATIC_IMAGE_URLS.flower_bg);
         }
-        // Load flower column background
-        this.load.image('flower_bg', STATIC_IMAGE_URLS.flower_bg);
 
         // Load Google WebFont loader to ensure Andika is available before we render text
         this.load.script('webfont', 'https://ajax.googleapis.com/ajax/libs/webfont/1.6.26/webfont.js');
