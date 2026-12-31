@@ -143,6 +143,9 @@ export default class Garden {
     growBorder(bloom) {
         const patches = this.plan[this.answered++];
         const progress = this.answered / this.plan.length;
+        const first = patches[0];
+        this.lookAt = first.kind === 'bough' ? { x: 125, y: 88 }
+            : { x: first.x, y: first.y - (first.height ?? 110) * 0.5 };
         this.revisits.get(this.answered)?.(progress);
         this.revisits.delete(this.answered);
         patches.forEach((patch, i) => {

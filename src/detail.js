@@ -18,7 +18,7 @@ export function detailCache(scene) {
         if (restore) entry.swap(entry.base, 1);
         releasePainting(scene.textures, entry.high.key);
         pixels -= entry.cost;
-        entry.high = null;
+        entry.high = entry.steps = null;
     }
 
     function track(image, draw, geometry) {
@@ -63,7 +63,7 @@ export function detailCache(scene) {
         const nearby = [];
         for (const entry of entries) {
             if (!entry.ready) continue;
-            const { image, w, h } = entry;
+            const { image } = entry;
             const box = entry.bounds ?? image.getBounds();
             const dx = Math.abs(x - box.x - box.width / 2);
             const dy = Math.abs(y - box.y - box.height / 2);
@@ -72,23 +72,50 @@ export function detailCache(scene) {
                 release(entry);
                 continue;
             }
-            entry.distance = (dx / width) ** 2 + (dy / height) ** 2;
-            entry.size = detailSize(w, h, density);
+            // A branch at the centre may belong to a very wide tree.
+            // Rank by distance to the silhouette, with a slight preference
+            // for paintings we already have when the camera is moving.
+            const gapX = Math.max(0, dx - box.width * 0.4);
+            const gapY = Math.max(0, dy - box.height * 0.4);
+            entry.distance = (gapX / width) ** 2 + (gapY / height) ** 2 - (entry.high ? 0.01 : 0);
             nearby.push(entry);
         }
         nearby.sort((a, b) => a.distance - b.distance);
         pending = [];
-        // Cap the sum of the backing stores, not the number of objects.
-        // One large tree may need as much memory as fifty little flowers.
-        let budget = scene.garden.paintScale < 1 ? 4200000 : 7500000;
+        // Reserve a first step up in clarity for the whole visible scene.
+        // Spend the rest on the centre, in half steps. A crowded fruit bed
+        // can have more than sixty overlapping layers in a single view.
+        const base = scene.garden.paintScale;
+        let budget = base < 1 ? 4200000 : 7500000;
         for (const entry of nearby) {
-            const { scale, pixels } = entry.size;
-            if (pixels > budget || scale <= scene.garden.paintScale) {
-                release(entry);
+            const first = detailSize(entry.w, entry.h, Math.min(density, base < 1 ? 1 : 1.5));
+            if (first.scale <= base || first.pixels > budget) {
+                entry.target = null;
                 continue;
             }
-            budget -= pixels;
-            if (!entry.high || entry.scale !== scale) pending.push(entry);
+            entry.target = first;
+            budget -= first.pixels;
+        }
+        for (const entry of nearby) {
+            let target = entry.target;
+            if (target) {
+                const available = budget + target.pixels;
+                for (let step = Math.ceil(Math.min(3, density) * 2); step > target.scale * 2; step--) {
+                    const size = detailSize(entry.w, entry.h, step / 2);
+                    if (size.pixels <= available) {
+                        target = size;
+                        break;
+                    }
+                }
+                budget = available - target.pixels;
+            }
+            // Drop stale resolutions before starting the next batch. This
+            // keeps even the peak during a zoom-out within the memory cap.
+            if (!target || entry.scale !== target.scale) release(entry);
+            if (target && (!entry.high || entry.steps)) {
+                entry.size = target;
+                pending.push(entry);
+            }
         }
         pending.reverse();
     }
@@ -102,17 +129,25 @@ export function detailCache(scene) {
         do {
             const entry = pending.pop();
             const { scale, pixels: cost } = entry.size;
-            release(entry);
-            const high = painting(scene.textures, 'detail-' + sequence++, entry.w, entry.h, scale);
-            const ctx = high.context;
-            ctx.imageSmoothingQuality = 'high';
-            // The rounded-up edge must land exactly on the old edge.
-            ctx.setTransform(ctx.canvas.width / entry.w, 0, 0, ctx.canvas.height / entry.h, 0, 0);
-            entry.draw(ctx);
-            high.refresh();
-            entry.swap(high.key, scale);
-            Object.assign(entry, { high, scale, cost });
-            pixels += cost;
+            if (!entry.high) {
+                const high = painting(scene.textures, 'detail-' + sequence++, entry.w, entry.h, scale);
+                const ctx = high.context;
+                ctx.imageSmoothingQuality = 'high';
+                // The rounded-up edge must land exactly on the old edge.
+                ctx.setTransform(ctx.canvas.width / entry.w, 0, 0, ctx.canvas.height / entry.h, 0, 0);
+                const steps = entry.draw(ctx);
+                Object.assign(entry, { high, scale, cost, steps });
+                pixels += cost;
+            }
+            // The pond bank paints in layers. Its old image remains on
+            // screen until the last layer has dried, even when paused.
+            if (entry.steps && !entry.steps.next().done) {
+                pending.push(entry);
+                break;
+            }
+            entry.steps = null;
+            entry.high.refresh();
+            entry.swap(entry.high.key, scale);
             uploaded += cost;
         } while (pending.length && uploaded < 260000 && performance.now() - start < 2.5);
         if (pending.length && scene.paused) scene.redraw?.();

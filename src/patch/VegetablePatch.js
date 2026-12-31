@@ -96,7 +96,7 @@ export default class VegetablePatch extends Landscape {
         };
         const detail = this.scene.detail?.track(image, pen => {
             pen.translate(half, top);
-            draw(pen, 1, plant.picked);
+            draw(pen, plant.t, plant.picked);
         });
         const render = (t, picked) => {
             if (label?.alpha) label.setAlpha(Math.min(label.alpha, Math.max(0, (0.63 - t) * 4)));
@@ -106,7 +106,7 @@ export default class VegetablePatch extends Landscape {
             draw(ctx, t, picked);
             ctx.restore();
             texture.refresh();
-            detail?.(t === 1);
+            detail?.(t > 0 && t === plant.goal);
         };
         const plant = { plot, crop, image, render, t: 0, goal: 0, points,
             leaf: { x, y: y - height * 0.55 }, flowers: crop.flowers?.map(() => ({ edible: !companion })) ?? [] };
@@ -143,6 +143,7 @@ export default class VegetablePatch extends Landscape {
     advance(flower, instant) {
         const steps = this.plan.answers[this.answered++];
         const { plot, sow: planting } = steps[0];
+        this.lookAt = { x: plot.x, y: plot.y - plot.height * steps[0].t * 0.55 };
         if (!instant) {
             const x = this.offsetX + plot.x;
             if (planting && !plot.woody) sow(this.scene, flower, x, plot.y, plot);

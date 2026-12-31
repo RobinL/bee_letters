@@ -4,19 +4,21 @@ import { HEIGHT, WIDTH, bubbleSlots, planReef } from './layout.js';
 import { makeColony, paintLagoon } from './colonies.js';
 import { paintShelf } from './rocks.js';
 import { createWildlife } from './wildlife.js';
-import { paintings } from './art.js';
+import { artKey, paintings } from './art.js';
 import { paintBubble, paintPanel, paintPearl, createShell, shells } from './shells.js';
 import { createFrond } from './current.js';
 import { createSunlight } from './sunlight.js';
 import { drift } from './jellies.js';
 import { plankton } from './plankton.js';
 import { fieldGuide } from './guide.js';
-import { reefDeck, waterFor } from './waters.js';
+import { reefDeck, waterFor, waters } from './waters.js';
 import { createInvertebrates } from './worms.js';
 import { randomStream } from './random.js';
 
 export default class Reef {
     static seedDeck = reefDeck;
+    static brushes = [...waters, 'rock', 'boulder', 'pillar', 'anemone', 'brain', 'clam', 'crab', 'fan',
+        'finger', 'kelp', 'lavender', 'plate', 'ribbons', 'sponge', 'staghorn', 'table', 'urchin', 'weed'].map(artKey);
 
     constructor(scene, offsetX, total, { seed, paintScale = 1,
         reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches }) {
@@ -105,6 +107,7 @@ export default class Reef {
         const group = answers[this.answered++];
         const progress = this.answered / answers.length;
         const first = group[0];
+        this.lookAt = { x: first.x, y: first.y - first.height * 0.65 };
         target?.change(first.seed);
         // The same item can move to a portrait tray and back. Always keep
         // its landscape spot clear until the last bubble in that slot pops.

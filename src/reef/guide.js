@@ -69,7 +69,7 @@ export function fieldGuide(reef) {
             const size = a.species === 'worm' ? 36 : 52;
             const location = () => ({ x: a.x, y: a.y, width: size, height: size * 0.8 });
             return { ...location(), key: a.species, portrait: a.portrait,
-                follow: () => a.visible ? location() : null };
+                follow: () => a.visible || a.species === 'worm' ? location() : null };
         });
     }
     const all = () => reef.wildlife.sightings(reef.drift).concat(residents());
@@ -183,7 +183,7 @@ export function fieldGuide(reef) {
                 display(subject);
             } else {
                 close();
-                if (scene.gameComplete && x > offsetX && y >= 0 && y <= 768) {
+                if (scene.gameComplete && x > offsetX && x < offsetX + 1344 && y >= 0 && y <= 768) {
                     reef.food.scatter(x - offsetX, y);
                 }
             }

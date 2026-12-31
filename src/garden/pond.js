@@ -28,8 +28,7 @@ function prepareShore(scene, group, pond, habitat) {
         pond.setTexture(key).setOrigin(0.5, 212 / 368);
         scene.detail?.track(pond, pen => {
             pen.translate(368, 212);
-            const steps = paintShore(pen, habitat, art);
-            while (!steps.next().done) { /* complete the bank in layer order */ }
+            return paintShore(pen, habitat, art);
         })(true);
         ready = true;
         return true;

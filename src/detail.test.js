@@ -40,7 +40,7 @@ test('detail follows visible plants, invalidates on picking and frees the extra 
     };
     const cache = detailCache(scene);
     let count = 0;
-    function image(x) {
+    function image(x, draw = () => { count++; }) {
         const target = Object.assign(new EventEmitter(), {
             visible: true, texture: { key: 'ordinary' }, width: 75, height: 60, scaleX: 4/3, scaleY: 4/3,
             getBounds() { return { x, y: 0, width: 100, height: 80 }; },
@@ -48,7 +48,7 @@ test('detail follows visible plants, invalidates on picking and frees the extra 
             setOrigin() { return this; },
             setDisplaySize(w, h) { assert.equal(w, 100); assert.equal(h, 80); }
         });
-        target.changed = cache.track(target, () => count++);
+        target.changed = cache.track(target, draw);
         target.changed(true);
         return target;
     }
@@ -75,6 +75,43 @@ test('detail follows visible plants, invalidates on picking and frees the extra 
     move(80);
     cache.focus(null);
     assert.equal(canvases.size, 0);
+    // Never show an unfinished layer, even when the view changes
+    // during generation. Stop painting immediately on exit.
+    let steps = 0;
+    const pond = image(710, function* () {
+        steps++;
+        yield;
+        steps++;
+        yield;
+        steps++;
+    });
+    move(760);
+    assert.equal(steps, 1);
+    assert.equal(pond.texture.key, 'ordinary');
+    move(780);
+    assert.equal(steps, 2);
+    move(780);
+    assert.equal(steps, 3);
+    assert.notEqual(pond.texture.key, 'ordinary');
+    cache.focus(null);
+    move(780);
+    cache.focus(null);
+    assert.equal(steps, 4);
+    assert.equal(pond.texture.key, 'ordinary');
+    assert.equal(canvases.size, 0);
+
+    // A crowded row gets at least the first upgrade across its whole
+    // width, and no partial frame exceeds the phone's total budget.
+    const row = Array.from({ length: 180 }, (_, i) => image(1100 + 2 * i));
+    for (const density of [3, 1.2, 2.5]) {
+        cache.focus({ x: 1330, y: 60, width: 500, height: 130, density });
+        for (let j = 0; j < row.length; j++) {
+            scene.events.emit('postupdate');
+            assert.ok(cache.pixels <= 4200000);
+        }
+        assert.ok(row.every(item => item.texture.key !== 'ordinary'));
+        assert.equal(canvases.size, row.length);
+    }
     move(80);
     scene.events.emit('shutdown');
     assert.equal(canvases.size, 0);

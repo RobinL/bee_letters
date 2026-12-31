@@ -57,13 +57,14 @@ export function explore(scene, button, restore, active = () => true, changed = (
         fitCamera(scene, size, size.width, size.height);
     }
 
-    function show(x, y, factor, u, v) {
+    function show(x, y, factor, at) {
         const entering = !view;
         if (entering) {
             scene.resetInput?.();
             fit();
         }
-        view = closeView(camera.width / camera.height, x, y, factor, u, v);
+        const p = entering && at ? point(at.clientX, at.clientY) : at;
+        view = closeView(camera.width / camera.height, x, y, factor, p?.u, p?.v);
         const centre = scene.garden.offsetX + view.x;
         camera.setZoom(camera.width / view.width, camera.height / view.height).centerOn(centre, view.y);
         camera.preRender();
@@ -94,7 +95,11 @@ export function explore(scene, button, restore, active = () => true, changed = (
         if (scene.leaving || !scene.garden) return;
         scene.garden.guide?.close();
         const mill = scene.chapter === 'windmill' || scene.finishedWith === 'windmill';
-        show(scene.map === 'reef' ? 672 : 619, mill ? 282 : 325);
+        // During a round the centre is kept clear for pictures. Start
+        // on the latest reward, especially in a narrow portrait window.
+        const recent = scene.items?.length && scene.garden.lookAt;
+        if (recent && Number.isFinite(recent.x) && Number.isFinite(recent.y)) show(recent.x, recent.y);
+        else show(scene.map === 'reef' ? 672 : 619, mill ? 282 : 325);
     }
 
     function adjust(factor) {
@@ -113,7 +118,7 @@ export function explore(scene, button, restore, active = () => true, changed = (
 
     function point(clientX, clientY) {
         const rect = canvas.getBoundingClientRect();
-        return { u: (clientX - rect.left) / rect.width, v: (clientY - rect.top) / rect.height };
+        return { clientX, clientY, u: (clientX - rect.left) / rect.width, v: (clientY - rect.top) / rect.height };
     }
 
     function anchor({ u, v }) {
@@ -126,12 +131,12 @@ export function explore(scene, button, restore, active = () => true, changed = (
         if (!view && e.deltaY > 0) return;
         e.preventDefault();
         scene.garden.guide?.stop();
-        const { u, v } = point(e.clientX, e.clientY);
-        const { x, y } = anchor({ u, v });
+        const at = point(e.clientX, e.clientY);
+        const { x, y } = anchor(at);
         const amount = clamp(e.deltaY * (e.deltaMode ? 18 : 1), -160, 160);
         const zoom = (view?.zoom ?? 1) * Math.exp(-amount * (e.ctrlKey ? 0.009 : 0.0022));
         if (zoom < 0.98) return reset();
-        show(x, y, zoom, u, v);
+        show(x, y, zoom, at);
     }, { passive: false, signal: events.signal });
 
     // Use client coordinates for a pinch. Both fingers arrive together and
@@ -156,7 +161,7 @@ export function explore(scene, button, restore, active = () => true, changed = (
         if (!pinch.open && !view && p.distance < pinch.start + 7) return;
         const zoom = pinch.zoom * p.distance / pinch.start;
         if (zoom < 0.8) return reset();
-        show(pinch.x, pinch.y, zoom, p.u, p.v);
+        show(pinch.x, pinch.y, zoom, p);
     }, capture);
     function release(e) {
         if (e.targetTouches.length < 2) pinch = null;
