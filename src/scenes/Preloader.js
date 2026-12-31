@@ -63,8 +63,6 @@ export default class Preloader extends Phaser.Scene {
         // Persist chosen letters so the Game scene can reuse them
         this.registry.set('activeLetters', this.activeLetters);
 
-        BLOOM_TEXTURES.forEach(({ key, url }) => this.load.image(key, url));
-
         getRoundPictures(this.activeLetters).forEach(({ letter, name, key }) => {
             const itemUrl = ITEM_IMAGE_MAP[letter]?.[name];
             if (itemUrl) this.load.image(key, itemUrl);
@@ -79,16 +77,16 @@ export default class Preloader extends Phaser.Scene {
             }
         });
 
-        // Load bee sprites
-        this.load.image('bee_1', STATIC_IMAGE_URLS.bee_1);
-        this.load.image('bee_2', STATIC_IMAGE_URLS.bee_2);
-
-        for (const [path, url] of Object.entries(gardenArt)) {
-            const name = path.split('/').at(-1).replace('.webp', '');
-            this.load.image(`garden-${name}`, url);
+        if (this.registry.get('map') !== 'reef') {
+            BLOOM_TEXTURES.forEach(({ key, url }) => this.load.image(key, url));
+            this.load.image('bee_1', STATIC_IMAGE_URLS.bee_1);
+            this.load.image('bee_2', STATIC_IMAGE_URLS.bee_2);
+            this.load.image('flower_bg', STATIC_IMAGE_URLS.flower_bg);
+            for (const [path, url] of Object.entries(gardenArt)) {
+                const name = path.split('/').at(-1).replace('.webp', '');
+                this.load.image(`garden-${name}`, url);
+            }
         }
-        // Load flower column background
-        this.load.image('flower_bg', STATIC_IMAGE_URLS.flower_bg);
 
         // Load Google WebFont loader to ensure Andika is available before we render text
         this.load.script('webfont', 'https://ajax.googleapis.com/ajax/libs/webfont/1.6.26/webfont.js');

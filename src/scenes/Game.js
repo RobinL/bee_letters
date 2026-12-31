@@ -9,6 +9,8 @@ import {
     VOICE_DEFAULT_VOLUME
 } from '../config.js';
 import { getRoundPictures } from '../phonicsRound.js';
+import Reef from '../reef/Reef.js';
+import { BUBBLE_RADIUS, bubblePosition } from '../reef/layout.js';
 import Garden from '../garden/Garden.js';
 import { chooseOpeningBlooms, createBloom, paintBloomPetals, startBloom } from '../flowerBloom.js';
 
@@ -45,18 +47,21 @@ export default class Game extends Phaser.Scene {
         this.sidebarWidth = width * SIDEBAR_RATIO;
 
         const pictures = getRoundPictures(this.activeLetters);
-        this.garden = new Garden(this, this.sidebarWidth, pictures.length);
+        this.isReef = this.registry.get('map') === 'reef';
+        const Habitat = this.isReef ? Reef : Garden;
+        this.habitat = new Habitat(this, this.sidebarWidth, pictures.length);
+        this.stillReef = this.isReef && this.habitat.reducedMotion;
+        this.controls = this.isReef
+            ? { paper: 0xe6ffff, edge: 0x1c81a0, fill: 0x19b9b3, ink: '#113e66', held: 0x98e8f8 }
+            : { paper: 0xfff7e6, edge: 0xd9b26f, fill: 0x94c973, ink: '#8b4513', held: 0xffe6b8 };
+        if (!this.isReef) {
+            this.createFlowerBackground(this.sidebarWidth, height);
+            this.drawLayoutZones(this.sidebarWidth, width, height);
+        }
 
-        // Add flower background on the left side (flower area)
-        this.createFlowerBackground(this.sidebarWidth, height);
-
-        // Separator line between areas
-        this.drawLayoutZones(this.sidebarWidth, width, height);
-
-        // Step 4: Render the flower column
+        // Draw the three drop targets before the pictures.
         this.createFlowerColumn(this.sidebarWidth, height);
 
-        // Step 5: Spawn random items on the right
         this.spawnItems(this.sidebarWidth, width, height, pictures);
 
         // Setup drag and drop input
@@ -98,7 +103,7 @@ export default class Game extends Phaser.Scene {
     }
 
     update(time, delta) {
-        this.garden.update(delta);
+        this.habitat.update(delta);
         // Update all orbiting pictures
         this.activeOrbiters = this.activeOrbiters.filter(orbitData => this.updateOrbitingItem(orbitData, delta));
     }
@@ -110,7 +115,7 @@ export default class Game extends Phaser.Scene {
 
         orbitData.travelledAngle += (Math.PI * 2 * delta) / ORBIT_PERIOD;
         this.positionOrbitingItem(orbitData);
-        paintBloomPetals(this, orbitData.flower, orbitData.bloom, orbitData.travelledAngle);
+        if (orbitData.bloom) paintBloomPetals(this, orbitData.flower, orbitData.bloom, orbitData.travelledAngle);
         return true;
     }
 
@@ -127,7 +132,7 @@ export default class Game extends Phaser.Scene {
         const orbitData = {
             sprite,
             flower,
-            bloom: startBloom(flower, startAngle, this.flowers),
+            bloom: this.isReef ? null : startBloom(flower, startAngle, this.flowers),
             startAngle,
             travelledAngle: 0,
             radius: flower.radius + ORBIT_PICTURE_DIAGONAL / 2 + ORBIT_FLOWER_GAP
@@ -137,12 +142,6 @@ export default class Game extends Phaser.Scene {
         sprite.setDepth(150);
         sprite.setScale(ORBIT_PICTURE_DIAGONAL / Math.hypot(sprite.width, sprite.height));
         this.positionOrbitingItem(orbitData);
-
-        // Hide the glow effect when orbiting
-        if (sprite.glowEffect) {
-            sprite.glowEffect.destroy();
-            sprite.glowEffect = null;
-        }
 
         this.activeOrbiters.push(orbitData);
 
@@ -164,10 +163,6 @@ export default class Game extends Phaser.Scene {
                 duration: 500,
                 ease: 'Power2',
                 onComplete: () => {
-                    // Clean up glow effect if it exists
-                    if (sprite.glowEffect) {
-                        sprite.glowEffect.destroy();
-                    }
                     sprite.destroy();
                     const index = this.activeOrbiters.indexOf(orbitData);
                     if (index > -1) {
@@ -182,6 +177,8 @@ export default class Game extends Phaser.Scene {
         // Enable drag events
         this.input.on('dragstart', (pointer, gameObject) => {
             if (gameObject === this.sliderKnob) return;
+            // A second drag can begin while the previous wrong answer is returning.
+            this.tweens.killTweensOf(gameObject);
             // Bring to top when dragging
             this.children.bringToTop(gameObject);
             gameObject.setTint(0xcccccc);
@@ -251,9 +248,17 @@ export default class Game extends Phaser.Scene {
         });
         this.playLetterPulse(flower.letterText);
 
-        // Circle the flower and replace its petals as the picture passes.
-        this.startItemOrbit(sprite, flower);
-        this.garden.grow(flower);
+        // Circle the matching target and grow the selected map.
+        if (this.isReef) this.instructionText.setVisible(false);
+        this.tweens.killTweensOf(sprite.glowEffect);
+        sprite.glowEffect.destroy();
+        sprite.glowEffect = null;
+        if (this.stillReef) {
+            sprite.destroy();
+        } else {
+            this.startItemOrbit(sprite, flower);
+        }
+        this.habitat.grow(flower);
 
         // Add a new item if any remain in the pool
         this.spawnItemFromPool();
@@ -265,13 +270,14 @@ export default class Game extends Phaser.Scene {
     }
 
     onWrongMatch(sprite, flower, itemData) {
-        // Shake and return to original position
+        // Keep the glow or bubble attached on the way back.
         this.tweens.add({
             targets: sprite,
             x: itemData.originalX,
             y: itemData.originalY,
-            duration: 300,
-            ease: 'Back.easeOut'
+            duration: this.stillReef ? 1 : 300,
+            ease: 'Back.easeOut',
+            onUpdate: () => sprite.glowEffect?.setPosition(sprite.x, sprite.y)
         });
 
         // Flash the flower red and shrink the letter before restoring it
@@ -313,7 +319,7 @@ export default class Game extends Phaser.Scene {
 
     createFlowerColumn(sidebarWidth, height) {
         const centerX = sidebarWidth / 2;
-        const bloomStyles = chooseOpeningBlooms();
+        const bloomStyles = this.isReef ? [] : chooseOpeningBlooms();
         const letters = this.activeLetters.slice(0, 3);
 
         // Store flower references for later collision detection
@@ -327,14 +333,17 @@ export default class Game extends Phaser.Scene {
 
             const yPos = height * (verticalStart + i * verticalStep);
 
-            const bloom = createBloom(this, centerX, yPos, sidebarWidth * 0.425, bloomStyles[i]);
+            const bloom = this.isReef
+                ? this.habitat.target(centerX, yPos, i)
+                : createBloom(this, centerX, yPos, sidebarWidth * 0.425, bloomStyles[i]);
 
-            // Add letter text in center of flower
+            // Keep longer sounds inside the pearl.
+            const sizes = this.isReef ? ['64px', '52px', '43px'] : ['64px', '52px', '52px'];
             const letterText = this.add.text(centerX, yPos, letters[i], {
-                fontSize: letters[i].length > 1 ? '52px' : '64px',
+                fontSize: sizes[letters[i].length - 1],
                 fontFamily: 'Andika, Arial, sans-serif',
                 fill: '#ffffff',
-                stroke: '#000000',
+                stroke: this.isReef ? '#172858' : '#000000',
                 strokeThickness: 4
             });
             letterText.setOrigin(0.5, 0.5);
@@ -354,7 +363,7 @@ export default class Game extends Phaser.Scene {
     }
 
     playLetterPulse(letterText) {
-        if (!letterText) return;
+        if (!letterText || this.stillReef) return;
         this.tweens.killTweensOf(letterText);
         letterText.setScale(1);
 
@@ -372,7 +381,7 @@ export default class Game extends Phaser.Scene {
     }
 
     playLetterShrink(letterText) {
-        if (!letterText) return;
+        if (!letterText || this.stillReef) return;
         this.tweens.killTweensOf(letterText);
 
         this.tweens.add({
@@ -388,7 +397,7 @@ export default class Game extends Phaser.Scene {
     }
 
     resetLetterScale(letterText) {
-        if (!letterText) return;
+        if (!letterText || this.stillReef) return;
         this.tweens.killTweensOf(letterText);
         letterText.setScale(1);
     }
@@ -400,9 +409,10 @@ export default class Game extends Phaser.Scene {
         const itemsAreaWidth = width - sidebarWidth;
         const itemsAreaHeight = height;
 
-        // Leave a full picture radius between the spawn area and the flower beds.
-        const horizontalMargin = itemsAreaWidth * 0.175;
-        const verticalMargin = itemsAreaHeight * 0.36;
+        // Leave a full picture radius between the spawn area and the scenery.
+        const margin = this.isReef ? 11 : 0;
+        const horizontalMargin = itemsAreaWidth * 0.175 + margin;
+        const verticalMargin = itemsAreaHeight * 0.36 + margin;
 
         // Store spawn boundaries for later use when adding new items
         this.spawnBounds = {
@@ -461,8 +471,10 @@ export default class Game extends Phaser.Scene {
         const nextItem = this.remainingItemPool.pop();
 
         // Generate a non-overlapping random position in play zone
-        const targetSize = 130; // 50% bigger than before
-        const { x, y } = this.findSpawnPosition(targetSize);
+        const targetSize = 130;
+        const { x, y } = this.isReef
+            ? bubblePosition(this.spawnBounds, this.items)
+            : this.findSpawnPosition(targetSize);
 
         // Create item sprite
         const item = this.add.sprite(x, y, nextItem.key);
@@ -474,11 +486,17 @@ export default class Game extends Phaser.Scene {
         // Add slight random rotation for visual interest
         item.setAngle(Phaser.Math.Between(-15, 15));
 
-        // Add glowing highlight effect to make items pop
-        this.addItemGlow(item);
+        // Move this backdrop with the picture, including on a wrong match.
+        if (this.isReef) item.glowEffect = this.habitat.addBubble(item);
+        else this.addItemGlow(item);
 
-        // Make item interactive and draggable
-        item.setInteractive({ draggable: true });
+        // Let a child grab the rim, even on a thin picture like a pencil.
+        if (this.isReef) {
+            const hitArea = new Phaser.Geom.Circle(item.width / 2, item.height / 2, BUBBLE_RADIUS / scale);
+            item.setInteractive({ hitArea, hitAreaCallback: Phaser.Geom.Circle.Contains, draggable: true });
+        } else {
+            item.setInteractive({ draggable: true });
+        }
         item.on('pointerdown', () => {
             this.playItemVoice(nextItem.letter, nextItem.name, nextItem.targets.length > 1);
         });
@@ -516,7 +534,7 @@ export default class Game extends Phaser.Scene {
             }
         }
 
-        // Prefer the widest remaining gap when the lawn is crowded.
+        // Prefer the widest remaining gap when the play area is crowded.
         return fallback;
     }
 
@@ -579,10 +597,11 @@ export default class Game extends Phaser.Scene {
     showCompletionMessage() {
         this.instructionText.setVisible(false);
         const x = (this.sidebarWidth + this.cameras.main.width) / 2;
-        const message = this.add.text(x, 277, 'You grew a garden!', {
+        const title = this.isReef ? 'You grew a coral reef!' : 'You grew a garden!';
+        const message = this.add.text(x, this.isReef ? 205 : 277, title, {
             fontSize: '40px',
             fontFamily: 'Andika, Arial, sans-serif',
-            fill: '#47512c',
+            fill: this.isReef ? '#133c68' : '#47512c',
             stroke: '#fff8df',
             strokeThickness: 7,
             align: 'center'
@@ -616,23 +635,23 @@ export default class Game extends Phaser.Scene {
         const sliderCenterY = cardY;
         this.sliderPosition = { x: sliderX, y: sliderCenterY, width: sliderWidth };
 
-        // Warm parchment card behind controls to match the back button styling
+        // Match the back button styling.
         this.volumeBg = this.add.rectangle(
             cardX,
             cardY,
             cardWidth,
             cardHeight,
-            0xfff7e6,
+            this.controls.paper,
             0.96
         );
         this.volumeBg.setDepth(180);
-        this.volumeBg.setStrokeStyle(2, 0xd9b26f, 1);
+        this.volumeBg.setStrokeStyle(2, this.controls.edge, 1);
 
         // Volume icon (speaker emoji as text)
         this.volumeIcon = this.add.text(iconX, sliderCenterY, '🔊', {
             fontSize: '20px',
             fontFamily: 'Andika, Arial, sans-serif',
-            color: '#8b4513'
+            color: this.controls.ink
         });
         this.volumeIcon.setOrigin(0.5, 0.5);
         this.volumeIcon.setDepth(200);
@@ -659,7 +678,7 @@ export default class Game extends Phaser.Scene {
             sliderCenterY,
             sliderWidth,
             sliderHeight,
-            0xd9b26f,
+            this.controls.edge,
             0.4
         );
         this.sliderTrack.setDepth(200);
@@ -670,7 +689,7 @@ export default class Game extends Phaser.Scene {
             sliderCenterY,
             sliderWidth * MUSIC_DEFAULT_VOLUME,
             sliderHeight,
-            0x94c973,
+            this.controls.fill,
             0.95
         );
         this.sliderFill.setOrigin(0, 0.5);
@@ -681,11 +700,11 @@ export default class Game extends Phaser.Scene {
             sliderX + sliderWidth * MUSIC_DEFAULT_VOLUME,
             sliderCenterY,
             10,
-            0xfff7e6,
+            this.controls.paper,
             1
         );
         this.sliderKnob.setDepth(202);
-        this.sliderKnob.setStrokeStyle(2, 0xd9b26f, 1);
+        this.sliderKnob.setStrokeStyle(2, this.controls.edge, 1);
         this.sliderKnob.setInteractive({ useHandCursor: true, draggable: true });
 
         // Store slider bounds for drag calculation
@@ -738,12 +757,12 @@ export default class Game extends Phaser.Scene {
         const containerY = layout.y ?? 30;
 
         const container = this.add.container(containerX, containerY);
-        const bg = this.add.rectangle(0, 0, buttonWidth, buttonHeight, 0xfff7e6, 0.95);
-        bg.setStrokeStyle(2, 0xd9b26f, 1);
+        const bg = this.add.rectangle(0, 0, buttonWidth, buttonHeight, this.controls.paper, 0.95);
+        bg.setStrokeStyle(2, this.controls.edge, 1);
         const label = this.add.text(0, 0, 'Back (hold)', {
             fontSize: '14px',
             fontFamily: 'Andika, Arial, sans-serif',
-            color: '#8b4513'
+            color: this.controls.ink
         });
         label.setOrigin(0.5);
 
@@ -766,7 +785,7 @@ export default class Game extends Phaser.Scene {
         this.clearBackHold(bg, false);
         this.backHoldTriggered = false;
         if (bg) {
-            bg.setFillStyle(0xffe6b8, 0.98);
+            bg.setFillStyle(this.controls.held, 0.98);
         }
         this.backHoldTimer = this.time.delayedCall(600, () => {
             this.backHoldTriggered = true;
@@ -789,7 +808,7 @@ export default class Game extends Phaser.Scene {
         }
         this.backHoldTriggered = false;
         if (bg && resetColor) {
-            bg.setFillStyle(0xfff7e6, 0.95);
+            bg.setFillStyle(this.controls.paper, 0.95);
             bg.setAlpha(1);
         }
     }
@@ -804,12 +823,11 @@ export default class Game extends Phaser.Scene {
     }
 
     cleanupScene() {
-        this.garden.destroy();
+        this.habitat.destroy();
         this.clearBackHold(this.backButtonBg);
         this.activeOrbiters = [];
-        if (this.music) {
-            this.music.stop();
-        }
+        this.music?.destroy();
+        this.music = null;
     }
 
     updateSliderKnob(volume) {
@@ -821,7 +839,7 @@ export default class Game extends Phaser.Scene {
         const padding = 16;
         const instructions = this.activeLetters.some(sound => sound.length > 1)
             ? 'Drag each picture to a matching sound'
-            : 'Drag the glowing items to the letters';
+            : this.isReef ? 'Drag the bubbles to the letters' : 'Drag the glowing items to the letters';
         const instruction = this.add.text(
             padding,
             8,
@@ -829,7 +847,7 @@ export default class Game extends Phaser.Scene {
             {
                 fontSize: '18px',
                 fontFamily: 'Andika, Arial, sans-serif',
-                fill: '#4b2e1f',
+                fill: this.isReef ? '#ffffff' : '#4b2e1f',
                 align: 'left'
             }
         );

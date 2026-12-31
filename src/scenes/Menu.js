@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import gardenPreview from '../assets/images/background/garden.webp';
+import { paintPreview } from '../reef/preview.js';
 import { AVAILABLE_SOUNDS } from '../config.js';
 
 export default class Menu extends Phaser.Scene {
@@ -6,6 +8,10 @@ export default class Menu extends Phaser.Scene {
         super('Menu');
         this.selectedLetters = [];
         this.letterButtons = new Map();
+    }
+
+    preload() {
+        this.load.image('map-garden', gardenPreview);
     }
 
     create() {
@@ -25,16 +31,61 @@ export default class Menu extends Phaser.Scene {
         this.letterButtons.clear();
 
         this.cameras.main.setBackgroundColor('#f6f1ea');
-        this.drawHeader(width);
-        this.createLetterGrid(width, height);
-        this.createStartButton(width, height);
-        this.createWarningText(width, height);
+        const soundsX = width / 2 + 230;
+        this.createMapPicker(width / 2 - 555);
+        this.drawHeader(soundsX, 'Pick three sounds');
+        this.createLetterGrid(soundsX, height);
+        this.createStartButton(soundsX, height);
+        this.createWarningText(soundsX, height);
         this.updateLetterStyles();
         this.updateStartButtonState();
     }
 
-    drawHeader(width) {
-        const title = this.add.text(width / 2, 65, 'Pick three sounds', {
+    createMapPicker(x) {
+        this.drawHeader(x, 'Pick a map');
+        if (!this.registry.has('map')) this.registry.set('map', 'reef');
+        if (!this.textures.exists('map-reef')) {
+            const preview = this.textures.createCanvas('map-reef', 712, 348);
+            paintPreview(preview.context, preview.width, preview.height);
+            preview.refresh();
+        }
+
+        const maps = [
+            { name: 'reef', title: 'Coral reef', colour: 0x087c98 },
+            { name: 'garden', title: 'Garden', colour: 0x507d3d }
+        ];
+        const frames = this.add.graphics();
+        const select = name => {
+            this.registry.set('map', name);
+            frames.clear();
+            maps.forEach(({ name: key, colour }, i) => {
+                const selected = name === key;
+                const y = 117 + 257 * i;
+                frames.fillStyle(0xffffff).fillRoundedRect(x - 188, y, 376, 233, 18);
+                frames.lineStyle(selected ? 6 : 2, selected ? colour : 0xcec9bc)
+                    .strokeRoundedRect(x - 188, y, 376, 233, 18);
+                frames.lineStyle(2, selected ? colour : 0xcec9bc).strokeCircle(x - 152, y + 205, 14);
+                if (selected) {
+                    frames.fillStyle(colour).fillCircle(x - 152, y + 205, 14);
+                    frames.lineStyle(3, 0xffffff).beginPath().moveTo(x - 160, y + 205)
+                        .lineTo(x - 154, y + 211).lineTo(x - 144, y + 199).strokePath();
+                }
+            });
+        };
+        maps.forEach(({ name, title }, i) => {
+            const y = 117 + 257 * i;
+            this.add.image(x, y + 96, 'map-' + name).setDisplaySize(356, 174);
+            this.add.text(x, y + 205, title, {
+                fontSize: '29px', fontFamily: 'Andika, Arial, sans-serif', color: '#3c3a2d'
+            }).setOrigin(0.5);
+            this.add.zone(x, y + 116, 376, 233).setInteractive({ useHandCursor: true })
+                .on('pointerdown', () => select(name));
+        });
+        select(this.registry.get('map'));
+    }
+
+    drawHeader(centerX, label) {
+        const title = this.add.text(centerX, 65, label, {
             fontSize: '42px',
             fontFamily: 'Andika, Arial, sans-serif',
             color: '#3c3a2d'
@@ -42,7 +93,7 @@ export default class Menu extends Phaser.Scene {
         title.setOrigin(0.5);
     }
 
-    createLetterGrid(width, height) {
+    createLetterGrid(centerX, height) {
         const columns = 9;
         const spacingX = 112;
         const spacingY = 100;
@@ -53,7 +104,7 @@ export default class Menu extends Phaser.Scene {
             const col = index % columns;
             const row = Math.floor(index / columns);
             const rowSize = Math.min(columns, AVAILABLE_SOUNDS.length - row * columns);
-            const x = width / 2 + (col - (rowSize - 1) / 2) * spacingX;
+            const x = centerX + (col - (rowSize - 1) / 2) * spacingX;
             const y = startY + row * spacingY;
 
             const container = this.add.container(x, y);
@@ -105,12 +156,12 @@ export default class Menu extends Phaser.Scene {
         });
     }
 
-    createStartButton(width, height) {
+    createStartButton(centerX, height) {
         const y = height * 0.85;
         const buttonWidth = 260;
         const buttonHeight = 70;
 
-        this.startButton = this.add.container(width / 2, y);
+        this.startButton = this.add.container(centerX, y);
         const background = this.add.rectangle(0, 0, buttonWidth, buttonHeight, 0x94c973, 1);
         background.setStrokeStyle(3, 0x6a8b5c, 1);
         const label = this.add.text(0, 0, 'Start game', {
@@ -136,8 +187,8 @@ export default class Menu extends Phaser.Scene {
         this.startButton.setAlpha(ready ? 1 : 0.6);
     }
 
-    createWarningText(width, height) {
-        this.warningText = this.add.text(width / 2, height * 0.93, '', {
+    createWarningText(centerX, height) {
+        this.warningText = this.add.text(centerX, height * 0.93, '', {
             fontSize: '20px',
             fontFamily: 'Andika, Arial, sans-serif',
             color: '#b14d24'
