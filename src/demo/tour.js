@@ -8,6 +8,8 @@ import { ENDING_TIME } from '../garden/endings.js';
 import { fitCamera, surface, watchSize } from '../display.js';
 import { painting, releasePainting } from '../garden/painting.js';
 import { explore, prompts } from '../garden/explore.js';
+import { gardenDeck, places, placeFor, seedIn } from '../garden/places.js';
+import { nextVariant, variations } from '../garden/variations.js';
 
 const chapters = ['borders', ...ENDINGS];
 const buttons = Array.from(document.querySelectorAll('[data-chapter]'));
@@ -18,6 +20,9 @@ const status = document.getElementById('status');
 const loading = document.getElementById('loading');
 const look = document.getElementById('look');
 const hint = document.getElementById('hint');
+const landscape = document.getElementById('place');
+const nameplate = document.getElementById('location');
+for (const place of places) landscape.add(new Option(place.name, place.id));
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const url = new URL(location.href);
 const option = url.searchParams.get('ending');
@@ -42,8 +47,14 @@ class Tour extends Phaser.Scene {
     constructor() {
         super('Tour');
         this.seed = /^\d{1,10}$/.test(seed) ? Number(seed) >>> 0 : newSeed();
+        this.nextGarden = gardenDeck(Math.random, this.seed);
         this.selection = chapters.includes(option) ? option : reduced.matches ? ENDINGS[0] : null;
         this.auto = !this.selection;
+        this.variants = {};
+        const requested = url.searchParams.get('variant');
+        if (ENDINGS.includes(option) && Object.hasOwn(variations[option], requested)) {
+            this.variants[option] = requested;
+        }
     }
 
     preload() {
@@ -77,16 +88,26 @@ class Tour extends Phaser.Scene {
             loading.hidden = true;
             document.querySelectorAll('button').forEach(button => button.disabled = false);
             for (const button of buttons) {
-                button.onclick = () => this.select(button.dataset.chapter);
+                const name = button.dataset.chapter;
+                button.onclick = () => {
+                    const cycle = this.chapter === name && this.garden.ending && !this.auto;
+                    this.select(name, cycle ? nextVariant(name, this.garden.ending.variant) : undefined);
+                };
             }
             document.getElementById('all').onclick = () => this.select(null);
             isolate.onchange = () => {
                 this.garden.setBordersVisible(!isolate.checked);
                 this.redraw();
             };
+            landscape.disabled = false;
+            landscape.onchange = () => {
+                this.seed = seedIn(places[landscape.selectedIndex]);
+                this.nextGarden = gardenDeck(Math.random, this.seed);
+                this.select(this.selection);
+            };
             document.getElementById('shuffle').onclick = () => {
-                this.seed = newSeed();
-                this.select(null);
+                this.seed = this.nextGarden();
+                this.select(this.selection);
             };
             toggle.onclick = () => {
                 this.paused = !this.paused;
@@ -106,6 +127,15 @@ class Tour extends Phaser.Scene {
         this.tweens.resumeAll();
         indicatePause(false);
         const { seed, selection } = this;
+        const place = placeFor(seed);
+        nameplate.textContent = place.name;
+        landscape.value = stage.dataset.place = place.id;
+        stage.setAttribute('aria-label', 'A cottage garden growing in ' + place.name);
+        // The address of the very first view is shareable too.
+        if (url.searchParams.get('seed') !== String(seed)) {
+            url.searchParams.set('seed', seed);
+            history.replaceState(null, '', url);
+        }
         const ending = ENDINGS.includes(selection) ? selection : ENDINGS[0];
         const restore = () => fitCamera(this, this.size, GARDEN_WIDTH, GARDEN_HEIGHT);
         this.explorer = explore(this, look, restore, () => true, () => {
@@ -177,14 +207,18 @@ class Tour extends Phaser.Scene {
         this.begin(name);
     }
 
-    select(name) {
+    select(name, variant) {
         this.game.loop.wake();
         if (!name || name === 'borders') isolate.checked = false;
+        if (!name || this.garden.seed !== this.seed) this.variants = {};
+        if (variant) this.variants[name] = variant;
         this.selection = name;
         this.auto = !name;
         url.searchParams.set('seed', this.seed);
         if (name) url.searchParams.set('ending', name);
         else url.searchParams.delete('ending');
+        if (this.variants[name]) url.searchParams.set('variant', this.variants[name]);
+        else url.searchParams.delete('variant');
         history.replaceState(null, '', url);
         if (ENDINGS.includes(name) && this.garden.answered === total &&
             (this.chapter !== 'borders' || this.settled !== null) &&
@@ -199,17 +233,33 @@ class Tour extends Phaser.Scene {
         this.elapsed = 0;
         this.settled = null;
         this.active = buttons.find(b => b.dataset.chapter === chapter);
-        for (const button of buttons) button.setAttribute('aria-pressed', button === this.active);
+        for (const button of buttons) {
+            button.setAttribute('aria-pressed', button === this.active);
+            delete button.querySelector('span').dataset.variant;
+            button.removeAttribute('aria-label');
+            button.removeAttribute('title');
+        }
+        delete stage.dataset.variant;
         this.active.style.setProperty('--progress', 0);
         status.textContent = this.active.textContent;
         stage.dataset.state = 'growing';
         isolate.disabled = chapter === 'borders';
         toggle.disabled = !this.auto && this.garden.reducedMotion;
         if (chapter !== 'borders') {
-            this.garden.finish(this.blooms.at(-1), chapter);
+            this.garden.finish(this.blooms.at(-1), chapter, this.variants[chapter]);
             this.garden.setBordersVisible(!isolate.checked);
+            const variant = stage.dataset.variant = this.garden.ending.variant;
+            const label = variations[chapter][variant];
+            status.textContent += ', ' + label;
+            if (!this.auto) this.offerVariation();
         }
         this.showHint();
+    }
+
+    offerVariation() {
+        this.active.querySelector('span').dataset.variant = variations[this.chapter][this.garden.ending.variant];
+        this.active.title = 'Tap again to see another design';
+        this.active.setAttribute('aria-label', status.textContent + '. Show another design');
     }
 
     update(_, delta) {
@@ -240,6 +290,7 @@ class Tour extends Phaser.Scene {
         const next = chapters[chapters.indexOf(chapter) + 1];
         if (!next) {
             this.auto = false;
+            this.offerVariation();
             toggle.disabled = garden.reducedMotion;
         } else if (borders) this.begin(next);
         else this.changeEnding(next);

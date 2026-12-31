@@ -69,6 +69,27 @@ async function check(page, url) {
         return stage.width <= 320 && Math.abs(canvas.getBoundingClientRect().width - stage.width) < 2 &&
             canvas.getContext('2d').getImageData(10, 10, 1, 1).data[3];
     });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const pond = page.locator('button[data-chapter=pond]');
+    await pond.tap();
+    await page.waitForSelector('#stage[data-state=grown][data-chapter=pond]');
+    const other = await page.locator('option:not(:checked)').first().getAttribute('value');
+    await page.selectOption('#place', other);
+    await page.waitForSelector(`#stage[data-state=grown][data-place="${other}"][data-chapter=pond]`);
+    const stage = page.locator('#stage');
+    const first = await stage.getAttribute('data-variant');
+    const seed = new URL(page.url()).searchParams.get('seed');
+    await page.locator('#isolate').check();
+    await pond.tap();
+    const second = await stage.getAttribute('data-variant');
+    assert.ok(first && second && first !== second);
+    assert.equal(await page.locator('#isolate').isChecked(), true);
+    assert.equal(new URL(page.url()).searchParams.get('seed'), seed);
+    assert.equal(new URL(page.url()).searchParams.get('variant'), second);
+    await page.reload();
+    await page.waitForSelector('#stage[data-state=grown]');
+    assert.equal(await stage.getAttribute('data-variant'), second);
+    assert.equal(await stage.getAttribute('data-place'), other);
     assert.deepEqual(errors, []);
 }
 
@@ -81,7 +102,7 @@ try {
     });
     page.setDefaultTimeout(45000);
     await check(page, server.resolvedUrls.local[0]);
-    console.log('Phone checks passed for touch, reload, rotation, postcard, replay and paused tour.');
+    console.log('Phone checks passed for touch, reload, rotation, postcard, replay, pause and garden variants.');
 } finally {
     await browser?.close();
     await server.close();

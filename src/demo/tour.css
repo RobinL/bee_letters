@@ -45,6 +45,26 @@ header { height: var(--top); justify-content: space-between; gap: 14px; }
 h1 { font-size: clamp(27px, 2.5vw, 40px); margin: 0; font-weight: 500; letter-spacing: -0.035em; }
 h1:before, h1:after { content: '❧'; font-size: 0.79em; display: inline-block; color: #8d964e; padding-inline: 0.45em; }
 h1:after { transform: scaleX(-1); }
+.setting {
+    position: relative;
+    display: inline-flex;
+    gap: .34em;
+    align-items: center;
+    min-height: 42px;
+    white-space: nowrap;
+}
+.setting svg { width: .48em; color: #708443; }
+.setting select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    font: 16px Georgia, serif;
+}
+.setting:focus-within { outline: 2px solid #547442; outline-offset: 3px; border-radius: 4px; }
+.setting:hover { color: #5d712d; }
 button {
     appearance: none;
     font: inherit;
@@ -115,6 +135,17 @@ button svg { width: 1.23em; height: 1.23em; stroke: currentColor; stroke-width: 
     text-align: left;
 }
 .chapters button[aria-pressed=true] { background: #e6ebc9; border-color: #97a46c; }
+.chapters span[data-variant]::after {
+    display: block;
+    margin-top: .22em;
+    content: attr(data-variant) ' ↻';
+    color: #566333;
+    font: 600 clamp(11px, .89vw, 14px)/1.15 system-ui, sans-serif;
+    letter-spacing: -.02em;
+}
+@media (max-height: 388px) and (orientation: landscape) {
+    .chapters span[data-variant]::after { content: '↻'; position: absolute; top: 2px; left: 4px; }
+}
 .chapters button[aria-pressed=true]::after {
     position: absolute;
     content: '';
@@ -173,8 +204,11 @@ button svg { width: 1.23em; height: 1.23em; stroke: currentColor; stroke-width: 
     body { padding-top: var(--pad); }
     main { width: min(100%, calc(var(--rail) + var(--gap) + (100dvh - 2 * var(--pad)) * 1.75)); position: relative; }
     header { position: absolute; inset: 0 auto auto 0; height: 33px; width: var(--rail); }
-    .brand, h1, .rule { display: none; }
-    #shuffle { height: 32px; width: 100%; font-size: 13px; }
+    .brand, h1:before, h1:after, .rule, #shuffle span { display: none; }
+    header { gap: 2px; z-index: 1; }
+    h1 { font-size: clamp(12px, 1.86vw, 17px); }
+    .setting { min-height: 32px; letter-spacing: -.045em; }
+    #shuffle { height: 32px; width: 32px; padding: 0; font-size: 13px; }
     .rail { padding-top: 37px; gap: 4px; }
     .isolate { padding: 1px; font-size: 13px; }
     .chapters { grid-template-rows: repeat(5, 1fr); gap: 2px; }
@@ -187,7 +221,8 @@ button svg { width: 1.23em; height: 1.23em; stroke: currentColor; stroke-width: 
     body { padding: 0 max(14px, 3vw) 24px; }
     main { width: 100%; max-width: 1020px; }
     header { height: 74px; }
-    h1 { display: none; }
+    h1 { font-size: clamp(20px, 3.7vw, 30px); }
+    h1:before, h1:after { display: none; }
     #shuffle { padding-inline: 12px; }
     .garden { display: flex; flex-direction: column; gap: 24px; }
     .rail { gap: 18px; padding: 0; }
@@ -203,6 +238,16 @@ button svg { width: 1.23em; height: 1.23em; stroke: currentColor; stroke-width: 
     .chapters img { width: 100%; max-height: none; margin: 0; }
     .playback { justify-content: center; }
     #all { flex: none; width: 148px; }
+}
+@media (max-width: 680px) and (max-aspect-ratio: 6/5) {
+    .brand span { display: none; }
+    header { gap: 6px; }
+    h1 { font-size: clamp(18px, 5.4vw, 24px); }
+}
+@media (max-width: 396px) and (max-aspect-ratio: 6/5) {
+    #shuffle span { display: none; }
+    #shuffle { width: 42px; padding: 0; }
+    h1 { font-size: clamp(21px, 6.2vw, 24px); }
 }
 @media (max-width: 540px) and (orientation: portrait) {
     body { place-items: start center; }
@@ -256,8 +301,8 @@ button svg { width: 1.23em; height: 1.23em; stroke: currentColor; stroke-width: 
 }
 @media (max-width: 350px) and (max-height: 590px) {
     .rail { gap: 7px; }
-    .chapters button { padding-block: 2px; }
-    .chapters img { width: 45%; }
+    .chapters button { padding-block: 2px; font-size: 16px; }
+    .chapters img { width: 42%; }
     .chapters [data-chapter=borders] img { width: 67px; }
     .rule { margin-block: 2px; }
 }

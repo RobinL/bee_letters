@@ -98,9 +98,8 @@ export default defineConfig(({ mode, command }) => {
                 includeAssets: ['manifest.webmanifest', 'pwa-*.png', 'apple-touch-icon.png'],
                 workbox: {
                     globPatterns: ['**/*.{html,js,css,woff2}', 'assets/*.png'],
-                    // A tour seed and chapter affect the painting, not
-                    // which HTML document is needed when revisiting offline.
-                    ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^(seed|ending)$/],
+                    // Every tour design opens the same cached document.
+                    ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^(seed|ending|variant)$/],
                     navigateFallbackAllowlist: mode === 'next'
                         ? [/^\/(?:bee_letters\/)?next\/(?:index\.html)?(?:\?.*)?$/]
                         : [/^\/bee_letters\/(?:index\.html)?(?:\?.*)?$/],

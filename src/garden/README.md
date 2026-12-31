@@ -41,9 +41,22 @@ The garden belongs to one round. A new round starts bare with a new seed. The pl
 
 Run `npm test` for the deterministic checks. To exercise touch input in a browser, install Chromium once with `npx playwright install chromium` or set `CHROMIUM_PATH` to an installed executable. Run `npm run build:next`, then `npm run test:phone`. The test starts a local preview, deals the last two pictures of a round, checks the postcard and replay, and turns the paused tour upright.
 
+## Plan for the six landscapes
+
+1. Draw a seeded view beyond the painted fence, then check the unplanted garden. The shed, feeder and fence posts must keep their exact positions.
+2. Vary the borders with the setting. Check every place with multiple seeds and with short and long rounds. Confirm that opening a different ending leaves the earlier planting alone.
+3. Check the silhouettes of the new flowers as they open. Return to a mature plant and make sure a second flower stays attached to its own moving stem.
+4. Vary the pond habitats and mill architecture. Try their touch targets at normal scale and in the close view.
+5. Let the tour revisit any setting. Check the seed in the address, change chapters, pause and rotate the screen.
+6. Run the phone check, both builds and the seeded tests. Compare the release at phone resolution with the previous version.
+
 ## How the garden varies
 
-`planting.js` chooses one of eight plant mixes and independently plans the skyline and foreground. One to three crests set the height of the border. The leading flowers repeat in smaller sprays on either side, with a gap for the matched flower. Shade under the trees favours ferns, bluebells and fritillaries. Only the last reward uses the picture area.
+`places.js` deals six settings in a shuffled order, independent of the ending. Rolling hills, Lighthouse bay, Alpine lake, Woodland glade, Lavender valley and Firefly meadow each have their own light, planting preferences, wildlife and ornaments. The seed identifies the setting, so a saved game needs no additional fields.
+
+`planting.js` chooses a compatible plant mix and reserves a view through the mature crowns for a distant landmark. One to four crests set the height of the border. The leading flowers repeat in smaller sprays on either side, with a gap for the matched flower. Shade under the trees favours ferns, bluebells and fritillaries. Only the last reward uses the picture area.
+
+The scenery modules paint the skyline, reflections in the distance, shed and fence on one canvas per round. The upper edge follows the posts and roof of the original picture. A separate clock moves the balloon, gulls or fireflies. In the meadow at dusk, a tap gathers nearby fireflies in a brief spiral.
 
 The first match starts a vine alongside the matched flower. Over the first fifth of a round, three or four morning glory, jasmine and nasturtium plants climb the posts on both sides of the shed. The planner scores posts by the space between mature crowns and limits each pair of runners to its share of the fence. In `creepers.js` the leader twists up the post, forks along the boards and sends down trailing shoots. Only the loose ends move in the breeze.
 
@@ -53,24 +66,24 @@ Each patch has a separate seed. `botany.js` traces stems as quadratic curves. Ev
 
 `rosettes.js` opens individual rays on daisies, sunflowers and copies of the matched flower. The copy keeps the letter flower's petal order and colours. `pendants.js` grows columbines and fuchsias on hooked stems. The planner considers the height of nearby flowers when it fits fern fronds and a dandelion clock into the foreground.
 
-`planRevisits` records later answer numbers on selected plants. The first return adds a flower that matches the first letter bloom. Every two or three matches after that, another plant can put out a shoot, open a bud or extend a runner. The dog roses and cornflowers in `repeatFlowers.js` can grow two more sprays each. Each new branch has its own growth clock and shares its parent's pivot. Even rapid answers leave time for the parent stem to reach the fork.
+`planRevisits` records later answer numbers on selected plants. The first return adds a flower that matches the first letter bloom. Later matches can extend a vine, open new tiger lilies and passionflowers or bring a second crop to a tree. Each new branch has its own growth clock and shares its parent's pivot. Even rapid answers leave time for the parent stem to reach the fork.
 
-To reproduce a layout in tests, call `planGarden(numberOfPictures, gardenRandom(seed), ending)`. The matched letter flowers, feeder visits and insect flights have their own variation.
+To reproduce a layout in tests, call `planGarden(numberOfPictures, seed, ending)`. The matched letter flowers, feeder visits and insect flights have their own variation.
 
 ## The last match
 
 The game deals a shuffled set of four endings. A new shuffle starts with a different ending from the last one played. Abandoning an unfinished round keeps its ending available. The set resets on page reload.
 
-* **Cherry tree** (`blossom`). The tree can have a spreading pink crown, an upright ivory crown or weeping branches. Each branch grows from a point on its parent. The wood thickens as the tips reach out. Sprays open from shade to sunlight, with a clear space for the nest. Petals fall from the final flower positions.
-* **Orchard** (`orchard`). An apple, pear and plum grow around a clearing. The ladder and basket follow the apple tree. The fruit swells, changes colour and falls, with a separate path for fruit landing in the basket.
-* **Duck pond** (`pond`). The original pond keeps its four bank layouts, floating lily pads, frog, ducks and dragonfly. Only this choice plants the bank.
-* **Windmill** (`windmill`). Wheat, poppies and cornflowers surround the mill. Its sails unfold at the pin and accelerate with the wind.
+* **Cherry tree** (`blossom`) grows a spreading pink crown, an upright ivory crown or weeping branches. The wood thickens as the tips reach out. Tap the nest to hatch three chicks or brush the canopy to release petals.
+* **Orchard** (`orchard`) grows three trees in one of four fruit combinations. Some grow along horizontal wires. Tap fruit to fill the basket. A new flower opens where the fruit was picked and slowly ripens.
+* **Duck pond** (`pond`) combines the bank layouts with a spring, footbridge, duck house, willow or reed beds. A kingfisher or terrapin sometimes visits. Look for a fish under the water and watch the frog jump to a lily pad.
+* **Windmill** (`windmill`) has four designs. Look for the gallery mill's tulips, the post mill, the stone tower and the island mill with lavender and cypresses. Tap the sails to stir the breeze.
 
 The three dry-land paintings use a separate random stream and a single canvas each. Once they have grown, only the small moving parts need updates. Each painting also provides flower positions for visiting insects.
 
 ## How the garden moves
 
-`Garden.js` measures each stem or cluster once, then paints it into a cropped Phaser texture. Only growing plants need repainting. Once a plant matures, `breeze.js` rotates its layers around their roots or branches. Nearby plants share gusts, with a spring at each pivot to vary the response by species and length.
+`Garden.js` measures each stem or cluster once, using the delay before growth to prepare layers across frames. Each part gets a cropped texture. Only growing plants need repainting. Once a plant matures, `breeze.js` rotates its layers around their roots or branches. Nearby plants share gusts, with a spring at each pivot to vary the response by species and length.
 
 The pond and its banks share the same parallax distance. The nearest plants move up to 3.2 pixels from centre, while the shed, fence, pictures and letters stay fixed. The game reads the reduced motion preference at the start of each round and paints whole patches immediately when enabled.
 
@@ -78,9 +91,11 @@ Individual fern fronds, dandelion stems and flowers catch short ripples of wind.
 
 The first correct answer opens the feeder. One bird visits at a time. Each of the 13 British garden birds gets a turn before the order is shuffled again. `birdArt.js` paints the feathers, bills and markings once per round. `birds.js` animates the parts and adjusts each feeding pose to reach the tray.
 
-One seed drifts above the fence at a time. The ladybird walks across a bloom and the dragonfly patrols the pond. Bees, bumblebees, hoverflies, hummingbird hawk-moths and two types of butterfly forage in the borders. `insectArt.js` paints the bodies, wings and feeding parts. `insects.js` animates them separately so a moth can hover at a flower while a butterfly rests and slowly opens its wings.
+Birds sometimes stop at a birdbath for a drink. A cat joins the window box and pots at the shed. Its coat, eyes and collar come from the planting seed. Tap it to see it bat a dandelion seed into the air.
 
-Each plant records the centres of its flowers in local coordinates. As each patch or branch finishes growing, `wildlife.js` adds those flowers to the list of landing sites. `foraging.js` favours fresh blooms, keeps flights within a border and follows the moving stem and its parent clump while an insect feeds.
+The ladybird walks across a bloom and the dragonfly patrols the pond. Swallowtails and marbled whites join the daytime pollinators. At dusk look for garden tiger, silver Y and elephant hawk-moths. `insectArt.js` paints the bodies, wings and feeding parts. `insects.js` animates them separately so a moth can hover at a flower while a butterfly rests and slowly opens its wings.
+
+Each plant records the centres of its flowers in local coordinates. As each branch finishes growing, `wildlife.js` adds those flowers to the list of landing sites. `foraging.js` favours fresh blooms and follows the moving stem and its parent clump while an insect feeds. Tap a flower in the tour or a finished game to call a pollinator to that spot.
 
 ## Garden tour
 
@@ -88,7 +103,7 @@ The five chapter illustrations are small WebP renders in `src/assets/images/gard
 
 Open `/bee_letters/demo/` on the development server or `/bee_letters/next/demo/` in a next build. The tour grows thirty matches at speed and plays each ending on the same garden. Select any illustration to replay just that stage. **Ending only** hides the surrounding beds and their insects without resetting the animation. **Play all** starts again with the same seed and **New garden** rolls a fresh seed.
 
-For a repeatable comparison, try `demo/?seed=2028684706&ending=blossom` and switch between the four illustrations. The optional `ending` parameter also accepts `borders` to leave the lawn clear. The tour shares the garden assets with the game and skips the music, recordings and letter pictures. With reduced motion enabled, it opens a still garden and each stage appears fully grown.
+Select the landscape name to visit a particular place. Tap an ending again to cycle through its designs while keeping the beds in place. The address records the garden, selected chapter and any explicit design. For example, try `demo/?seed=753365&ending=pond&variant=bridge`. The optional `ending` parameter also accepts `borders` to leave the lawn clear. The tour shares the garden assets with the game and skips the music, recordings and letter pictures. With reduced motion enabled, it opens a still garden and each stage appears fully grown.
 
 ## Preview deployment
 
