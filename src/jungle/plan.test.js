@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import manifest from '../generated/letterManifest.json' with { type: 'json' };
+import { planJungle } from './plan.js';
+
+// Mixed sounds can share pictures, so test every size up to the three largest groups.
+const sizes = Object.values(manifest.items).map(items => items.length).sort((a, b) => b - a);
+const longest = sizes[0] + sizes[1] + sizes[2];
+const seeds = Array.from({ length: 64 }, (_, i) => Math.round(i * 0xffffffff / 63));
+const patches = ({ opening, answers }) => opening.concat(answers.flat());
+
+test('each match earns growth, starting with a passionflower', () => {
+    assert.deepEqual(planJungle(0, 42).answers, []);
+    for (let total = 1; total <= longest; total++) {
+        for (const seed of seeds) {
+            const { answers } = planJungle(total, seed);
+            assert.equal(answers.length, total);
+            assert.equal(answers[0][0].kind, 'passionflower');
+            answers.forEach((reward, i) => {
+                assert.ok(reward.length, `Missing reward ${i + 1} of ${total}, seed ${seed}`);
+            });
+        }
+    }
+});
+
+test('a seed reproduces the whole jungle with independent seeds for each patch', () => {
+    const first = planJungle(longest, 42);
+    const layout = plan => patches(plan).map(({ kind, x, y }) => [kind, x, y]);
+    assert.notDeepEqual(layout(planJungle(longest, 43)), layout(first));
+    assert.deepEqual(planJungle(longest, 42), first);
+    for (const seed of seeds) {
+        const keys = patches(planJungle(longest, seed)).map(p => p.seed);
+        assert.ok(keys.every(Number.isInteger));
+        assert.equal(new Set(keys).size, keys.length);
+    }
+});
+
+test('branches, vines and bank anchors leave the falls, controls and picture area open', () => {
+    for (const seed of seeds) {
+        for (const { kind, bed, x, y, width, height, side } of patches(planJungle(longest, seed))) {
+            const where = `${kind} at (${x}, ${y}), seed ${seed}`;
+            // The central water covers all five spawn positions plus a rotated picture radius.
+            assert.ok(x <= 146 || x >= 1198 || y <= 218 || y >= 582, where);
+            if (kind === 'branch') {
+                const tip = x + width * side;
+                const [left, right] = bed === 'side' ? [146, 1198] : [646, 706];
+                assert.ok(side === 1 ? tip <= left : tip >= right, where);
+                if (x > 1000) assert.ok(y - height > 55, where);
+            }
+            if (kind === 'vine' && x + width / 2 > 646 && x - width / 2 < 706) {
+                assert.ok(y + height < 124, where);
+            }
+        }
+    }
+});
+
+test('families have space and different species visit each habitat', () => {
+    const habitats = { branch: new Set(), pool: new Set(), clearing: new Set(), wader: new Set() };
+    for (const seed of seeds) {
+        const residents = patches(planJungle(longest, seed)).filter(p => p.guest);
+        assert.equal(residents.filter(p => p.family).length, 1);
+        assert.equal(new Set(residents.map(p => p.guest)).size, residents.length);
+        assert.deepEqual(new Set(residents.map(p => p.kind)), new Set(Object.keys(habitats)));
+        for (const [i, a] of residents.entries()) {
+            habitats[a.kind].add(a.guest);
+            for (const b of residents.slice(i + 1)) {
+                assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 80, `${a.guest} near ${b.guest}, seed ${seed}`);
+            }
+        }
+    }
+    assert.deepEqual(habitats.branch, new Set(['toucan', 'macaw', 'parrot', 'blue-macaw', 'capuchin', 'monkey', 'sloth']));
+    assert.deepEqual(habitats.pool, new Set(['blue-frog', 'red-frog', 'tree-frog']));
+    assert.deepEqual(habitats.wader, new Set(['egret', 'spoonbill']));
+    assert.deepEqual(habitats.clearing,
+        new Set(['capybara', 'tapir', 'armadillo', 'coati', 'anteater', 'jaguar', 'otter', 'fawn', 'iguana']));
+});
+
+test('lily rafts keep their own stretches of river and the canopy changes silhouette', () => {
+    const banks = new Set();
+    const swings = new Set();
+    for (const seed of seeds) {
+        const scene = patches(planJungle(30, seed));
+        const lilies = scene.filter(p => p.kind === 'pool' && p.y > 580).sort((a, b) => a.x - b.x);
+        assert.equal(lilies.filter(p => p.guest).length, 1);
+        for (let i = 1; i < lilies.length; i++) {
+            assert.ok(lilies[i].x - lilies[i - 1].x >= 180);
+        }
+        banks.add(scene.filter(p => p.kind === 'sandbar').length);
+        swings.add(scene.find(p => p.swing)?.side ?? 0);
+    }
+    assert.deepEqual(banks, new Set([0, 1, 2]));
+    assert.deepEqual(swings, new Set([-1, 0, 1]));
+});

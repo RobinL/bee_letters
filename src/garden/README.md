@@ -30,7 +30,7 @@ To reproduce a layout in tests, call `planGarden(numberOfPictures, gardenRandom(
 
 ## How the garden moves
 
-`Garden.js` measures each stem or cluster once, then paints it into a cropped Phaser texture. Only growing plants need repainting. Once a plant matures, `breeze.js` rotates its layers around their roots or branches. Nearby plants share gusts, with a spring at each pivot to vary the response by species and length.
+`Landscape.js` measures each stem or cluster once, then paints it into a cropped Phaser texture. Only growing plants need repainting. Once a plant matures, `breeze.js` rotates its layers around their roots or branches. Nearby plants share gusts, with a spring at each pivot to vary the response by species and length.
 
 The pond and its banks share the same parallax distance. The nearest plants move up to 3.2 pixels from centre, while the shed, fence, pictures and letters stay fixed. The game reads the reduced motion preference at the start of each round and paints whole patches immediately when enabled.
 

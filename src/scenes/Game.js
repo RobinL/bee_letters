@@ -9,7 +9,7 @@ import {
     VOICE_DEFAULT_VOLUME
 } from '../config.js';
 import { getRoundPictures } from '../phonicsRound.js';
-import Garden from '../garden/Garden.js';
+import { selectedMap } from '../maps.js';
 import { chooseOpeningBlooms, createBloom, paintBloomPetals, startBloom } from '../flowerBloom.js';
 
 const ORBIT_PICTURE_DIAGONAL = 40;
@@ -45,7 +45,8 @@ export default class Game extends Phaser.Scene {
         this.sidebarWidth = width * SIDEBAR_RATIO;
 
         const pictures = getRoundPictures(this.activeLetters);
-        this.garden = new Garden(this, this.sidebarWidth, pictures.length);
+        const { Landscape } = selectedMap(this);
+        this.landscape = new Landscape(this, this.sidebarWidth, pictures.length);
 
         // Add flower background on the left side (flower area)
         this.createFlowerBackground(this.sidebarWidth, height);
@@ -98,7 +99,7 @@ export default class Game extends Phaser.Scene {
     }
 
     update(time, delta) {
-        this.garden.update(delta);
+        this.landscape.update(delta);
         // Update all orbiting pictures
         this.activeOrbiters = this.activeOrbiters.filter(orbitData => this.updateOrbitingItem(orbitData, delta));
     }
@@ -253,7 +254,7 @@ export default class Game extends Phaser.Scene {
 
         // Circle the flower and replace its petals as the picture passes.
         this.startItemOrbit(sprite, flower);
-        this.garden.grow(flower);
+        this.landscape.grow(flower);
 
         // Add a new item if any remain in the pool
         this.spawnItemFromPool();
@@ -400,7 +401,7 @@ export default class Game extends Phaser.Scene {
         const itemsAreaWidth = width - sidebarWidth;
         const itemsAreaHeight = height;
 
-        // Leave a full picture radius between the spawn area and the flower beds.
+        // Leave a full picture radius between the spawn area and the scenery.
         const horizontalMargin = itemsAreaWidth * 0.175;
         const verticalMargin = itemsAreaHeight * 0.36;
 
@@ -516,7 +517,7 @@ export default class Game extends Phaser.Scene {
             }
         }
 
-        // Prefer the widest remaining gap when the lawn is crowded.
+        // Prefer the widest remaining gap when the picture area is crowded.
         return fallback;
     }
 
@@ -579,7 +580,7 @@ export default class Game extends Phaser.Scene {
     showCompletionMessage() {
         this.instructionText.setVisible(false);
         const x = (this.sidebarWidth + this.cameras.main.width) / 2;
-        const message = this.add.text(x, 277, 'You grew a garden!', {
+        const message = this.add.text(x, 277, this.landscape.message, {
             fontSize: '40px',
             fontFamily: 'Andika, Arial, sans-serif',
             fill: '#47512c',
@@ -804,7 +805,7 @@ export default class Game extends Phaser.Scene {
     }
 
     cleanupScene() {
-        this.garden.destroy();
+        this.landscape.destroy();
         this.clearBackHold(this.backButtonBg);
         this.activeOrbiters = [];
         if (this.music) {

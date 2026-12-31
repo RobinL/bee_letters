@@ -1,11 +1,16 @@
 import Phaser from 'phaser';
 import { AVAILABLE_SOUNDS } from '../config.js';
+import { maps, loadMap, selectedMap } from '../maps.js';
 
 export default class Menu extends Phaser.Scene {
     constructor() {
         super('Menu');
         this.selectedLetters = [];
         this.letterButtons = new Map();
+    }
+
+    preload() {
+        maps.forEach(map => loadMap(this, map, true));
     }
 
     create() {
@@ -25,16 +30,20 @@ export default class Menu extends Phaser.Scene {
         this.letterButtons.clear();
 
         this.cameras.main.setBackgroundColor('#f6f1ea');
-        this.drawHeader(width);
-        this.createLetterGrid(width, height);
-        this.createStartButton(width, height);
-        this.createWarningText(width, height);
+        const soundsX = width * 0.35;
+        const mapsX = width * 0.78;
+        this.drawHeader(soundsX, 'Pick three sounds');
+        this.drawHeader(mapsX, 'Pick a map');
+        this.createLetterGrid(soundsX);
+        this.createMapPicker(mapsX);
+        this.createStartButton(mapsX);
+        this.createWarningText(soundsX, height);
         this.updateLetterStyles();
         this.updateStartButtonState();
     }
 
-    drawHeader(width) {
-        const title = this.add.text(width / 2, 65, 'Pick three sounds', {
+    drawHeader(x, text) {
+        const title = this.add.text(x, 83, text, {
             fontSize: '42px',
             fontFamily: 'Andika, Arial, sans-serif',
             color: '#3c3a2d'
@@ -42,18 +51,18 @@ export default class Menu extends Phaser.Scene {
         title.setOrigin(0.5);
     }
 
-    createLetterGrid(width, height) {
+    createLetterGrid(center) {
         const columns = 9;
         const spacingX = 112;
-        const spacingY = 100;
-        const startY = height * 0.21;
+        const spacingY = 110;
+        const startY = 192;
         const buttonSize = 90;
 
         AVAILABLE_SOUNDS.forEach((letter, index) => {
             const col = index % columns;
             const row = Math.floor(index / columns);
             const rowSize = Math.min(columns, AVAILABLE_SOUNDS.length - row * columns);
-            const x = width / 2 + (col - (rowSize - 1) / 2) * spacingX;
+            const x = center + (col - (rowSize - 1) / 2) * spacingX;
             const y = startY + row * spacingY;
 
             const container = this.add.container(x, y);
@@ -105,16 +114,53 @@ export default class Menu extends Phaser.Scene {
         });
     }
 
-    createStartButton(width, height) {
-        const y = height * 0.85;
-        const buttonWidth = 260;
-        const buttonHeight = 70;
+    createMapPicker(x) {
+        const width = 414;
+        const height = 176;
+        const cards = maps.map(({ id, title, background, animal }, index) => {
+            const y = 237 + index * 210;
+            const frame = this.add.graphics();
+            const art = this.add.image(x, y, id + '-' + background).setDisplaySize(width, height);
+            const mask = this.make.graphics({ add: false });
+            mask.fillRoundedRect(x - width / 2, y - height / 2, width, height, 18);
+            art.setMask(mask.createGeometryMask());
+            this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => mask.destroy());
+            const mascot = this.add.image(x + 126, y + 74, id + '-' + animal).setOrigin(0.5, 1);
+            mascot.setScale(137 / Math.max(mascot.width, mascot.height)).setFlipX(true);
+            const label = this.add.text(x - 178, y + 32, title, {
+                fontSize: '30px', fontFamily: 'Andika, Arial, sans-serif', color: '#214f39'
+            }).setOrigin(0, 0.5);
+            const badge = this.add.graphics().fillStyle(0xfffbea, 0.96);
+            badge.fillRoundedRect(label.x - 14, label.y - 27, label.width + 28, 54, 14);
+            this.children.bringToTop(label);
+            const tick = this.add.graphics().setPosition(x - 171, y - 51);
+            tick.fillStyle(0x206746).fillCircle(0, 0, 23);
+            tick.lineStyle(5, 0xffffff).beginPath().moveTo(-11, -1).lineTo(-3, 8).lineTo(12, -9).strokePath();
 
-        this.startButton = this.add.container(width / 2, y);
-        const background = this.add.rectangle(0, 0, buttonWidth, buttonHeight, 0x94c973, 1);
-        background.setStrokeStyle(3, 0x6a8b5c, 1);
+            this.add.zone(x, y, width, height).setInteractive({ useHandCursor: true })
+                .on('pointerdown', () => select(id));
+            return selected => {
+                const active = selected === id;
+                tick.setVisible(active);
+                frame.clear().lineStyle(active ? 7 : 2, active ? 0x206746 : 0xbfb9a1);
+                frame.strokeRoundedRect(x - width / 2 - 4, y - height / 2 - 4, width + 8, height + 8, 22);
+            };
+        });
+
+        const select = id => {
+            this.registry.set('map', id);
+            cards.forEach(update => update(id));
+        };
+        select(selectedMap(this).id);
+    }
+
+    createStartButton(x) {
+        const buttonWidth = 420;
+        const buttonHeight = 86;
+        this.startButton = this.add.container(x, 631);
+        const background = this.add.graphics();
         const label = this.add.text(0, 0, 'Start game', {
-            fontSize: '28px',
+            fontSize: '34px',
             fontFamily: 'Andika, Arial, sans-serif',
             color: '#ffffff'
         });
@@ -132,12 +178,13 @@ export default class Menu extends Phaser.Scene {
 
     updateStartButtonState() {
         const ready = this.selectedLetters.length === 3;
-        this.startButtonBg.setFillStyle(ready ? 0x94c973 : 0xd8d8d8, 1);
-        this.startButton.setAlpha(ready ? 1 : 0.6);
+        const { width, height } = this.startButton;
+        this.startButtonBg.clear().fillStyle(ready ? 0x206746 : 0x95988c)
+            .fillRoundedRect(-width / 2, -height / 2, width, height, 22);
     }
 
-    createWarningText(width, height) {
-        this.warningText = this.add.text(width / 2, height * 0.93, '', {
+    createWarningText(x, height) {
+        this.warningText = this.add.text(x, height * 0.93, '', {
             fontSize: '20px',
             fontFamily: 'Andika, Arial, sans-serif',
             color: '#b14d24'
