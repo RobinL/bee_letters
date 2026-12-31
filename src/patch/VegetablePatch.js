@@ -12,6 +12,8 @@ import { createVisitors } from './visitors.js';
 import { createHarvest } from './harvest.js';
 import { patchArt } from './watercolours.js';
 import { liftPoint, pickingPoints, pickingTarget } from './picking.js';
+import { createBirds } from '../garden/birds.js';
+import { feederPath } from './feeders.js';
 import { rabbitGame } from './rabbit.js';
 import { nextSowing, sprinkle, wateringRoute } from './secondSowing.js';
 import { createPackets } from './packets.js';
@@ -42,6 +44,8 @@ export default class VegetablePatch extends Landscape {
         }
         for (const plot of this.plan.plots) this.addPlant(plot, labels.get(plot.row));
         this.updateSoil = soilLife(this);
+        this.birds = createBirds(scene, offsetX, gardenRandom(this.seed ^ 0x02cb9d4a),
+            this.reducedMotion, feederPath(this.plan.setting));
     }
 
     picture(slot) {
@@ -192,7 +196,7 @@ export default class VegetablePatch extends Landscape {
             this.resow();
             return true;
         }
-        if (this.rabbit.tap(x, y) || this.packets.tap(x, y)) return true;
+        if (this.birds.tap(x, y) || this.rabbit.tap(x, y) || this.packets.tap(x, y)) return true;
         if (x < 0 || x > 1344 || y < 0 || y > 768) return false;
         const basket = Math.abs(x - 672) <= 130 && y > 302 && y < 516;
         if (basket && !this.remaining) {
@@ -301,6 +305,7 @@ export default class VegetablePatch extends Landscape {
 
     update(delta, growthDelta = Math.min(125, delta)) {
         this.updateSoil(delta);
+        this.birds.update(delta);
         if (this.reducedMotion) return;
         super.update(delta, growthDelta);
         if (this.sprinkle && !this.sprinkle(growthDelta)) this.sprinkle = null;
@@ -341,6 +346,7 @@ export default class VegetablePatch extends Landscape {
         this.ending = this.example = this.queue = this.replay = this.packets = this.rabbit = null;
         this.harvest?.destroy();
         this.visitors?.destroy();
+        this.birds.destroy();
         this.plants.clear();
         this.art = null;
         super.destroy();

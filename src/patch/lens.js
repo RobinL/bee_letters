@@ -128,4 +128,3 @@ export function createLens(patch, side) {
         }
     };
 }
-

@@ -6,7 +6,7 @@ import { preview } from 'vite';
 import { pictureTray } from '../src/roundMemory.js';
 import { playLayout } from '../src/playLayout.js';
 import { closeView } from '../src/garden/explore.js';
-import { packetLayout } from '../src/patch/packets.js';
+import { packetLayout, packetSide } from '../src/patch/packets.js';
 
 const round = {
     letters: ['s', 'a', 't'], seed: 2028684706, ending: 'orchard',
@@ -76,6 +76,24 @@ async function checkPatch(page) {
     const first = await packet();
     await tap({ x: layout.left + centre.x, y: centre.y });
     assert.ok(!first.equals(await packet()), 'tapping the packet shows another crop');
+
+    // Reduced motion advances the magnified plant one stage per tap.
+    // The glass is opposite the packet when there is room for only one.
+    const side = packetSide(saved.seed);
+    const x = 672 - side * 348;
+    const glass = () => page.screenshot({ clip: {
+        x: canvas.x + canvas.width * (x - 90) / layout.width,
+        y: canvas.y + canvas.height * 303 / layout.height,
+        width: canvas.width * 180 / layout.width, height: canvas.height * 180 / layout.height
+    } });
+    const ripe = await glass();
+    await tap({ x: layout.left + x, y: 393 });
+    assert.ok(!ripe.equals(await glass()), 'tapping the glass shows the young plant');
+    await tap({ x: layout.left + 762, y: 266 });
+    await page.waitForFunction(() => document.querySelector('#tip').textContent.includes('Tap fruit'));
+    assert.equal(await page.locator('#count').textContent(), '9 / 9');
+    await tap(basket);
+    await page.waitForFunction(() => document.querySelector('#tip').textContent.includes('what grew'));
     await page.locator('#back').tap();
     await page.waitForSelector('#menu:visible');
 }

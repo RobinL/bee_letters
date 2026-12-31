@@ -43,4 +43,3 @@ test('new sowings rotate annual varieties by row and keep permanent fruit trees'
         assert.deepEqual(beds, original);
     }
 });
-

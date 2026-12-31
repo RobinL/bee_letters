@@ -82,9 +82,13 @@ export function packetLayout({ portrait, garlandY }, side) {
     return { awardY, cards };
 }
 
+export function packetSide(seed) {
+    return gardenRandom(seed ^ 0xd28fc3ab)() > 0.5 ? 1 : -1;
+}
+
 export function createPackets(patch) {
     let entries = packetsFor(patch.plants.values());
-    const side = gardenRandom(patch.seed ^ 0xd28fc3ab)() > 0.5 ? 1 : -1;
+    const side = packetSide(patch.seed);
     const layers = [];
     const paper = patch.art('envelope');
     // Start with the same root that demonstrates picking.
@@ -161,7 +165,11 @@ export function createPackets(patch) {
             if (cards.length === 1) render(false);
         },
         tap(px, py) {
-            if (lens?.tap(px, py)) return true;
+            if (lens?.tap(px, py)) {
+                patch.hint = 'Tap the can to plant again';
+                patch.scene.showHint();
+                return true;
+            }
             const i = cards.findIndex(({ x, y, scale }, j) => layers[j]?.image.visible &&
                 Math.abs(x - px) < 106 * scale && Math.abs(y - py) < 128 * scale);
             if (i < 0) return false;

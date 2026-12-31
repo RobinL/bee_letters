@@ -294,7 +294,10 @@ function blueberry(crop) {
         const offset = crop.pickSide && !i ? 0.031 : 0;
         const baseY = Math.max(46 - height, y + height * (range(0.138, 0.17) - offset));
         const h = (24 - 2 * i) * scale;
-        const count = brush.pick([4, 5, 6]);
+        // Keep the lowest bells clear of the tall plant in the pot
+        // immediately in front of a short side bush.
+        const room = Math.max(3, 1 + Math.floor((-baseY - 32) / (0.393 * h)));
+        const count = Math.min(room, brush.pick([4, 5, 6]));
         const lean = range(-0.32, 0.32);
         const raceme = shoot(node, { x: baseX, y: node.y - 14 },
             { x: baseX + h * lean, y: baseY + h * 0.68 }, 1.9, 0.09);

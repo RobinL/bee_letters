@@ -194,7 +194,7 @@ export function patchDeck(random, savedSeed) {
         const palette = options[Math.floor(random() * options.length)];
         const index = plantings.indexOf(palette);
         // Reserve the next view before comparing crops. Four planting
-        // plans and three locations give twelve combinations per cycle.
+        // plans and three locations allow twelve different combinations.
         const views = settings.filter(key => !recent.slice(0, 2).some(r => r.setting === key));
         const view = settings.indexOf(views[Math.floor(random() * views.length)]);
         const cycle = plantings.length * settings.length;

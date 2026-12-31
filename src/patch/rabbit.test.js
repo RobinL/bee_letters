@@ -33,4 +33,3 @@ test('rabbit asks for five different crops and always points to something left t
         assert.equal(rabbitChoice(plants, found, random), undefined);
     }
 });
-

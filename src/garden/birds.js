@@ -39,7 +39,8 @@ export function bathPath(flight, direction) {
         y: -89 - 670 * u * u - 11 * Math.sin(4 * Math.PI * u) * (1 - u) ** 5 };
 }
 
-export function createBirds(scene, offsetX, random, reducedMotion) {
+export function createBirds(scene, offsetX, random, reducedMotion, path = flightPath) {
+    const perch = path(0);
     const next = birdVisits(random);
     paintBirds(scene.textures);
     const piece = (x, y) => scene.add.image(x, y, ATLAS).setScale(0.5);
@@ -51,7 +52,7 @@ export function createBirds(scene, offsetX, random, reducedMotion) {
     const torso = scene.add.container(0, -14, [farWing, tail, body, head, wing]);
     const legs = scene.add.graphics().lineStyle(1.1, 0x634735);
     for (const x of [-3, 2]) legs.lineBetween(x + 2, -6, x, 0).lineBetween(x - 1, 0, x + 3, 0);
-    const tray = scene.add.graphics().setDepth(-1.6).setVisible(false).setPosition(offsetX + RIDGE.x, RIDGE.y);
+    const tray = scene.add.graphics().setDepth(-1.6).setVisible(false).setPosition(offsetX + perch.x, perch.y);
     tray.fillStyle(0x9b6640).fillRect(-19, 0, 38, 4);
     tray.fillStyle(0xdca86c).fillRect(-19, 0, 38, 2);
     tray.lineStyle(0.85, 0x674329).strokeRect(-19, 0, 38, 4);
@@ -111,7 +112,7 @@ export function createBirds(scene, offsetX, random, reducedMotion) {
         // Brake and fold both wings just before landing. Smaller birds
         // have quicker wingbeats, with a brief glide on the approach.
         const flight = perched < 0 ? perched / arrive : Math.max(0, (perched - stay) / depart);
-        const { x, y } = drinking ? bathPath(flight, direction) : flightPath(direction * flight);
+        const { x, y } = drinking ? bathPath(flight, direction) : path(direction * flight);
         const open = Math.min(1, 7 * Math.abs(flight));
         const size = scale * (1 - 0.28 * Math.abs(flight));
         const beat = time * 33 / scale;
@@ -147,5 +148,17 @@ export function createBirds(scene, offsetX, random, reducedMotion) {
         bird.destroy();
         releasePainting(scene.textures, ATLAS);
     }
-    return { update, destroy, openBath };
+    function tap(x, y) {
+        if (drinking || Math.hypot(x - perch.x, y - perch.y + 12) > 49) return false;
+        // Call the next bird, or let a perched visitor fly away. In
+        // reduced motion, exchange the visitors directly on the perch.
+        if (reducedMotion) {
+            bird.setVisible(false);
+            time = 0;
+            update(0);
+        } else if (!bird.visible) time = 0;
+        else if (time >= arrive && time < arrive + stay) time = arrive + stay;
+        return true;
+    }
+    return { update, destroy, openBath, tap };
 }

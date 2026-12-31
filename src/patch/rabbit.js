@@ -112,7 +112,9 @@ export function rabbitGame(patch, side) {
             pause = 950;
         },
         tap(px, py) {
-            if (!request || Math.hypot(px - x, py - y) > 68) return false;
+            if (!request || Math.abs(px - 672) <= 130) return false;
+            const onRabbit = Math.hypot(px - 672 - side * 193, py - 438) < 65;
+            if (!onRabbit && Math.hypot(px - x, py - y) > 68) return false;
             if (patch.scene.explorer?.zoomed) patch.scene.explorer.reset();
             const { plant, point } = request;
             const pos = liftPoint(plant, point.item);
@@ -130,4 +132,3 @@ export function rabbitGame(patch, side) {
         }
     };
 }
-

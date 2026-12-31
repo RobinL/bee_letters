@@ -8,6 +8,7 @@ import { alliums } from './kitchen.js';
 import { orchardKinds } from './orchard.js';
 import { berryKinds } from './berries.js';
 import { stamps } from './recordPaint.js';
+import { feederPath } from './feeders.js';
 
 const sizes = new Set([9]); // Quick play as well as every three-sound combination.
 const groups = Object.values(manifest.items);
@@ -192,6 +193,21 @@ test('flowers precede fruit, storage roots grow without flowering, and picking r
             } else if (key === 'sweetcorn') {
                 assert.ok(painted(crop, 0.62).includes('corn-husk'));
                 assert.equal(count(painted(crop, 0.8)), 0);
+            }
+        }
+    }
+});
+
+test('visiting birds reach every windowsill without flying through the picture lawn', () => {
+    for (const seed of [0, 4, 8]) {
+        const path = feederPath(planPatch(9, seed).setting);
+        const perch = path(0);
+        assert.ok(perch.x > 620 && perch.x < 715 && perch.y > 145 && perch.y < 180);
+        for (const direction of [-1, 1]) {
+            assert.ok(path(direction).y < -48);
+            for (let i = 0; i <= 100; i++) {
+                const { x, y } = path(i * direction / 100);
+                assert.ok(x >= 40 && x <= 1304 && y < 205);
             }
         }
     }
