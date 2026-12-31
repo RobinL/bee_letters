@@ -52,7 +52,7 @@ export default class Game extends Phaser.Scene {
         this.habitat = new Habitat(this, this.sidebarWidth, pictures.length);
         this.stillReef = this.isReef && this.habitat.reducedMotion;
         this.controls = this.isReef
-            ? { paper: 0xe6ffff, edge: 0x1c81a0, fill: 0x19b9b3, ink: '#113e66', held: 0x98e8f8 }
+            ? { paper: 0xfffaea, edge: 0x81a2a1, fill: 0x5e9495, ink: '#4f4c40', held: 0xc4e3da }
             : { paper: 0xfff7e6, edge: 0xd9b26f, fill: 0x94c973, ink: '#8b4513', held: 0xffe6b8 };
         if (!this.isReef) {
             this.createFlowerBackground(this.sidebarWidth, height);
@@ -342,9 +342,9 @@ export default class Game extends Phaser.Scene {
             const letterText = this.add.text(centerX, yPos, letters[i], {
                 fontSize: sizes[letters[i].length - 1],
                 fontFamily: 'Andika, Arial, sans-serif',
-                fill: '#ffffff',
-                stroke: this.isReef ? '#172858' : '#000000',
-                strokeThickness: 4
+                fill: this.isReef ? '#403631' : '#ffffff',
+                stroke: this.isReef ? '#403631' : '#000000',
+                strokeThickness: this.isReef ? 1 : 4
             });
             letterText.setOrigin(0.5, 0.5);
             // Keep letters above all sprites and graphics
@@ -601,7 +601,7 @@ export default class Game extends Phaser.Scene {
         const message = this.add.text(x, this.isReef ? 205 : 277, title, {
             fontSize: '40px',
             fontFamily: 'Andika, Arial, sans-serif',
-            fill: this.isReef ? '#133c68' : '#47512c',
+            fill: this.isReef ? '#356663' : '#47512c',
             stroke: '#fff8df',
             strokeThickness: 7,
             align: 'center'
@@ -847,7 +847,7 @@ export default class Game extends Phaser.Scene {
             {
                 fontSize: '18px',
                 fontFamily: 'Andika, Arial, sans-serif',
-                fill: this.isReef ? '#ffffff' : '#4b2e1f',
+                fill: '#4b2e1f',
                 align: 'left'
             }
         );

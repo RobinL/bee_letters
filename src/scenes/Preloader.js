@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { AVAILABLE_SOUNDS, LETTER_ITEMS, LETTER_ITEM_VOICES, STANDALONE_VOICES } from '../config.js';
 import { getRoundPictures } from '../phonicsRound.js';
+import { loadReefArt } from '../reef/art.js';
 import { BLOOM_TEXTURES } from '../flowerBloom.js';
 import { ITEM_IMAGE_MAP } from '../assets/itemAssets.js';
 import bee1 from '../assets/images/bees/bee_1.png';
@@ -77,7 +78,9 @@ export default class Preloader extends Phaser.Scene {
             }
         });
 
-        if (this.registry.get('map') !== 'reef') {
+        if (this.registry.get('map') === 'reef') {
+            loadReefArt(this);
+        } else {
             BLOOM_TEXTURES.forEach(({ key, url }) => this.load.image(key, url));
             this.load.image('bee_1', STATIC_IMAGE_URLS.bee_1);
             this.load.image('bee_2', STATIC_IMAGE_URLS.bee_2);

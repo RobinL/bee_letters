@@ -2,16 +2,17 @@ import { HEIGHT, WIDTH, planReef } from './layout.js';
 import { makeColony, paintLagoon } from './colonies.js';
 import { paintShelf } from './rocks.js';
 import { createWildlife } from './wildlife.js';
-import { paintBubble, paintPanel, paintPearl, paintShell, shellTexture, createShell } from './shells.js';
+import { paintings } from './art.js';
+import { paintBubble, paintPanel, paintPearl, createShell } from './shells.js';
 import { drift } from './jellies.js';
 import { randomStream } from './random.js';
 
 const soft = new Set(['anemone', 'fan', 'ribbons', 'kelp']);
-const shells = ['salmon', 'honey', 'plum'];
 
 export default class Reef {
     constructor(scene, offsetX, total) {
         this.scene = scene;
+        this.art = paintings(scene);
         this.offsetX = offsetX;
         this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         const seed = Math.floor(Math.random() * 4294967296);
@@ -24,11 +25,11 @@ export default class Reef {
         this.seconds = 0;
         this.wake = 0;
         this.pointerX = null;
-        this.canvas('reef-water', WIDTH, HEIGHT, ctx => paintLagoon(ctx, this.plan));
+        this.canvas('reef-water', WIDTH, HEIGHT, ctx => paintLagoon(ctx, this.plan, this.art));
         scene.add.image(offsetX, 0, 'reef-water').setOrigin(0).setDepth(-6);
-        this.canvas('reef-panel', offsetX, HEIGHT, ctx => paintPanel(ctx, offsetX, seed));
+        this.canvas('reef-panel', offsetX, HEIGHT, ctx => paintPanel(ctx, offsetX, seed, this.art));
         scene.add.image(0, 0, 'reef-panel').setOrigin(0).setDepth(-1.5);
-        this.canvas('reef-pearl', 120, 120, paintPearl);
+        this.canvas('reef-pearl', 120, 120, ctx => paintPearl(ctx, this.art));
         this.canvas('reef-bubble', 152, 152, paintBubble);
         for (const p of this.plan.opening) this.settle(p);
         this.wildlife = createWildlife(scene, offsetX, seed ^ 0xab82, this.reducedMotion);
@@ -45,16 +46,8 @@ export default class Reef {
         return texture;
     }
 
-    shell(shade) {
-        const key = shellTexture(shade);
-        if (!this.scene.textures.exists(key)) this.canvas(key, 226, 220, ctx => paintShell(ctx, shade));
-        return key;
-    }
-
     target(x, y, index) {
-        const shade = shells[index];
-        this.shell(shade);
-        return createShell(this.scene, x, y, shade);
+        return createShell(this.scene, x, y, index);
     }
 
     addBubble(item) {
@@ -73,14 +66,13 @@ export default class Reef {
         const group = answers[this.answered++];
         const progress = this.answered / answers.length;
         const first = group[0];
-        target.shell.setTexture(this.shell(first.shade));
+        target.change(first.seed);
         if (!this.reducedMotion) this.sendPearl(target, first);
         group.forEach((patch, i) => {
             this.settle(patch, 540 + 128 * i, i === 0 ? () => this.wildlife.visit(patch, progress) : null);
         });
         if (this.answered === jellies?.arrival) {
-            this.drift = drift(this.scene, this.canvas.bind(this), this.offsetX + jellies.x,
-                this.plan.seed, jellies.colors, this.reducedMotion);
+            this.drift = drift(this.scene, this.offsetX + jellies.x, this.plan.seed, this.reducedMotion);
         }
         if (progress === 1) {
             // The pictures have gone. Raise the central reef behind the
@@ -98,7 +90,7 @@ export default class Reef {
         const trail = scene.add.graphics().setDepth(1);
         const x = p => target.x + target.radius + (offsetX + patch.x - target.x - target.radius) * p;
         const y = p => target.y + (Math.min(741, patch.y) - target.y) * p - Math.sin(Math.PI * p) * 98;
-        const colour = parseInt(patch.colors[2].slice(1), 16);
+        const colour = patch.colour;
         scene.tweens.addCounter({
             from: 0, to: 1, duration: 760, ease: 'Sine.easeInOut',
             onUpdate(tween) {
@@ -127,7 +119,7 @@ export default class Reef {
         const width = Math.ceil(patch.width * 1.45);
         const top = patch.y - 40;
         this.canvas(key, width, HEIGHT - Math.floor(top), ctx =>
-            paintShelf(ctx, { ...patch, x: width / 2, y: 40 }));
+            paintShelf(ctx, { ...patch, x: width / 2, y: 40 }, this.art));
         const rock = this.scene.add.image(this.offsetX + patch.x, top, key).setOrigin(0.5, 0).setDepth(-5.9);
         if (!this.reducedMotion) {
             rock.setY(HEIGHT);
@@ -145,9 +137,10 @@ export default class Reef {
         const texture = this.canvas(key, w, h);
         const image = this.scene.add.image(this.offsetX + x, y, key)
             .setDisplayOrigin(w / 2, h - 12).setDepth(-5.8 + y / HEIGHT);
-        const paint = makeColony(patch);
+        const paint = makeColony(patch, this.art);
         const ctx = texture.context;
         function render(t) {
+            ctx.imageSmoothingQuality = t === 1 ? 'high' : 'low';
             ctx.clearRect(0, 0, w, h);
             ctx.save();
             ctx.translate(w / 2, h - 12);
@@ -204,7 +197,7 @@ export default class Reef {
             patch.next = patch.elapsed + 1000 / 30;
             if (t === 1) this.growing.splice(i, 1);
         }
-        this.wildlife.update(delta);
+        this.wildlife.update(delta, active ? { x: pointer.x - this.offsetX, y: pointer.y } : null);
     }
 
     destroy() {

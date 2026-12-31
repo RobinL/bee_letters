@@ -1,22 +1,21 @@
-import { paintFinished } from './colonies.js';
-import { planReef, WIDTH, HEIGHT } from './layout.js';
-import { paintWater } from './water.js';
-import { paintClownfish, paintTurtle } from './fish.js';
-
-// A small fixed diorama for the map picker, using the in-game painters.
-export function paintPreview(ctx, width, height) {
+// A fixed diorama in the map picker, made of the same watercolours
+// as the live scene. The swimming turtle is typical of a finished reef.
+export function paintPreview(ctx, width, height, art) {
+    ctx.drawImage(art('lagoon'), 0, 0, width, height);
+    const stamp = (name, x, y, w) => {
+        const image = art(name);
+        ctx.drawImage(image, x, y, w, w * image.height / image.width);
+    };
+    stamp('fan', -43, 156, 158);
+    stamp('staghorn', 39, 220, 165);
+    stamp('brain', -13, 264, 142);
+    stamp('ribbons', 141, 281, 63);
+    stamp('sponge', 576, 183, 171);
+    stamp('table', 469, 245, 202);
+    stamp('turtle', 158, 47, 284);
     ctx.save();
-    ctx.scale(width / WIDTH, height / HEIGHT);
-    const plan = planReef(24, 77);
-    paintWater(ctx, plan);
-    for (const p of plan.answers.flat().filter(p => p.y >= 630 && p.width > 113)) {
-        paintFinished(ctx, { ...p, height: p.height * 1.65, width: p.width * 1.6, y: 798 });
-    }
-    ctx.translate(584, 338);
-    ctx.scale(1.74, 1.81);
-    paintTurtle(ctx);
-    ctx.translate(274, 47);
-    ctx.scale(-1.45, 1.5);
-    paintClownfish(ctx);
+    ctx.translate(561, 140);
+    ctx.scale(-1, 1);
+    stamp('clown', 0, 0, 111);
     ctx.restore();
 }

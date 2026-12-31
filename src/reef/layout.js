@@ -19,19 +19,11 @@ export function bubblePosition({ minX, maxX, minY, maxY }, items, random = Math.
     return { x: left + random() * (right - left), y: minY + random() * (maxY - minY) };
 }
 
-// Shadow, body, sunlit edge, polyp tips. A reef has a dominant pair of
-// colours and a few contrasting species instead of a rainbow on every rock.
-export const paints = {
-    salmon: ['#842751', '#ee5163', '#ff957c', '#ffedb6'],
-    honey:  ['#983d33', '#f28a23', '#ffce49', '#ffffb7'],
-    rose:   ['#6d235d', '#de4486', '#ff90b0', '#ffecd6'],
-    plum:   ['#382764', '#8541be', '#d48af7', '#ffe6ff'],
-    lilac:  ['#343d89', '#7467d8', '#a9b5ff', '#edfaff'],
-    opal:   ['#094d72', '#00a39f', '#50ebc3', '#e1ffbd'],
-    lime:   ['#106057', '#63ae58', '#c4e651', '#faffad'],
-    peach:  ['#923b50', '#f47d53', '#ffbc85', '#fffae3'],
-    pink:   ['#873981', '#eb65b9', '#ffb7ca', '#fff7ed'],
-    sky:    ['#1e377b', '#257fd5', '#58d6fa', '#e1ffff']
+// The drifting pearl picks up an accent from this reef's palette.
+const paints = {
+    salmon: 0xf1a083, honey: 0xeac16c, rose: 0xde8d93, plum: 0xb78db2,
+    lilac: 0xa8a5cd, opal: 0x73bdb8, lime: 0xb0c773, peach: 0xf0c09a,
+    pink: 0xe4a9b6, sky: 0x8fc2ce
 };
 
 // Large framework corals, their smaller neighbours and the associated colours.
@@ -69,7 +61,7 @@ export function planReef(total, seed) {
         const shade = pick(different(choices, 'shade')) ?? pick(palette);
         const patch = {
             x, y, width, height: squat.has(type) ? Math.min(height, width * range(0.57, 0.83)) : height,
-            species: type, shade, colors: paints[shade], seed: Math.floor(random() * 4294967296)
+            species: type, shade, colour: paints[shade], seed: Math.floor(random() * 4294967296)
         };
         list.push(patch);
         return patch;
@@ -210,7 +202,7 @@ export function planReef(total, seed) {
     }
     const guest = pick(['turtle', 'manta', 'whaleShark']);
     const jellies = random() < 0.53 ? {
-        x: high ? 191 : WIDTH - 187, colors: paints[pick(['pink', 'plum', 'peach'])],
+        x: high ? 191 : WIDTH - 187,
         arrival: Math.ceil(total * range(0.29, 0.64))
     } : null;
     return { seed, channel, shelves, opening, answers, finale, design, rocks, guest, jellies };

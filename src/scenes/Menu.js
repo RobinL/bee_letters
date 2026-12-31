@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import gardenPreview from '../assets/images/background/garden.webp';
+import { loadReefArt, paintings } from '../reef/art.js';
 import { paintPreview } from '../reef/preview.js';
 import { AVAILABLE_SOUNDS } from '../config.js';
 
@@ -12,6 +13,7 @@ export default class Menu extends Phaser.Scene {
 
     preload() {
         this.load.image('map-garden', gardenPreview);
+        loadReefArt(this, true);
     }
 
     create() {
@@ -46,12 +48,12 @@ export default class Menu extends Phaser.Scene {
         if (!this.registry.has('map')) this.registry.set('map', 'reef');
         if (!this.textures.exists('map-reef')) {
             const preview = this.textures.createCanvas('map-reef', 712, 348);
-            paintPreview(preview.context, preview.width, preview.height);
+            paintPreview(preview.context, preview.width, preview.height, paintings(this));
             preview.refresh();
         }
 
         const maps = [
-            { name: 'reef', title: 'Coral reef', colour: 0x087c98 },
+            { name: 'reef', title: 'Coral reef', colour: 0x517f82 },
             { name: 'garden', title: 'Garden', colour: 0x507d3d }
         ];
         const frames = this.add.graphics();

@@ -1,151 +1,94 @@
-import { paints, HEIGHT } from './layout.js';
+import { artKey } from './art.js';
+import { HEIGHT } from './layout.js';
 import { randomStream } from './random.js';
 
-function circle(ctx, x, y, r, colour) {
-    ctx.fillStyle = colour;
+// Draw two imperfect concentric pencil lines, leaving the outer one broken.
+function ring(ctx, radius, from, to, colour, width) {
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(x, y, r, 0, 2 * Math.PI);
-    ctx.fill();
+    for (let i = 0; i <= 180; i++) {
+        const a = from + (to - from) * i / 180;
+        const r = radius + Math.min(1, radius / 50) * (Math.sin(a * 11) * 0.38 + Math.cos(a * 4) * 0.78);
+        ctx.lineTo(r * Math.cos(a), r * Math.sin(a));
+    }
+    ctx.stroke();
 }
 
 export function paintBubble(ctx) {
     ctx.translate(76, 76);
-    const g = ctx.createRadialGradient(-8, -8, 12, 0, 0, 73);
-    g.addColorStop(0, '#faffffd6');
-    g.addColorStop(0.76, '#d3ffff8a');
-    g.addColorStop(0.92, '#8deff891');
-    g.addColorStop(1, '#c6fffef5');
-    circle(ctx, 0, 0, 72, g);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#ffffffcf';
-    ctx.stroke();
-    for (const [r, from, to, width] of [[65, 3.71, 4.33, 6], [66, 4.47, 4.59, 4], [66, 0.41, 1.47, 3]]) {
-        ctx.lineCap = 'round';
-        ctx.lineWidth = width;
-        ctx.beginPath();
-        ctx.arc(0, 0, r, from, to);
-        ctx.stroke();
-    }
+    ring(ctx, 72, 0, 2 * Math.PI, '#4f8b8c98', 1.6);
+    ctx.fillStyle = '#fbffef61';
+    ctx.fill();
+    ring(ctx, 69, 3.2, 5.8, '#fffff3ce', 3);
+    ring(ctx, 69, 0.4, 1.5, '#fffff3c9', 2);
+    ring(ctx, 64, 3.75, 4.17, '#fffdf1ee', 5);
+    ring(ctx, 64, 4.28, 4.4, '#fffdf1c8', 3);
 }
 
-export function paintPanel(ctx, width, seed) {
+export function paintPanel(ctx, width, seed, art) {
     const rand = randomStream(seed);
-    const g = ctx.createLinearGradient(-90, 0, width, HEIGHT);
-    g.addColorStop(0, '#1996b6');
-    g.addColorStop(0.51, '#116a97');
-    g.addColorStop(1, '#213569');
-    ctx.fillStyle = g;
+    const water = art('lagoon');
+    const sw = water.height * width / HEIGHT;
+    ctx.drawImage(water, (water.width - sw) / 2, 0, sw, water.height, 0, 0, width, HEIGHT);
+    ctx.fillStyle = '#fcf4cd7c';
     ctx.fillRect(0, 0, width, HEIGHT);
-    for (let i = 0; i < 10; i++) {
+    // Rock pools frame the shells without crossing the letter targets.
+    for (const side of [0, 1]) {
         ctx.save();
-        ctx.globalAlpha = rand() * 0.09;
-        ctx.fillStyle = '#9ffaff';
-        const x = rand() * width * 1.3;
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x + 70 * rand(), 0);
-        ctx.lineTo(x - 242, HEIGHT);
-        ctx.lineTo(x - 386, HEIGHT);
-        ctx.fill();
+        if (side) {
+            ctx.translate(width, 0);
+            ctx.scale(-1, 1);
+        }
+        function plant(name, x, y, w) {
+            const img = art(name);
+            const h = img.height * w / img.width;
+            ctx.drawImage(img, x - w / 2, y - h, w, h);
+        }
+        plant('ribbons', 51, 744, 110);
+        plant(side ? 'kelp' : 'weed', 11, 740, 106);
+        plant('rock', 41, 785, 122);
+        plant(side ? 'star' : 'clam', 104, 761, 53);
+        for (let i = 0; i < 12; i++) {
+            ctx.save();
+            ctx.translate(21 + rand() * 74, rand() * 513 + 91);
+            ring(ctx, 2 + rand() * 6, 0, Math.PI * 2, '#5885867d', 1);
+            ctx.fillStyle = '#fffee8a3';
+            ctx.fill();
+            ctx.restore();
+        }
         ctx.restore();
     }
-    for (let i = 0; i < 245; i++) {
-        const x = rand() * width;
-        const y = 36 + rand() * HEIGHT;
-        const size = 1 + rand() ** 7 * 16;
-        circle(ctx, x, y, size, '#afffff21');
-        if (size < 4) continue;
-        ctx.strokeStyle = '#beffff4a';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        circle(ctx, x - size * 0.4, y - size * 0.53, size * 0.15, '#ffffff80');
-    }
-    ctx.fillStyle = '#8cf6ef';
-    ctx.fillRect(width - 3, 0, 3, HEIGHT);
-    ctx.fillStyle = '#184575a8';
-    ctx.fillRect(width - 7, 0, 4, HEIGHT);
+    ctx.fillStyle = '#65694f9c';
+    ctx.fillRect(width - 2, 0, 2, HEIGHT);
 }
 
-// Each rib gets its own highlights and growth rings. The fan folds
-// down to a pair of little ears either side of the hinge.
-export function paintShell(ctx, shade) {
-    ctx.translate(113, 110);
-    const [deep, body, light, tips] = paints[shade];
-    const ears = new Path2D('M-70 77Q-65 52 -43 31H43Q65 52 70 77Q70 86 55 84Q0 78 -55 84Q-70 86 -70 77');
-    ctx.fillStyle = light;
-    ctx.fill(ears);
-    ctx.strokeStyle = deep;
-    ctx.lineWidth = 4;
-    ctx.stroke(ears);
-    const ribs = { honey: 11, rose: 15, sky: 11, opal: 15, plum: 15 }[shade] ?? 13;
-    ctx.lineJoin = 'round';
-    const pitch = 2.99 / ribs;
-    const point = (angle, d) => [Math.sin(angle) * 104 * d, 81 - (20 + 145 * Math.cos(angle)) * d];
-    for (let i = 0; i < ribs; i++) {
-        const angle = (i - (ribs - 1) / 2) * pitch;
-        const length = 1 + 0.033 * Math.cos(i * Math.PI);
-        const a = point(angle - pitch * 0.51, 1);
-        const b = point(angle + pitch * 0.51, 1);
-        const m = point(angle, 1.15 * length);
-        const edge = ctx.createLinearGradient(...point(angle - pitch * 0.46, 0.88),
-            ...point(angle + pitch * 0.46, 0.88));
-        edge.addColorStop(0, body);
-        edge.addColorStop(0.34, light);
-        edge.addColorStop(0.55, light);
-        edge.addColorStop(1, deep);
-        ctx.beginPath();
-        ctx.moveTo(0, 81);
-        ctx.lineTo(...a);
-        ctx.quadraticCurveTo(...m, ...b);
-        ctx.closePath();
-        ctx.strokeStyle = deep;
-        ctx.lineWidth = 3;
-        ctx.stroke();
-        ctx.fillStyle = edge;
-        ctx.fill();
-        for (let j = 0; j < 4; j++) {
-            const d = 1 - j * 0.063;
-            ctx.lineWidth = j ? 1.3 : 3;
-            ctx.strokeStyle = tips + (j ? '99' : 'ed');
-            ctx.beginPath();
-            ctx.moveTo(...point(angle - pitch * 0.44, d));
-            ctx.quadraticCurveTo(...point(angle, d + 0.126 * length), ...point(angle + pitch * 0.44, d));
-            ctx.stroke();
-        }
-        circle(ctx, ...point(angle, 0.76), 2.8, tips);
-        circle(ctx, ...point(angle, 0.71), 1.3, tips);
-    }
-    const shadeIn = ctx.createRadialGradient(0, 0, 48, 0, 0, 81);
-    shadeIn.addColorStop(0, deep);
-    shadeIn.addColorStop(1, deep + '00');
-    circle(ctx, 0, 2, 81, shadeIn);
+export function paintPearl(ctx, art) {
+    ctx.translate(60, 60);
+    ring(ctx, 51, 0, 2 * Math.PI, '#765436be', 2);
+    ctx.save();
+    ctx.clip();
+    // Carry the same warm paper grain through the centre of each shell.
+    const water = art('lagoon');
+    ctx.drawImage(water, 715, 879, 112, 68, -54, -54, 108, 108);
+    ctx.fillStyle = '#fff8e7a2';
+    ctx.fillRect(-54, -54, 108, 108);
+    ctx.restore();
+    ring(ctx, 48, 0.5, 3, '#93694370', 1.4);
+    ring(ctx, 46, 3.6, 4.5, '#fffefa', 4);
 }
 
-export function paintPearl(ctx) {
-    const g = ctx.createRadialGradient(43, 32, 4, 60, 60, 51);
-    g.addColorStop(0, '#5574ac');
-    g.addColorStop(0.68, '#203264');
-    g.addColorStop(0.87, '#163265');
-    g.addColorStop(1, '#3098b6');
-    circle(ctx, 60, 62, 55, '#251b56ad');
-    circle(ctx, 60, 60, 54, '#ffbe65');
-    circle(ctx, 60, 59, 53, '#fff9cf');
-    circle(ctx, 60, 60, 49, g);
-    ctx.lineCap = 'round';
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#b5fdffbe';
-    ctx.beginPath();
-    ctx.arc(60, 60, 43, 3.68, 4.27);
-    ctx.stroke();
-    circle(ctx, 48, 18, 2.5, '#ffffff');
-}
+const shells = ['shell-pink', 'shell-yellow', 'shell-purple'];
 
-export function shellTexture(shade) {
-    return 'reef-shell-' + shade;
-}
-
-export function createShell(scene, x, y, shade) {
-    const shell = scene.add.image(x, y, shellTexture(shade)).setDepth(-0.6);
+export function createShell(scene, x, y, index) {
+    const shell = scene.add.image(x, y, artKey(shells[index])).setDepth(-0.6).setDisplaySize(209, 188);
     const sprite = scene.add.image(x, y, 'reef-pearl').setDepth(-0.15);
-    return { x, y, radius: 97, shell, sprite };
+    return {
+        x, y, radius: 97, sprite,
+        change(seed) {
+            index = (index + 1 + (seed % 2)) % shells.length;
+            shell.setTexture(artKey(shells[index])).setDisplaySize(209, 188);
+        }
+    };
 }
