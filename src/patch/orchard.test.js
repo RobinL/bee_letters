@@ -92,11 +92,13 @@ test('each orchard pick removes only its own fruit, preserving the leaves above 
         const fruit = ripe.filter(p => p.key === plot.species);
         assert.equal(picks[0], crop.harvest);
         assert.equal(picks.length, fruit.length);
+        const front = ripe.slice(ripe.indexOf(fruit[0])).filter(p => p.key === plot.species + '-leaf');
         const matches = (p, f) => p.key === f.key && Math.hypot(p.x - f.x, p.y - f.y) < 1e-6;
         for (const pick of picks) {
             const image = fruit.find(p => matches(p, pick));
             assert.ok(image);
             assert.ok(pick.y >= 42 - plot.height);
+            assert.ok(front.every(p => Math.hypot(p.x - pick.x, p.y - pick.y) > image.width * 0.4));
             assert.ok(Math.abs(image.height - pick.height) < 1e-6 && Math.abs(image.angle - pick.angle) < 1e-6);
         }
         const pair = [picks[1], picks.at(-1)];

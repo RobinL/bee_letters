@@ -422,8 +422,16 @@ export function orchard(plot, brush, art) {
     // after picking. The lead fruit remains clear at the very front.
     const foreground = makeBrush(brush.random, art, 0);
     for (const f of fruit.slice(1)) {
-        const angle = brush.pick(sides) * brush.range(1.63, 2.2);
+        const tilt = brush.pick(sides) * brush.range(1.63, 2.2);
         const h = Math.min(23 * scale, (width * 0.5 - Math.abs(f.spur.x)) * 0.9);
+        // Open the blade to the free side of its spur. Skip a crowded
+        // shoot where either direction would hide a neighbouring pick.
+        const angle = [tilt, -tilt].find(a => {
+            const x = f.spur.x + h * 0.59 * Math.sin(a);
+            const y = f.spur.y - h * 0.59 * Math.cos(a);
+            return fruit.every(p => Math.hypot(x - p.x, y - p.y) > p.width * 0.43 + h * 0.24);
+        });
+        if (angle === undefined) continue;
         foreground.stamp(species + '-leaf', { ...f.spur, at: f.set }, h, { angle,
             anchorX: leaf, anchorY: 0.97, duration: 0.24, unfold: 0.73 * angle, folded: true });
     }
