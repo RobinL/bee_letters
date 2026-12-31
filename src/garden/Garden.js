@@ -109,12 +109,13 @@ export default class Garden {
         sample.height = 96;
         this.sample = sample.getContext('2d', { willReadFrequently: true });
         const cottage = scene.textures.get('garden-cottage').getSourceImage();
-        const background = painting(scene.textures, 'garden-landscape', GARDEN_WIDTH, GARDEN_HEIGHT, paintScale);
+        const density = Math.max(1, paintScale);
+        const background = painting(scene.textures, 'garden-landscape', GARDEN_WIDTH, GARDEN_HEIGHT, density);
         const lookout = this.plan.flat().find(p => p.kind === 'pots')?.lookout;
         paintLandscape(background.context, cottage, this.place, gardenRandom(seed ^ 0x6e7e52a1), lookout);
         background.refresh();
         this.textures.push(background.key);
-        scene.add.image(offsetX, 0, background.key).setOrigin(0).setDepth(-6).setScale(1 / paintScale);
+        scene.add.image(offsetX, 0, background.key).setOrigin(0).setScale(1 / density).setDepth(-6);
         if (this.place.light === 'gold') {
             scene.add.rectangle(offsetX, 0, GARDEN_WIDTH, GARDEN_HEIGHT, 0xffc040, 0.05)
                 .setOrigin(0).setDepth(-1.45);
@@ -143,6 +144,9 @@ export default class Garden {
     growBorder(bloom) {
         const patches = this.plan[this.answered++];
         const progress = this.answered / this.plan.length;
+        const first = patches[0];
+        this.lookAt = first.kind === 'bough' ? { x: 125, y: 88 }
+            : { x: first.x, y: first.y - (first.height ?? 110) * 0.5 };
         this.revisits.get(this.answered)?.(progress);
         this.revisits.delete(this.answered);
         patches.forEach((patch, i) => {
@@ -284,6 +288,10 @@ export default class Garden {
         group.add(image);
         const ctx = texture.context;
         ctx.translate(-left, -top);
+        const detail = this.scene.detail?.track(image, pen => {
+            pen.translate(-left, -top);
+            part.paint(pen, 1);
+        });
         return {
             image,
             render(t) {
@@ -293,6 +301,7 @@ export default class Garden {
                 part.paint(ctx, t);
                 ctx.restore();
                 texture.refresh();
+                detail?.(t === 1);
             }
         };
     }

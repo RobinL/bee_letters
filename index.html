@@ -77,12 +77,20 @@
                 <span id="count"></span>
                 <span id="tip"></span>
             </div>
-            <button id="look" type="button" aria-label="Look closer" aria-pressed="false" title="Look closer" hidden>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <circle cx="10" cy="10" r="7.1"/><path d="m15 15 6 6M7 10h6"/>
-                    <path class="plus" d="M10 7v6"/>
-                </svg>
-            </button>
+            <div id="magnifier" role="group" aria-label="Zoom">
+                <button id="wider" type="button" aria-label="Zoom out" title="Zoom out (−)" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+                </button>
+                <button id="look" type="button" aria-label="Look closer" aria-pressed="false" title="Look closer" hidden>
+                    <svg class="lens" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="10" cy="10" r="7.1"/><path d="m15 15 6 6M7 10h6M10 7v6"/>
+                    </svg>
+                    <span>Done</span>
+                </button>
+                <button id="closer" type="button" aria-label="Zoom in" title="Zoom in (+)" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+                </button>
+            </div>
             <button id="picture" type="button" aria-label="Garden postcard" title="Garden postcard" hidden>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                     <rect x="2.5" y="3.5" width="19" height="17" rx="2"/>
@@ -101,7 +109,7 @@
                 <input id="volume" type="range" min="0" max="100" step="1" aria-label="Music volume">
             </div>
         </div>
-        <div id="board" role="application" aria-label="Match pictures to sounds"></div>
+        <div id="board" tabindex="0" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter Space 1 2 3 Escape + - 0" role="application" aria-label="Match pictures to sounds"></div>
         <dialog id="postcard" aria-labelledby="print-title">
             <form method="dialog">
                 <h2 id="print-title">My garden</h2>

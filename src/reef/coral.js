@@ -1,4 +1,5 @@
 import { randomStream } from './random.js';
+import { makeSpires, spires } from './spires.js';
 
 const branching = new Set(['staghorn', 'lavender', 'fan', 'table', 'anemone', 'weed']);
 const masks = new WeakMap();
@@ -35,61 +36,109 @@ function traceBranches(image) {
     }
 
     // A diagonal step takes roughly √2 times as long as a straight one.
-    // Bucket by arrival time to keep the walk linear in the mask size.
-    const waves = [[], [root]];
+    // The longest single step costs 7 x 18. Once the current wave is
+    // empty its bucket can be reused, bounding transient allocations.
+    const waves = Array.from({ length: 128 }, () => []);
+    const bucket = step => waves[step % waves.length];
     arrival[root] = 1;
-    let last = 1;
-    for (let step = 1; step < waves.length; step++) {
-        if (!waves[step]) continue;
-        function visit(i, distance) {
-            if (i < 0 || i >= arrival.length) return;
-            const at = step + distance * resistance[i];
-            if (arrival[i] && arrival[i] <= at) return;
-            arrival[i] = at;
-            (waves[at] ??= []).push(i);
-        }
-        for (const i of waves[step]) {
+    bucket(1).push(root);
+    let last = 1, limit = 1;
+    function visit(i, distance, step) {
+        if (i < 0 || i >= arrival.length) return;
+        const at = step + distance * resistance[i];
+        if (arrival[i] && arrival[i] <= at) return;
+        arrival[i] = at;
+        bucket(at).push(i);
+        if (at > limit) limit = at;
+    }
+    for (let step = 1; step <= limit; step++) {
+        const wave = bucket(step);
+        for (let j = 0; j < wave.length; j++) {
+            const i = wave[j];
             if (arrival[i] !== step) continue;
             if (painted(i)) last = step;
-            visit(i - width, 5);
-            visit(i + width, 5);
+            visit(i - width, 5, step);
+            visit(i + width, 5, step);
             if (i % width) {
-                visit(i - 1, 5);
-                visit(i - 1 - width, 7);
-                visit(i - 1 + width, 7);
+                visit(i - 1, 5, step);
+                visit(i - 1 - width, 7, step);
+                visit(i - 1 + width, 7, step);
             }
             if (i % width < width - 1) {
-                visit(i + 1, 5);
-                visit(i + 1 - width, 7);
-                visit(i + 1 + width, 7);
+                visit(i + 1, 5, step);
+                visit(i + 1 - width, 7, step);
+                visit(i + 1 + width, 7, step);
             }
         }
+        wave.length = 0;
     }
 
-    // A soft leading edge hides the coarse sampling grid. Only the mask
-    // is coarse. Keep the watercolour grain and colour of the source.
+    // Interpolate the small timing mask once. Keep the pigment for
+    // each colour form in a separate buffer. Only the alpha bytes need
+    // changing on an animation frame, with no image scaling or blending.
+    for (let i = 0; i < arrival.length; i++) pixels.data[4 * i + 3] = arrival[i] * 255 / last;
+    mask.putImageData(pixels, 0, 0);
     const frame = surface(width * 2, height * 2);
-    return progress => {
-        const fade = last * 0.09;
-        const front = progress * (last + fade);
-        for (let i = 0; i < arrival.length; i++) {
-            pixels.data[i * 4 + 3] = (front - arrival[i]) * (255 / fade);
+    const w = frame.canvas.width, h = frame.canvas.height;
+    frame.drawImage(mask.canvas, 0, 0, w, h);
+    function alpha(image) {
+        const result = new Uint8Array(w * h);
+        for (let i = 0; i < result.length; i++) result[i] = image.data[i * 4 + 3];
+        return result;
+    }
+    const times = alpha(frame.getImageData(0, 0, w, h));
+    const colours = new WeakMap();
+    return (progress, colour) => {
+        if (!colours.has(colour)) {
+            frame.clearRect(0, 0, w, h);
+            frame.drawImage(colour, 0, 0, w, h);
+            const paint = frame.getImageData(0, 0, w, h);
+            colours.set(colour, { paint, opacity: alpha(paint) });
         }
-        mask.putImageData(pixels, 0, 0);
-        frame.globalCompositeOperation = 'copy';
-        frame.drawImage(mask.canvas, 0, 0, width * 2, height * 2);
-        frame.globalCompositeOperation = 'source-in';
-        frame.drawImage(image, 0, 0, width * 2, height * 2);
+        const { paint, opacity } = colours.get(colour);
+        const fade = 0.09 * 255;
+        const front = progress * (255 + fade);
+        for (let i = 0; i < times.length; i++) {
+            if (!opacity[i]) continue;
+            paint.data[i * 4 + 3] = opacity[i] * Math.min(1, (front - times[i]) / fade);
+        }
+        frame.putImageData(paint, 0, 0);
         return frame.canvas;
     };
 }
 
-function sprout(image, p) {
+function sprout(image, colour, p) {
     if (!masks.has(image)) masks.set(image, traceBranches(image));
-    return masks.get(image)(p);
+    return masks.get(image)(p, colour);
+}
+
+// Each of these species has a second colour form on cooler reefs. Keep
+// the luminance of the watercolour and share its growth mask. One small
+// canvas per source image suffices, regardless of the number of colonies.
+const washes = { plate: '#509aab', finger: '#dc4767', table: '#9474b2',
+    fan: '#6655ad', sponge: '#4485ad', anemone: '#4fbd9b', brain: '#60ac91' };
+const variants = new WeakMap();
+function wash(image, pigment) {
+    if (!variants.has(image)) {
+        const ctx = surface(image.width, image.height);
+        ctx.drawImage(image, 0, 0);
+        ctx.globalCompositeOperation = 'color';
+        ctx.globalAlpha = 0.76;
+        ctx.fillStyle = pigment;
+        ctx.fillRect(0, 0, image.width, image.height);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'destination-in';
+        ctx.drawImage(image, 0, 0);
+        variants.set(image, ctx.canvas);
+    }
+    return variants.get(image);
 }
 
 const companions = {
+    antler: ['sponge', 'anemone', 'plate'],
+    candelabra: ['plate', 'brain', 'anemone'],
+    carnation: ['sponge', 'brain', 'plate'],
+    harp: ['anemone', 'brain', 'finger'],
     staghorn: ['sponge', 'anemone', 'brain'],
     lavender: ['plate', 'finger', 'anemone'],
     fan: ['sponge', 'brain', 'finger'],
@@ -101,7 +150,8 @@ const companions = {
     anemone: ['sponge', 'brain', 'finger']
 };
 
-export function makeCoral({ species, width, height, shade, seed }, art) {
+export function makeCoral(patch, art, animated = false) {
+    const { species, width, height, shade, seed } = patch;
     const random = randomStream(seed);
     const range = (a, b) => a + (b - a) * random();
     const pick = list => list[Math.floor(random() * list.length)];
@@ -113,6 +163,7 @@ export function makeCoral({ species, width, height, shade, seed }, art) {
     // each foot separately so adjacent sprays open in different directions.
     function plant(name, span, rise, offset, y, tilt, start, duration) {
         const image = art(name);
+        const colour = cool && name === main && washes[name] ? wash(image, washes[name]) : image;
         const w = width * span, h = height * rise;
         const natural = image.width / image.height;
         const aspect = Math.max(natural * 0.83, Math.min(natural * 1.17, w / h));
@@ -125,12 +176,13 @@ export function makeCoral({ species, width, height, shade, seed }, art) {
         const x = Math.max(-margin, Math.min(margin, width * offset)) - high * sin / 2;
         const flip = pick([-1, 1]);
         const branches = branching.has(name) && high > 43;
+        if (animated && branches && !masks.has(image)) masks.set(image, traceBranches(image));
         layers.push((ctx, t) => {
             if (t <= start) return;
             const p = Math.min(1, (t - start) / duration);
             const open = Math.sin(p * Math.PI / 2);
             const size = branches ? 0.58 + open * 0.42 : open;
-            const source = branches && p < 1 ? sprout(image, p * (1.2 - 0.2 * p)) : image;
+            const source = branches && p < 1 ? sprout(image, colour, p * (1.2 - 0.2 * p)) : colour;
             ctx.save();
             ctx.translate(x, y);
             ctx.rotate(angle * open);
@@ -141,7 +193,9 @@ export function makeCoral({ species, width, height, shade, seed }, art) {
     }
 
     const side = pick([-1, 1]);
-    const habit = width < 88 ? 'single' : pick(['single', 'twins', 'fringe', 'mixed', 'mixed']);
+    const generated = spires.has(main);
+    const habit = width < 88 ? 'single' : generated ? pick(['fringe', 'mixed', 'mixed'])
+        : pick(['single', 'twins', 'fringe', 'mixed', 'mixed']);
     const fork = branching.has(main) && width > 126 && habit === 'fringe';
     if (fork) {
         plant(main, range(0.51, 0.69), range(0.64, 0.87), side * 0.21, -3,
@@ -154,7 +208,8 @@ export function makeCoral({ species, width, height, shade, seed }, art) {
     }
     const twins = habit === 'twins';
     const divided = twins || fork;
-    plant(main, divided ? range(0.7, 0.85) : range(0.87, 1), 1,
+    if (generated) layers.push(makeSpires(patch));
+    else plant(main, divided ? range(0.7, 0.85) : range(0.87, 1), 1,
         divided ? -side * 0.16 : range(-0.08, 0.08), 0, range(-0.12, 0.12), 0, range(0.83, 1));
 
     if (twins || habit === 'mixed') {

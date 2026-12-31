@@ -108,6 +108,10 @@ export default class Landscape {
         group.add(image);
         const ctx = texture.context;
         ctx.translate(-left, -top);
+        const detail = part.diffuse ? null : this.scene.detail?.track(image, pen => {
+            pen.translate(-left, -top);
+            part.paint(pen, 1);
+        });
         return {
             image,
             render(t) {
@@ -117,6 +121,7 @@ export default class Landscape {
                 part.paint(ctx, t);
                 ctx.restore();
                 texture.refresh();
+                detail?.(t === 1);
             }
         };
     }

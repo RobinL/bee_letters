@@ -17,6 +17,24 @@ export function liftPoint({ plot, image }, fruit) {
         x: plot.x + x * c - y * s, y: plot.y + x * s + y * c };
 }
 
+// The magnifier can take a child to the next ripe fruit, including
+// the last one hiding behind a stem. Use its position in the breeze.
+export function harvestFocus(plants) {
+    let nearest, distance = Infinity;
+    for (const plant of plants) {
+        for (const { item } of plant.points) {
+            if (plant.picked?.has(item)) continue;
+            const fruit = liftPoint(plant, item);
+            const d = Math.hypot(fruit.x - 672, fruit.y - 408);
+            if (d < distance) {
+                distance = d;
+                nearest = fruit;
+            }
+        }
+    }
+    return nearest ?? { x: 672, y: 408 };
+}
+
 export function pickingTarget(plants, x, y, review = false) {
     let target, best = Infinity;
     for (const plant of plants) {

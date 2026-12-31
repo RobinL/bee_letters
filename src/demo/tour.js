@@ -1,9 +1,10 @@
+import { detailCache } from '../detail.js';
 import Phaser from 'phaser';
 import { arrangePetals, BLOOM_STYLES } from '../flowerBloom.js';
 import { preparePictures, installPictures } from '../assets/packs.js';
 import { copyBloom } from '../garden/plants.js';
 import { ENDINGS, GARDEN_HEIGHT, GARDEN_WIDTH, gardenRandom } from '../garden/planting.js';
-import { fitCamera, surface, watchSize } from '../display.js';
+import { normalView, surface, watchSize } from '../display.js';
 import { painting, releasePainting } from '../garden/painting.js';
 import { explore, prompts } from '../garden/explore.js';
 import { gardenDeck, places, placeFor, seedIn } from '../garden/places.js';
@@ -112,19 +113,23 @@ class Tour extends Phaser.Scene {
             history.replaceState(null, '', url);
         }
         const ending = ENDINGS.includes(selection) ? selection : ENDINGS[0];
-        const restore = () => fitCamera(this, this.size, GARDEN_WIDTH, GARDEN_HEIGHT);
+        const restore = () => {
+            this.size = surface(GARDEN_WIDTH, GARDEN_HEIGHT, { width: stage.clientWidth, height: stage.clientHeight });
+            normalView(this, this.size, GARDEN_WIDTH, GARDEN_HEIGHT);
+        };
         this.explorer = explore(this, look, restore, () => true, () => {
             this.showHint();
             this.redraw();
         });
-        watchSize(this, stage, box => {
-            this.size = surface(GARDEN_WIDTH, GARDEN_HEIGHT, box);
+        this.garden = null;
+        watchSize(this, stage, () => {
+            if (this.explorer.zoomed) return this.explorer.resize();
             restore();
-            this.explorer.resize();
             // Resizing clears a canvas. Repaint the still frame before
             // WebKit composites this orientation.
             if (this.paused) this.game.loop.tick();
         });
+        this.detail = detailCache(this);
         this.garden = new Garden(this, 0, total, { seed, ending, paintScale: this.size.paintScale });
         this.events.once('shutdown', () => this.garden.destroy());
         const random = gardenRandom(seed ^ 0xe5ab1f16);
@@ -152,7 +157,7 @@ class Tour extends Phaser.Scene {
     showHint() {
         const prompt = this.garden.reducedMotion || this.paused || this.settled === null
             ? null : prompts[this.chapter];
-        hint.textContent = this.explorer.zoomed ? 'Drag to explore the garden'
+        hint.textContent = this.explorer.zoomed ? 'Drag to explore · Done to return'
             : prompt ?? 'Use the magnifier to look closer';
     }
 
@@ -293,6 +298,7 @@ async function launch() {
         width: GARDEN_WIDTH,
         height: GARDEN_HEIGHT,
         audio: { noAudio: true },
+        input: { activePointers: 2 },
         backgroundColor: '#f6f1dc',
         scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
         callbacks: { preBoot: game => game.registry.set('pictures', images) },

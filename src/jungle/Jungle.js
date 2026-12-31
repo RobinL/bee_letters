@@ -102,6 +102,9 @@ export default class Jungle extends Landscape {
         // The shared close view distinguishes taps from pans. In the
         // full view, touches can also trace a letter or slide along the vine.
         this.ending = {
+            // The nest, butterfly host and tadpole pool all have a
+            // clearing reserved for them among the surrounding plants.
+            closeUp: () => this.story.closeUp?.() ?? this.story.clearing,
             tap: (x, y) => {
                 if (scene.explorer?.zoomed) this.explore(x - offsetX, y);
                 return true;
@@ -322,9 +325,10 @@ export default class Jungle extends Landscape {
         this.story.grow(this.answered, instant);
         this.climbers(this.answered, instant);
         const first = patches[0];
+        const limb = first.kind === 'branch' || first.kind === 'crown';
+        const x = limb ? first.x + first.side * first.width * 0.62 : first.x;
+        this.lookAt = { x, y: first.y };
         if (!instant && !this.reducedMotion) {
-            const limb = first.kind === 'branch' || first.kind === 'crown';
-            const x = limb ? first.x + first.side * first.width * 0.62 : first.x;
             carryPetal(this.scene, flower, this.offsetX + x, Math.max(35, Math.min(first.y, 733)));
         }
         const letter = flower?.letter ?? picture.letter;

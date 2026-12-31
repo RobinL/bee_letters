@@ -4,8 +4,11 @@
 export function dropTarget(flowers, radius, sprite, pointer) {
     let closest, distance = radius;
     for (const flower of flowers) {
-        const centre = Math.hypot(sprite.x - flower.x, sprite.y - flower.y);
         const finger = Math.hypot(pointer.x - flower.x, pointer.y - flower.y);
+        // The raised picture can be nearer the next shell up the column.
+        // A finger actually inside a shell always wins over that overlap.
+        if (finger < radius && finger <= flower.radius) return flower;
+        const centre = Math.hypot(sprite.x - flower.x, sprite.y - flower.y);
         const d = Math.min(finger, centre);
         if (d < distance) {
             closest = flower;

@@ -1,5 +1,7 @@
 import { WIDTH, BUBBLE_RADIUS } from './layout.js';
 import { randomStream } from './random.js';
+import { dangerAt, escape } from './escape.js';
+import { feed, forage } from './forage.js';
 
 const STEP = 1 / 60;
 const TAU = 2 * Math.PI;
@@ -70,7 +72,55 @@ function current(s, time, open) {
     return { x, y: y + open * dive, bank, bend };
 }
 
-export function createShoals(seed, reducedMotion = false) {
+// A still finale also makes use of the open channel. Arrange each school
+// in a distinct arc, leaving the guest and the last visitor in clear water.
+function restingShoals(schools, guest, visitors, seed) {
+    const random = randomStream(seed ^ 0x9bbe);
+    const mirror = random() < 0.5;
+    const clear = [guest, ...visitors.filter(v => v.alpha)].filter(Boolean);
+    const placed = [];
+    const banks = [[350, 169], [1075, 315], [631, 519], [973, 140], [262, 388]];
+    if (!schools[1].members.length) banks[0] = [615, 336];
+    schools.forEach(({ members, runner }, index) => {
+        const [x, y] = banks[index];
+        const cx = mirror ? WIDTH - x : x;
+        const direction = cx < WIDTH / 2 ? 1 : -1;
+        for (const f of members) {
+            let best = -Infinity;
+            for (let i = 0; i < 180; i++) {
+                // A large visitor may cut through a whole bank. Widen
+                // just the blocked fish's search to either side of it.
+                if (i >= 48 && best > 0.8) break;
+                const t = random() * 2 - 1;
+                const spread = i < 48 ? 1 : 1.77;
+                const u = clamp(cx + t * (runner ? 198 : 130) * spread, 153, WIDTH - 153);
+                const rise = (random() - 0.5) * (runner ? 119 : 202) * spread + 33 * t * t;
+                const v = clamp(y + rise, ceiling(u) + 35, 563);
+                let space = 1.4;
+                for (const p of placed) {
+                    const d2 = (u - p.x) ** 2 + 1.96 * (v - p.y) ** 2;
+                    space = Math.min(space, d2 / ((f.width + p.width) * 0.62) ** 2);
+                }
+                for (const p of clear) {
+                    const dx = (u - p.x) / (p.width * 0.5 + 54);
+                    const dy = (v - p.y) / (p.height * 0.5 + 38);
+                    space = Math.min(space, dx * dx + dy * dy);
+                }
+                const score = space - 0.16 * t * t - 0.001 * Math.abs(rise);
+                if (score > best) {
+                    best = score;
+                    f.x = u;
+                    f.y = v;
+                    f.turn = direction;
+                    f.pitch = 0.32 * t + 0.09 * f.lag;
+                }
+            }
+            placed.push(f);
+        }
+    });
+}
+
+export function createShoals(seed, reducedMotion = false, migrations, shelters = []) {
     const { schools, order } = planSchools(seed);
     const random = randomStream(seed ^ 0x743e);
     const range = (lo, hi) => lo + random() * (hi - lo);
@@ -78,7 +128,7 @@ export function createShoals(seed, reducedMotion = false) {
     const fish = [];
     let time = 0, remainder = 0, open = 0, target = 0;
     let pictures = [];
-    let pointer;
+    let pointer, clear = false, finished = false;
 
     function recruit(group, delay) {
         const s = schools[group];
@@ -109,21 +159,60 @@ export function createShoals(seed, reducedMotion = false) {
             visibility: 1, arrival: reducedMotion || delay === null ? 1 : -delay,
             vx: sign * range(48, 85), vy: range(-12, 12),
             turn: sign, pitch: 0, beat: range(0, TAU), alarm: 0, dartX: 0, dartY: 0,
+            flight: 0, flightX: 0, flightY: 0, rally: 0,
             phase: range(0, TAU), pace: range(0.86, 1.14), flank: y > centre.y ? 1 : -1, lag: range(-1, 1)
         };
         s.members.push(f);
         fish.push(f);
     }
 
+    function restoreBank() {
+        for (const f of fish) {
+            if (f.bank) Object.assign(f, f.bank);
+            f.bank = null;
+        }
+    }
+
+    function stillChannel() {
+        for (const f of fish) f.bank = { x: f.x, y: f.y, turn: f.turn, pitch: f.pitch };
+        restingShoals(schools, null, migrations?.visitors ?? [], seed);
+    }
+
     function grow(progress, remaining = [], instant = false) {
-        pictures = remaining;
-        if (remaining.length) target = 1 - remaining.length / 5;
+        if (reducedMotion && clear) restoreBank();
+        pictures = clear ? [] : remaining;
+        if (pictures.length) target = 1 - pictures.length / 5;
         let added = 0;
         while (fish.length < order.length && order[fish.length].at <= progress) {
             recruit(order[fish.length].group, progress === 0 || instant ? null : Math.min(0.55, 0.09 * added++));
         }
+        if (reducedMotion && clear) stillChannel();
     }
     grow(0);
+
+    // Bubbles move below the painting in portrait and disappear in the
+    // close view. Reapply their exclusion zones immediately on the way
+    // back, including a bubble's reserved position while it is dragged.
+    function channel(empty, occupied) {
+        if (finished) return;
+        pointer = null;
+        pictures = empty ? [] : occupied.filter(Boolean);
+        target = 1 - pictures.length / 5;
+        if (reducedMotion && empty !== clear) {
+            if (empty) stillChannel();
+            else restoreBank();
+        }
+        clear = empty;
+        for (const f of fish) visibility(f);
+    }
+
+    function visibility(f) {
+        f.visibility = 1;
+        for (const p of pictures) {
+            const margin = Math.hypot(f.x - p.x, f.y - p.y) - (p.radius ?? BUBBLE_RADIUS) * 1.05 - f.width / 2;
+            f.visibility = Math.min(f.visibility, smooth(clamp(margin / 36, 0, 1)));
+        }
+    }
 
     // Perception is strongest just ahead of the nose. Separation looks
     // ahead a fraction of a second, and applies even across different shoals.
@@ -159,8 +248,10 @@ export function createShoals(seed, reducedMotion = false) {
         }
         // Follow the local heading, closing gaps without losing the quiet
         // variation in stride, pitch and the timing of each turn.
-        ax += (1.7 * dvx + 0.59 * dx) / (total + 0.35);
-        ay += (1.7 * dvy + 0.59 * dy) / (total + 0.35);
+        const separateX = ax, separateY = ay;
+        const cohesion = 0.59 + f.rally * 2.25;
+        ax += (1.7 * dvx + cohesion * dx) / (total + 0.35);
+        ay += (1.7 * dvy + cohesion * dy) / (total + 0.35);
         const sway = time * f.pace * 1.2 + f.phase;
         const across = f.x - s.x, below = f.y - s.y;
         const wave = Math.sin(across / 59 - time * 1.7 + s.tide);
@@ -193,19 +284,30 @@ export function createShoals(seed, reducedMotion = false) {
             ax -= dive * s.vx;
         }
 
+        if (f.food) {
+            forage(f, STEP);
+            if (f.food) {
+                const weight = f.food.weight;
+                ax = ax * (1 - weight) + (separateX + f.food.ax) * weight;
+                ay = ay * (1 - weight) + (separateY + f.food.ay) * weight;
+            }
+        }
+
         // Measure from the whole drag segment. A quick swipe can cross
         // the whole shoal between two pointer events. A startle briefly
         // travels to nearby fish before each settles back into formation.
         f.dartX *= 0.95;
         f.dartY *= 0.95;
-        if (pointer) {
+        if (pointer?.speed) {
             const px = f.x - pointer.x, py = f.y - pointer.y;
             const t = clamp(-(px * pointer.dx + py * pointer.dy) / (pointer.d2 || 1), 0, 1);
             const x = px + pointer.dx * t, y = py + pointer.dy * t;
             const d = Math.sqrt(x * x + y * y) || 0.01;
-            const threat = Math.max(0, 1 - d / (98 + 54 * pointer.speed));
+            // A child can point steadily at a fish to inspect it. A
+            // deliberate sweep, even a fast one, still stirs the water.
+            const threat = Math.max(0, 1 - d / (98 + 54 * pointer.speed)) * Math.min(1, 2 * pointer.speed);
             alarm = Math.max(alarm, threat);
-            if (threat > f.alarm && pointer.speed) {
+            if (threat > f.alarm) {
                 const impulse = 440 * threat * pointer.speed / d;
                 f.dartX = x * impulse;
                 f.dartY = y * impulse;
@@ -213,25 +315,30 @@ export function createShoals(seed, reducedMotion = false) {
             ax += x * 250 * threat / d;
             ay += y * 250 * threat / d;
         }
-        ax += f.dartX;
-        ay += f.dartY;
+        const top = ceiling(f.x) + f.width / 2;
+        const bottom = 224 + 337 * open - f.width / 2;
         for (const v of visitors) {
             if (v.alpha < 0.04) continue;
-            // Project the snout into the fish's path. The leading edge
-            // of the shoal parts first, while those in the wake close in.
-            const x = (f.x + 0.28 * f.vx - v.x - 0.33 * v.width * v.turn) / (v.width * 0.52 + 60);
-            const y = (f.y + 0.25 * f.vy - v.y) / (v.height * 0.38 + 37);
-            const d2 = x * x + y * y;
-            if (d2 >= 1) continue;
-            const shark = v.species === 'reefShark' || v.species === 'leopardShark';
-            const force = (shark ? 1 : 0.48) * Math.min(1, v.alpha * 3) * (1 - d2);
-            // Favour the nearer escape route, unless it is too narrow.
-            const gap = 224 + 337 * open - v.y - f.width;
-            const way = y < 0 || gap < 12 ? -1 : 1;
-            ax += force * (x * 340 + v.turn * 120);
-            ay += force * way * 510;
-            alarm = Math.max(alarm, force);
+            const danger = dangerAt(f.x + f.vx * 0.17, f.y + f.vy * 0.17, v);
+            if (!danger) continue;
+            alarm = Math.max(alarm, danger);
+            if (danger > 0.29 + 0.06 * f.lag && !f.flight && f.rally < 0.68) {
+                escape(f, s, v, top, bottom, shelters);
+            }
+            ax += 114 * danger * v.turn;
+            ay += 290 * danger * (f.y < v.y || bottom - v.y < 30 ? -1 : 1);
         }
+        if (f.flight) {
+            // Strong first kick, then an unpowered glide. Restore the
+            // influence of the school as the fish rejoins it.
+            const kick = f.flight * (s.runner ? 720 : 650);
+            const follow = 1 - f.flight * 0.84;
+            ax = ax * follow + f.flightX * kick;
+            ay = ay * follow + f.flightY * kick;
+            alarm = Math.max(alarm, f.flight);
+        }
+        ax += f.dartX;
+        ay += f.dartY;
         if (guest) {
             // Anticipate the visitor as an ellipse. Divert around the
             // nearer side so the shoal flows past it without piling up.
@@ -260,8 +367,6 @@ export function createShoals(seed, reducedMotion = false) {
         }
 
         // Anticipatory pressure at the water's edge avoids abrupt bounces.
-        const top = ceiling(f.x) + f.width / 2;
-        const bottom = 224 + 337 * open - f.width / 2;
         const nextY = f.y + f.vy * 0.32;
         ay += 16 * (clamp(nextY, top + 15, bottom - 15) - nextY);
         const nextX = f.x + f.vx * 0.57;
@@ -275,11 +380,15 @@ export function createShoals(seed, reducedMotion = false) {
 
     function swim(f, open) {
         f.arrival = Math.min(1, f.arrival + STEP * 1.18);
+        if (f.flight) {
+            f.flight = Math.max(0, f.flight - STEP * 1.52 * f.pace);
+            if (!f.flight) f.rally = 1;
+        } else f.rally = Math.max(0, f.rally - STEP * 0.54);
         f.alarm = f.fear;
         f.vx += f.ax * STEP;
         f.vy += f.ay * STEP;
         const speed = Math.hypot(f.vx, f.vy);
-        const limit = Math.max(1, speed / (145 * f.pace + 76 * f.alarm));
+        const limit = Math.max(1, speed / (145 * f.pace + 76 * f.alarm + 62 * (f.food?.weight || 0)));
         f.vx /= limit;
         f.vy /= limit;
         f.depth = clamp(f.layer + 0.13 * Math.sin(time * 0.71 + f.phase), 0.03, 1);
@@ -291,15 +400,12 @@ export function createShoals(seed, reducedMotion = false) {
 
         // Fish squeezed between two bubbles recede into deeper water.
         // No part of a visible fish should touch a picture's pulsing rim.
-        f.visibility = 1;
-        for (const p of pictures) {
-            const margin = Math.hypot(f.x - p.x, f.y - p.y) - (p.radius ?? BUBBLE_RADIUS) * 1.05 - r;
-            f.visibility = Math.min(f.visibility, smooth(clamp(margin / 36, 0, 1)));
-        }
+        visibility(f);
 
         // Look through a turn, then let the tail catch up. A faster beat
         // accompanies a dart or a change of direction, followed by a glide.
-        f.turn += (Math.tanh(f.vx / 11) - f.turn) * 0.16;
+        const facing = f.food?.turn && f.food.weight > 0.4 ? f.food.turn : Math.tanh(f.vx / 11);
+        f.turn += (facing - f.turn) * 0.16;
         const tilt = Math.atan2(f.vy, Math.abs(f.vx) + 14);
         f.pitch += (f.turn * clamp(tilt, -0.68, 0.68) - f.pitch) * 0.14;
         f.beat += STEP * f.pace * (4.4 + speed * 0.056 + 5 * f.alarm + 1.7 * Math.sin(time * 2 + f.phase));
@@ -322,7 +428,7 @@ export function createShoals(seed, reducedMotion = false) {
         s.passY = clamp(y, -104, 104);
     }
 
-    function update(delta, point, guest, visitors = []) {
+    function update(delta, point, guest, visitors = migrations?.visitors ?? []) {
         if (reducedMotion) return;
         // Fixed integration keeps the same school on phones and desktops.
         // Don't replay a long backlog after a suspended tab wakes up.
@@ -339,7 +445,8 @@ export function createShoals(seed, reducedMotion = false) {
         };
         for (let tick = 0; tick < steps; tick++) {
             time += STEP;
-            open = Math.min(target, open + STEP / 4);
+            migrations?.update(STEP * 1000, fish);
+            open = target < open ? Math.max(target, open - STEP / 2) : Math.min(target, open + STEP / 4);
             for (const s of schools) {
                 if (!s.members.length) continue;
                 const now = current(s, time, open);
@@ -370,7 +477,18 @@ export function createShoals(seed, reducedMotion = false) {
             for (const f of fish) steer(f, open, guest, visitors);
             for (const f of fish) swim(f, open);
         }
+        return pointer?.speed > 0.35 ? pointer : null;
     }
 
-    return { fish, grow, update, finish() { target = 1; } };
+    function finish(guest) {
+        finished = true;
+        target = 1;
+        pictures = [];
+        if (reducedMotion) {
+            for (const f of fish) f.visibility = 1;
+            restingShoals(schools, guest, migrations?.visitors ?? [], seed);
+        }
+    }
+
+    return { fish, grow, update, finish, channel, feed: (cloud, guest) => feed(fish, cloud, reducedMotion, guest) };
 }

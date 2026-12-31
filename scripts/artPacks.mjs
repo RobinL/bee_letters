@@ -35,17 +35,17 @@ export async function buildArtPacks(root, letters) {
                 if (aquatic.includes(name)) group = 'water';
                 if (name.startsWith('log-') || ['stingray', 'arapaima', 'manatee', 'dolphin'].includes(name)) group = 'river';
             }
-            // Keep the lagoon at its original resolution. The pearl and
-            // sidebar sample particular pixels of that painting. Smaller
-            // reef paintings never need their full source-sheet size.
-            if (folder === 'reef' && name !== 'lagoon') {
-                const size = /Shark|manta|eagleRay|dolphin|turtle/.test(name) ? 390 : 288;
-                add(group, 'painting-' + name, source, size, 84);
-            } else add(group, (folder === 'reef' ? 'painting' : folder) + '-' + name, source);
+            // Leave the large subjects in the original WebP. Shells alone
+            // cover up to 381 physical pixels at 2×. A second lossy pass
+            // also softens fine lines on the rays and sharks.
+            if (folder === 'reef') {
+                const full = /^(lagoon|mangroves|passage|manta|eagleRay|dolphin|turtle)$|^shell-|Shark$/.test(name);
+                add(group, 'painting-' + name, source, full ? undefined : 288, 84);
+            } else add(group, folder + '-' + name, source);
         }
     }
     for (const file of (await fs.readdir(path.join(images, 'flower/bloom'))).sort()) {
-        if (file.endsWith('.png')) add('common', file.slice(0, -4), 'flower/bloom/' + file, 160, 80);
+        if (file.endsWith('.png')) add('common', file.slice(0, -4), 'flower/bloom/' + file, 208, 82);
     }
     // Reefs use shells in place of flower heads and the printed garland.
     for (const group of ['common', 'reef']) {

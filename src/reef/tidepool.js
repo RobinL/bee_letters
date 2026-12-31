@@ -1,8 +1,10 @@
 import { randomStream } from './random.js';
+import { makeClam } from './clam.js';
 
 // Keep each painted plant rooted while the younger shoots open to either
 // side. A big frond and its neighbours share the direction of the current.
 export function makeTidepool({ species, seed, width, height }, art) {
+    if (species === 'clam') return makeClam({ seed, width, height });
     const random = randomStream(seed);
     const range = (a, b) => a + random() * (b - a);
     const side = random() < 0.5 ? -1 : 1;

@@ -258,9 +258,43 @@ button svg { width: 1.23em; height: 1.23em; stroke: currentColor; stroke-width: 
     .chapters [data-chapter=borders] img { width: 74px; }
     .rule { display: flex; grid-column: span 2; margin-block: 4px; }
 }
-#look[aria-pressed=true] .plus { display: none; }
-#look[aria-pressed=true] { background: #e6ebc9; border-color: #97a46c; }
-#look { width: 43px; height: 43px; padding: 0; flex-shrink: 0; }
+#look[aria-pressed=true] svg, #look[aria-pressed=false] span,
+.playback button[hidden], .playback:has(#look[aria-pressed=true]) #all { display: none; }
+#look, #closer, #wider { width: 43px; height: 43px; padding: 0; flex-shrink: 0; }
+#look[aria-pressed=true] { background: #e6ebc9; border-color: #97a46c; width: 60px; }
+.playback:has(#look[aria-pressed=true]) { gap: 4px; justify-content: center; }
+#closer:disabled { cursor: default; }
+@media (max-aspect-ratio: 6/5), (max-height: 650px) {
+    /* Give the whole screen to the garden on a phone. Keep the normal
+       page in place so Done returns to exactly the same chapter. */
+    body:has(#look[aria-pressed=true]) { overflow: hidden; }
+    main:has(#look[aria-pressed=true]) {
+        --bar: calc(54px + env(safe-area-inset-top));
+    }
+    main:has(#look[aria-pressed=true]) :is(header, .chapters, #hint, .isolate) { visibility: hidden; }
+    main:has(#look[aria-pressed=true]) #stage {
+        position: fixed;
+        inset: var(--bar) 0 0;
+        height: calc(100dvh - var(--bar));
+        aspect-ratio: auto;
+        border-radius: 0;
+        z-index: 4;
+        box-shadow: none;
+    }
+    main .playback:has(#look[aria-pressed=true]) {
+        position: fixed;
+        inset: 0 0 auto;
+        height: var(--bar);
+        padding-top: env(safe-area-inset-top);
+        background: #fff9e7;
+        z-index: 5;
+        gap: 12px;
+    }
+    .playback:has(#look[aria-pressed=true]) :is(#toggle, #look, #wider, #closer) {
+        min-width: 44px;
+        min-height: 44px;
+    }
+}
 @media (orientation: landscape) and (max-height: 650px) {
     #look { width: 34px; height: 34px; }
     .playback { gap: 4px; }

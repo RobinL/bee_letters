@@ -4,18 +4,30 @@ import { HEIGHT, WIDTH, bubbleSlots, planReef } from './layout.js';
 import { makeColony, paintLagoon } from './colonies.js';
 import { paintShelf } from './rocks.js';
 import { createWildlife } from './wildlife.js';
-import { paintings } from './art.js';
+import { artKey, paintings } from './art.js';
 import { paintBubble, paintPanel, paintPearl, createShell, shells } from './shells.js';
 import { createFrond } from './current.js';
-import { createSunlight } from './sunlight.js';
+import { createSunlight, waterScale } from './sunlight.js';
 import { drift } from './jellies.js';
+import { plankton } from './plankton.js';
+import { specimen } from './specimens.js';
+import { fieldGuide } from './guide.js';
+import { reefDeck, waterFor, waters } from './waters.js';
+import { createInvertebrates } from './worms.js';
+import { settleClam } from './clam.js';
 import { randomStream } from './random.js';
 
 export default class Reef {
+    static seedDeck = reefDeck;
+    static brushes = [...waters, 'rock', 'boulder', 'pillar', 'anemone', 'brain', 'clam', 'crab', 'fan',
+        'finger', 'kelp', 'lavender', 'plate', 'ribbons', 'sponge', 'staghorn', 'table', 'urchin', 'weed'].map(artKey);
+
     constructor(scene, offsetX, total, { seed, paintScale = 1,
         reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches }) {
         this.scene = scene;
-        this.art = paintings(scene);
+        const art = paintings(scene);
+        this.water = waterFor(seed);
+        this.art = key => art(key === 'lagoon' ? this.water : key);
         this.offsetX = offsetX;
         this.seed = seed;
         this.paintScale = paintScale;
@@ -24,6 +36,7 @@ export default class Reef {
         this.slots = bubbleSlots(seed);
         this.occupied = this.slots.slice(0, total);
         this.shells = new Map();
+        this.specimens = [];
         this.answered = 0;
         this.textures = [];
         this.growing = [];
@@ -32,17 +45,32 @@ export default class Reef {
         this.seconds = 0;
         this.wake = 0;
         this.pointerX = null;
-        this.canvas('reef-water', WIDTH, HEIGHT, ctx => {
-            paintLagoon(ctx, this.plan, this.art);
-            if (!this.reducedMotion) this.shine = createSunlight(this, ctx);
-        });
-        scene.add.image(offsetX, 0, 'reef-water').setOrigin(0).setDepth(-6);
-        if (offsetX > 0) this.canvas('reef-panel', offsetX, HEIGHT, ctx => paintPanel(ctx, offsetX, seed, this.art));
-        this.canvas('reef-pearl', 120, 120, ctx => paintPearl(ctx, this.art));
-        this.canvas('reef-bubble', 152, 152, paintBubble);
+        this.beams = [];
+        this.waterScale = 0;
+        this.paintWater();
+        // One pair of brushes serves every letter and bubble, including
+        // those already in flight when the board moves between displays.
+        const shellScale = this.paintScale < 1 ? 1 : 2;
+        this.canvas('reef-pearl', 120, 120, ctx => paintPearl(ctx, this.art), shellScale);
+        this.canvas('reef-bubble', 152, 152, paintBubble, shellScale);
+        this.worms = createInvertebrates(this);
         for (const p of this.plan.opening) this.settle(p);
-        this.wildlife = createWildlife(scene, offsetX, seed ^ 0xab82, this.reducedMotion);
+        this.wildlife = createWildlife(scene, offsetX, seed ^ 0xab82, this.reducedMotion, this.plan, this.worms, this.specimens);
+        this.food = plankton(this);
+        this.guide = fieldGuide(this);
+        this.ending = this.guide;
         if (!this.reducedMotion) this.startBubbles(seed);
+    }
+
+    resize(layout) {
+        this.paintWater();
+        this.awardY = 768 + (layout.garlandY - 768) * 0.245;
+        this.guide.arrange();
+        this.channel();
+    }
+
+    channel() {
+        this.wildlife.channel(this.scene.layout?.portrait || this.scene.explorer?.zoomed, this.occupied);
     }
 
     canvas(key, width, height, paint, scale = 1) {
@@ -53,6 +81,36 @@ export default class Reef {
             texture.refresh();
         }
         return texture;
+    }
+
+    releaseCanvas(key) {
+        const at = this.textures.indexOf(key);
+        if (at === -1) return;
+        releasePainting(this.scene.textures, key);
+        this.textures.splice(at, 1);
+    }
+
+    paintWater() {
+        const { scene, offsetX, seed } = this;
+        const scale = waterScale(scene.displayDensity);
+        if (scale <= this.waterScale) return;
+        // The board may move onto a Retina monitor mid-round. Upgrade
+        // once and retain the result through later resizes. Keep the same
+        // sprites so moonlight can still hide and reveal the day layers.
+        if (this.ocean) {
+            for (const key of ['reef-water', 'reef-panel', 'reef-sunlight']) this.releaseCanvas(key);
+        }
+        this.waterScale = this.ocean ? 1.5 : scale;
+        this.canvas('reef-water', WIDTH, HEIGHT, ctx => {
+            if (this.waterScale > 1) ctx.imageSmoothingQuality = 'high';
+            paintLagoon(ctx, this.plan, this.art);
+            if (!this.reducedMotion) this.shine = createSunlight(this, ctx, this.beams);
+        }, this.waterScale);
+        if (this.ocean) this.ocean.setTexture('reef-water');
+        else this.ocean = scene.add.image(offsetX, 0, 'reef-water').setOrigin(0).setDepth(-6);
+        this.ocean.setDisplaySize(WIDTH, HEIGHT);
+        if (offsetX > 0) this.canvas('reef-panel', offsetX, HEIGHT,
+            ctx => paintPanel(ctx, offsetX, seed, this.art), this.waterScale);
     }
 
     souvenir(index) {
@@ -83,12 +141,14 @@ export default class Reef {
         const group = answers[this.answered++];
         const progress = this.answered / answers.length;
         const first = group[0];
+        this.lookAt = { x: first.x, y: first.y - first.height * 0.65 };
         target?.change(first.seed);
         // The same item can move to a portrait tray and back. Always keep
         // its landscape spot clear until the last bubble in that slot pops.
         const remaining = answers.length - this.answered;
         if (remaining < 5) this.occupied[slot] = null;
         this.wildlife.grow(progress, remaining < 5 ? this.occupied.filter(Boolean) : [], instant);
+        this.channel();
         if (!instant) this.sendPearl(target, first);
         group.forEach((patch, i) => {
             this.settle(patch, instant ? 0 : 540 + 128 * i,
@@ -102,14 +162,20 @@ export default class Reef {
             // foreground ridge and let a large animal explore the channel.
             this.plan.rocks.forEach((rock, i) => this.raiseRock(rock, instant ? 0 : 240 + 230 * i));
             finale.forEach((patch, i) => this.settle(patch, instant ? 0 : 660 + 115 * i));
-            if (instant) this.wildlife.finish(guest, true);
+            if (instant) {
+                this.wildlife.finish(guest, true);
+                this.welcome = true;
+            }
             else {
                 // The final guest takes 625 ms to surface. Its reveal is
                 // part of the ending wait, even on a very small reef.
                 let arrived = false;
-                this.growing.push({ elapsed: -1570, duration: 625, untilPaint: 0, render: () => {
-                    if (!arrived) this.wildlife.finish(guest);
-                    arrived = true;
+                this.growing.push({ elapsed: -1570, duration: 625, untilPaint: 0, render: t => {
+                    if (!arrived) {
+                        this.wildlife.finish(guest);
+                        arrived = true;
+                    }
+                    if (t === 1) this.welcome = true;
                 } });
             }
         }
@@ -118,6 +184,7 @@ export default class Reef {
     sendPearl(target, patch) {
         const { scene, offsetX } = this;
         const orb = scene.add.image(0, 0, 'reef-bubble').setDepth(2).setScale(0);
+        const peak = 0.23 * 152 / orb.width;
         const trail = scene.add.graphics().setDepth(1);
         const portrait = scene.layout?.portrait;
         const startX = target.x + (portrait ? 0 : target.radius);
@@ -130,7 +197,7 @@ export default class Reef {
             onUpdate(tween) {
                 const t = tween.getValue();
                 const size = Math.sin(Math.PI * t) ** 0.45;
-                orb.setPosition(x(t), y(t)).setScale(size * 0.23);
+                orb.setPosition(x(t), y(t)).setScale(size * peak);
                 trail.clear();
                 trail.fillStyle(colour, 1).fillCircle(x(t), y(t), 15 * size);
                 for (let i = 1; i < 15; i++) {
@@ -152,20 +219,29 @@ export default class Reef {
         const key = 'reef-rock-' + this.textures.length;
         const width = Math.ceil(patch.width * 1.45);
         const top = patch.y - 40;
-        this.canvas(key, width, HEIGHT - Math.floor(top), ctx =>
-            paintShelf(ctx, { ...patch, x: width / 2, y: 40 }, this.art), this.paintScale);
+        const scale = this.waterScale > 1 ? Math.max(this.waterScale, this.paintScale) : this.paintScale;
+        const draw = ctx => paintShelf(ctx, { ...patch, x: width / 2, y: 40 }, this.art);
+        this.canvas(key, width, HEIGHT - Math.floor(top), draw, scale);
         const rock = this.scene.add.image(this.offsetX + patch.x, top, key)
-            .setOrigin(0.5, 0).setScale(1 / this.paintScale).setDepth(-5.9);
+            .setOrigin(0.5, 0).setScale(1 / scale).setDepth(-5.9);
+        const detail = this.scene.detail?.track(rock, draw);
         if (delay) {
             rock.setY(HEIGHT);
             this.growing.push({ elapsed: -delay, duration: 560, untilPaint: 0,
-                render: t => rock.setY(HEIGHT + (top - HEIGHT) * Math.sin(t * Math.PI / 2)) });
-        }
+                render: t => {
+                    rock.setY(HEIGHT + (top - HEIGHT) * Math.sin(t * Math.PI / 2));
+                    if (t === 1) detail?.(true);
+                } });
+        } else detail?.(true);
     }
 
     // Soft colonies bend their cached painting in the current. Only
     // growing colonies need to repaint the texture.
     settle(patch, delay = 0, onComplete) {
+        if (patch.species === 'clam') {
+            this.clam = settleClam(this, patch, delay, onComplete);
+            return;
+        }
         const { x, y, width, height } = patch;
         const key = 'reef-colony-' + this.textures.length;
         const w = Math.ceil(width) + 24;
@@ -175,8 +251,26 @@ export default class Reef {
         const ctx = texture.context;
         const cx = ctx.canvas.width / 2, base = ctx.canvas.height - Math.round(12 * scale);
         const image = this.scene.add.image(this.offsetX + x, y, key)
-            .setDisplayOrigin(cx, base).setScale(1 / scale).setDepth(-5.8 + y / HEIGHT);
+            .setDisplayOrigin(cx, base).setScale(1 / scale).setDepth(patch.worm != null ? -4.66 : -5.8 + y / HEIGHT);
         const paint = makeColony(patch, this.art);
+        const sway = !this.reducedMotion && createFrond(this.scene, image, patch, scale);
+        const surface = sway ? sway.surface : image;
+        // A projection of an existing bitmap has a finite amount of
+        // detail. Reserve the largest close-ups for generated branches.
+        const ceiling = ['antler', 'harp', 'candelabra', 'carnation', 'porites'].includes(patch.species) ? 5 : 3;
+        const detail = this.scene.detail?.track(surface, pen => {
+            pen.translate(cx / scale, base / scale);
+            paint(pen, 1);
+        }, sway ? {
+            ceiling, width: ctx.canvas.width / scale, height: ctx.canvas.height / scale,
+            bounds: { x: this.offsetX + x - cx / scale, y: y - base / scale, width: w, height: h },
+            swap(key) {
+                const { width, height } = surface;
+                surface.setTexture(key);
+                surface.setSize(width, height);
+            }
+        } : { ceiling });
+        const { worms, specimens } = this;
         function render(t) {
             ctx.imageSmoothingQuality = t === 1 ? 'high' : 'low';
             ctx.clearRect(0, 0, w + 1, h + 1);
@@ -185,12 +279,18 @@ export default class Reef {
             paint(ctx, t);
             ctx.restore();
             texture.refresh();
-            if (t === 1) onComplete?.();
+            if (t === 1) {
+                detail?.(true);
+                specimens.push(specimen(patch, surface.depth, ctx.canvas, paint));
+                worms.settle(patch);
+                onComplete?.();
+            }
         }
-        const sway = !this.reducedMotion && createFrond(this.scene, image, patch, scale);
         if (sway) this.fronds.push({ x: this.offsetX + x, tip: y - height * 0.74, sway });
         if (!delay || this.reducedMotion) render(1);
-        else this.growing.push({ elapsed: -delay, duration: 700 + height * 4, render, untilPaint: 0 });
+        else this.growing.push({
+            elapsed: -delay, duration: 700 + height * 4, prepare: paint.prepare, render, untilPaint: 0
+        });
     }
 
     startBubbles(seed) {
@@ -198,13 +298,19 @@ export default class Reef {
         for (let i = 0; i < 34; i++) {
             const x = this.offsetX + 31 + rand() * (WIDTH - 62);
             const image = this.scene.add.image(x, 0, 'reef-bubble').setDepth(-5.96);
-            image.setScale(0.019 + 0.079 * rand() ** 2).setAlpha(0.12 + 0.32 * rand());
+            image.setScale((0.019 + 0.079 * rand() ** 2) * 152 / image.width).setAlpha(0.12 + 0.32 * rand());
             this.bubbles.push({ image, x, phase: rand() * HEIGHT, speed: 16 + 43 * rand() });
         }
     }
 
     update(delta, growthDelta = Math.min(125, delta)) {
-        if (this.reducedMotion) return;
+        if (this.welcome) {
+            this.welcome = false;
+            this.guide.welcome(this.plan.guest);
+        }
+        if (this.reducedMotion) return this.clam?.update(growthDelta);
+        this.guide.update(delta);
+        this.food.update(delta);
         this.seconds += delta / 1000;
         this.shine(this.seconds);
         this.drift?.(this.seconds);
@@ -212,7 +318,7 @@ export default class Reef {
         // stirs the water near the tips without taking over drag input.
         const input = this.scene.input;
         const pointer = input.activePointer;
-        const active = pointer.wasTouch ? pointer.isDown : input.isOver;
+        const active = !this.guide.following && !this.scene.explorer?.panning && (pointer.wasTouch ? pointer.isDown : input.isOver);
         const px = pointer.worldX ?? pointer.x, py = pointer.worldY ?? pointer.y;
         const dx = active && this.pointerX !== null ? px - this.pointerX : 0;
         this.pointerX = active ? px : null;
@@ -226,15 +332,20 @@ export default class Reef {
         }
         const compact = this.paintScale < 1;
         advanceGrowth(this.growing, growthDelta, delta, 1000 / (compact ? 24 : 30), compact ? 6 : 9);
-        this.wildlife.update(delta, active ? { x: px - this.offsetX, y: py } : null);
+        const finger = active ? { x: px - this.offsetX, y: py } : undefined;
+        this.clam?.update(growthDelta, finger);
+        this.worms.update(delta, finger);
+        this.wildlife.update(delta, finger);
     }
 
     destroy() {
+        this.guide.destroy();
         this.wildlife.destroy();
         this.shine = null;
         this.drift = null;
         this.growing.length = this.fronds.length = this.bubbles.length = 0;
         this.shells.clear();
+        this.specimens.length = 0;
         for (const key of this.textures) releasePainting(this.scene.textures, key);
         this.textures.length = 0;
     }

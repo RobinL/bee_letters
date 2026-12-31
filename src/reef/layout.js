@@ -42,14 +42,14 @@ const paints = {
 
 // Large framework corals, their smaller neighbours and the associated colours.
 const habitats = [
-    ['staghorn fan table', 'anemone brain sponge', 'salmon honey plum opal peach'],
-    ['fan sponge staghorn', 'finger anemone plate', 'plum rose peach honey sky'],
-    ['table finger staghorn', 'brain plate sponge', 'honey salmon lilac lime opal'],
-    ['fan plate table', 'sponge anemone brain', 'rose peach sky salmon opal'],
-    ['sponge staghorn fan', 'anemone finger brain', 'peach plum opal honey pink'],
-    ['finger table fan', 'plate brain anemone', 'lilac pink lime peach salmon'],
-    ['staghorn finger plate', 'sponge brain table', 'salmon opal honey rose lilac'],
-    ['fan table sponge', 'anemone finger plate', 'honey rose lilac opal peach']
+    ['antler fan table', 'anemone brain sponge', 'salmon honey plum opal peach'],
+    ['harp sponge staghorn', 'finger anemone plate', 'plum rose peach honey sky'],
+    ['candelabra table staghorn', 'brain plate sponge', 'honey salmon lilac lime opal'],
+    ['carnation fan table', 'sponge anemone brain', 'rose peach sky salmon opal'],
+    ['antler sponge fan', 'anemone finger brain', 'peach plum opal honey pink'],
+    ['carnation finger fan', 'plate brain anemone', 'lilac pink lime peach salmon'],
+    ['candelabra staghorn plate', 'sponge brain table', 'salmon opal honey rose lilac'],
+    ['harp fan sponge', 'anemone finger plate', 'honey rose lilac opal peach']
 ];
 const squat = new Set(['brain', 'anemone', 'table', 'plate']);
 const animals = ['clam', 'star', 'urchin', 'crab'];
@@ -65,6 +65,7 @@ export function planReef(total, seed) {
     const fringe = [];
     const finale = [];
     const rocks = [];
+    const seeds = new Set();
 
     // Prefer a different silhouette and colour where two neighbours touch.
     function place(list, species, x, y, width, height) {
@@ -77,6 +78,9 @@ export function planReef(total, seed) {
             x, y, width, height: squat.has(type) ? Math.min(height, width * range(0.57, 0.83)) : height,
             species: type, shade, colour: paints[shade], seed: Math.floor(random() * 4294967296)
         };
+        // Some animal textures use the host seed as part of their key.
+        while (seeds.has(patch.seed)) patch.seed = (patch.seed + 1) >>> 0;
+        seeds.add(patch.seed);
         list.push(patch);
         return patch;
     }
@@ -114,7 +118,7 @@ export function planReef(total, seed) {
         const y = rim(x);
         const bank = Math.min(x, WIDTH - x) + width / 2 < 156;
         const height = bank ? range(146, 210) : Math.min(y - 570, range(118, 178));
-        place(rewards, crowns, x, y, width, height);
+        place(rewards, i === 2 || i === bays - 2 ? crowns[0] : crowns, x, y, width, height);
         shelves.push({ x, y, width: width * 1.22, height: 130 });
         // Lower corals and fronds root between the big colonies.
         if (i) {
@@ -128,12 +132,19 @@ export function planReef(total, seed) {
     // Stagger one of each small animal between the nearest coral heads.
     const stride = WIDTH / 12;
     const offset = Math.floor(random() * 3);
+    // Save room among the smaller colonies for two encrusting mounds
+    // hosting tube worms. Neither host hides one of the four animals.
+    const hosts = [1, 7].map(start => pick([start, start + 1, start + 2].filter(i => i % 3 !== offset)));
+    const worm = Math.floor(random() * 4);
     for (let i = 0; i < 12; i++) {
         const x = (i + range(0.34, 0.66)) * stride;
         if (i % 3 === offset) {
             const species = animals[(Math.floor(i / 3) + offset) % animals.length];
             const wide = species === 'clam' || species === 'crab';
             place(rewards, species, x, 755, wide ? 114 : 77, wide ? 75 : 69);
+        } else if (hosts.includes(i)) {
+            const mound = place(rewards, 'porites', x, 762, range(100, 119), range(66, 74));
+            mound.worm = (worm + hosts.indexOf(i)) % 4;
         } else {
             place(i % 2 ? fringe : opening, i % 2 ? low : ['finger', 'plate', 'anemone'],
                 x, 778, range(98, 143), range(68, 90));
@@ -144,23 +155,6 @@ export function planReef(total, seed) {
     for (const x of [0, WIDTH, channel]) {
         const index = rewards.findIndex(p => Math.abs(p.x - x) < 125 && p.y > 335 && p.y < 750);
         if (index >= 0) opening.push(...rewards.splice(index, 1));
-    }
-
-    // Long rounds get extra small corals in the widest remaining gaps.
-    // Score their visible tips, accounting for taller neighbours in front.
-    while (rewards.length < total) {
-        const gaps = Array.from({ length: 24 }, () => {
-            const x = range(35, WIDTH - 35);
-            const y = range(Math.max(650, rim(x) - 18), 757);
-            const space = Math.min(...[...rewards, ...opening, ...fringe].map(p => {
-                const dx = Math.abs(x - p.x) - p.width * 0.28;
-                const dy = Math.abs(y - p.y);
-                return p.y >= y && p.y - p.height < y - 34 ? dx : Math.hypot(dx, dy);
-            }));
-            return { x, y, space };
-        });
-        const { x, y } = gaps.sort((a, b) => b.space - a.space)[0];
-        place(rewards, ['sponge', 'finger', 'kelp', 'ribbons'], x, y, 71, 74);
     }
 
     // When the last picture leaves, grow out into the open channel. A
@@ -188,7 +182,7 @@ export function planReef(total, seed) {
             const d = i - (n - 1) / 2;
             const foot = x + d * (wide ? 130 : 90);
             const y = wide ? 616 - d * d * 12 : 536 + Math.abs(d) * 51;
-            const main = place(finale, d ? [...low, ...crowns] : ['fan', 'staghorn'], foot, y,
+            const main = place(finale, d ? [...low, ...crowns] : [crowns[0], 'fan', 'staghorn'], foot, y,
                 d || wide ? 161 : 216, wide ? range(98, 141) : d ? 145 : range(182, 235));
             rocks.push({ x: foot, y, seed: main.seed, width: main.width * 1.24, height: 213 });
             place(finale, i % 2 ? 'kelp' : low, foot + 42, y + 58, 121, 96);
@@ -197,27 +191,88 @@ export function planReef(total, seed) {
 
     // Choose an obvious first reward, then move around the scene. Keep
     // small discoveries with nearby colonies, even on short rounds.
-    const answers = Array.from({ length: total }, () => []);
+    const available = rewards.slice(), order = [];
     const count = rewards.length;
     let last;
-    for (let i = 0; i < count && total; i++) {
-        const scores = rewards.map(p => last
+    while (available.length) {
+        const scores = available.map(p => last
             ? Math.min(610, Math.hypot(last.x - p.x, last.y - p.y)) + range(0, 494)
             : p.width * p.height * range(0.63, 1));
-        const [patch] = rewards.splice(scores.indexOf(Math.max(...scores)), 1);
-        answers[Math.floor(i * total / count)].push(patch);
+        const [patch] = available.splice(scores.indexOf(Math.max(...scores)), 1);
+        order.push(patch);
         last = patch;
     }
+    // Keep the old routes intact when a cuttlefish does not visit.
+    const visitor = pick(['turtle', 'manta', 'whaleShark', 'octopus']);
+    const guest = seed % 5 === 1 ? 'cuttlefish' : visitor;
+    const jellies = random() < 0.53 ? {
+        x: high ? 191 : WIDTH - 187,
+        arrival: Math.ceil(total * range(0.29, 0.64))
+    } : null;
+    // Long rounds get extra small corals in the widest remaining gaps.
+    // Score their visible tips, accounting for taller neighbours in front.
+    // Choose these after the finale and guest, so the same seed still
+    // gives the same garden of corals for a short or a long round.
+    const extras = total - count;
+    for (let i = 0; i < extras; i++) {
+        const gaps = Array.from({ length: 24 }, () => {
+            const x = range(35, WIDTH - 35);
+            const y = range(Math.max(650, rim(x) - 18), 757);
+            const space = Math.min(...[...rewards, ...opening, ...fringe].map(p => {
+                const dx = Math.abs(x - p.x) - p.width * 0.28;
+                const dy = Math.abs(y - p.y);
+                return p.y >= y && p.y - p.height < y - 34 ? dx : Math.hypot(dx, dy);
+            }));
+            return { x, y, space };
+        });
+        const { x, y } = gaps.sort((a, b) => b.space - a.space)[0];
+        const patch = place(rewards, ['sponge', 'finger', 'kelp', 'ribbons'], x, y, 71, 74);
+        const at = 1 + i + Math.floor((i + 0.5) * (count - 1) / extras);
+        order.splice(at, 0, patch);
+    }
+
+    const answers = Array.from({ length: total }, () => []);
+    if (total) order.forEach((p, i) => answers[Math.floor(i * total / order.length)].push(p));
     for (const patch of fringe) {
         if (!total) break;
         const cost = answers.map(group => Math.min(...group.map(p => Math.hypot(p.x - patch.x, p.y - patch.y)))
             + group.length * 68);
         answers[cost.indexOf(Math.min(...cost))].push(patch);
     }
-    const guest = pick(['turtle', 'manta', 'whaleShark']);
-    const jellies = random() < 0.53 ? {
-        x: high ? 191 : WIDTH - 187,
-        arrival: Math.ceil(total * range(0.29, 0.64))
-    } : null;
+    // Leave the entire scalloped shell in reach, including when the
+    // clam is right on the left bank. Give an adjacent worm mound room
+    // before reserving the cleaner's route on its opposite side.
+    const clam = rewards.find(p => p.species === 'clam');
+    if (clam) {
+        clam.x = Math.max(clam.x, 64);
+        clam.height = 81;
+        for (const p of [...rewards, ...opening, ...fringe]) {
+            if (p === clam) continue;
+            const dx = p.x - clam.x;
+            const separation = (clam.width + p.width) / 2 + 2;
+            if (Math.abs(dx) >= separation) continue;
+            if (p.worm != null) p.x = clam.x + Math.sign(dx) * separation;
+            else if (p.y > 729) {
+                p.y = 710 + 26 * Math.abs(dx) / separation;
+                p.height = Math.min(p.height, 140);
+            }
+        }
+    }
+    // Keep a sandy clearing beside one of the mounds. The four animals
+    // keep their spots. The shrimp walks towards the other neighbour,
+    // backed by shorter corals with their feet set further up the beach.
+    const hostsInOrder = rewards.filter(p => p.worm != null);
+    if (hostsInOrder.length) {
+        const direction = x => (Math.floor(x / stride) + 1) % 3 === offset ? -1 : 1;
+        const chosen = hostsInOrder[seed & 1];
+        const host = chosen.x < 192 && direction(chosen.x) < 0 ? hostsInOrder[1] : chosen;
+        host.cleaner = direction(host.x);
+        const run = host.x + host.cleaner * 94;
+        for (const p of [...shelves, ...opening, ...rewards, ...fringe]) {
+            if (Math.abs(p.x - run) > 74 || p.y < 718) continue;
+            p.y = 711;
+            p.height = Math.min(p.height, 140);
+        }
+    }
     return { seed, channel, shelves, opening, answers, finale, design, rocks, guest, jellies };
 }

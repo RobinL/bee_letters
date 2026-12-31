@@ -4,8 +4,15 @@ import { artKey } from './art.js';
 // A short stroke of the bell is followed by a longer upward glide.
 export function drift(scene, x, seed, still) {
     const rand = randomStream(seed);
+    const bounds = [];
     const family = [75, 48, 35].map((height, i) => {
         const jelly = scene.add.image(0, 0, artKey('jelly')).setOrigin(0.5, 0.28).setDepth(-3);
+        bounds.push(offsetX => ({
+            key: 'jelly', width: jelly.width * height / jelly.height, height,
+            get x() { return jelly.x - offsetX; },
+            get y() { return jelly.y + height * 0.22; },
+            get alpha() { return jelly.alpha; }
+        }));
         if (!still) {
             jelly.setAlpha(0);
             scene.tweens.add({ targets: jelly, alpha: 1, duration: 900, delay: i * 340 });
@@ -22,6 +29,7 @@ export function drift(scene, x, seed, still) {
         };
     });
     const update = time => family.forEach(swim => swim(time));
+    update.bounds = offsetX => bounds.map(box => box(offsetX));
     update(0);
     return update;
 }

@@ -51,13 +51,19 @@
                         <path class="play" d="M6 4.9Q6 3.5 7.5 4.3l12 6.9q1.25.8 0 1.6l-12 6.9Q6 20.5 6 19.1Z"/>
                     </svg>
                 </button>
+                <button id="wider" type="button" aria-label="Zoom out" title="Zoom out (−)" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+                </button>
                 <button id="look" type="button" aria-label="Look closer" aria-pressed="false" title="Look closer" disabled>
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <circle cx="10" cy="10" r="7.1"/><path d="m15 15 6 6M7 10h6"/>
-                            <path class="plus" d="M10 7v6"/>
-                        </svg>
-                    </button>
-                    <button id="all" disabled title="Replay from the first seed">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="10" cy="10" r="7.1"/><path d="m15 15 6 6M7 10h6m-3-3v6"/>
+                    </svg>
+                    <span>Done</span>
+                </button>
+                <button id="closer" type="button" aria-label="Zoom in" title="Zoom in (+)" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+                </button>
+                <button id="all" disabled title="Replay from the first seed">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 1 2 5.5M4 5v7h6"/></svg>
                     Play all
                 </button>

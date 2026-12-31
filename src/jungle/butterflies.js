@@ -105,7 +105,7 @@ function createAdult(scene, frame, specimen) {
                 .setRotation((0.16 - 0.19 * hind * beat) * facing);
         }
     }
-    return { pose, destroy: () => wings.destroy() };
+    return { pose, wings, destroy: () => wings.destroy() };
 }
 
 // Pick a still frame after the last arrival, with the greatest margin
@@ -299,5 +299,9 @@ export function createButterflies(scene, offsetX, seed, plan, reducedMotion) {
         scene.textures.remove(WINGS);
     }
     metamorphosis();
-    return { grow, settle, beckon, touch, update, destroy, clearing: { x, y } };
+    function closeUp() {
+        const wings = brood[0].wings;
+        return wings.visible ? { x: wings.x - offsetX, y: wings.y } : null;
+    }
+    return { grow, settle, beckon, touch, update, destroy, closeUp, clearing: { x, y } };
 }

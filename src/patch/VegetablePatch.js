@@ -2,7 +2,7 @@ import Landscape from '../Landscape.js';
 import { painting } from '../garden/painting.js';
 import { copyBloom } from '../garden/plants.js';
 import { gardenRandom } from '../garden/planting.js';
-import { dugHole, finishBeds, paintSoil, rowMarker, shade } from './bed.js';
+import { bedLayers, dugHole, paintSoil, rowMarker, shade } from './bed.js';
 import { patchDeck, planPatch, roots } from './layout.js';
 import { frontTarget } from './rows.js';
 import { alliums } from './kitchen.js';
@@ -12,7 +12,7 @@ import { sow, water } from './planting.js';
 import { createVisitors } from './visitors.js';
 import { createHarvest } from './harvest.js';
 import { patchArt } from './watercolours.js';
-import { liftPoint, pickingPoints, pickingTarget, sweptFruit } from './picking.js';
+import { harvestFocus, liftPoint, pickingPoints, pickingTarget, sweptFruit } from './picking.js';
 import { createBirds } from '../garden/birds.js';
 import { feederPath } from './feeders.js';
 import { rabbitGame } from './rabbit.js';
@@ -32,14 +32,19 @@ export default class VegetablePatch extends Landscape {
             this.visitors = createVisitors(scene, offsetX, gardenRandom(this.seed ^ 0x729c1741));
         }
         scene.add.image(offsetX, 0, 'patch-' + this.plan.setting).setOrigin(0).setDepth(-7);
-        const bed = this.canvas(1344, 768, 0, 0, -6);
-        finishBeds(bed.ctx, this.plan.plots, this.art, this.seed);
-        bed.ctx.translate(0, 668);
-        paintSoil(bed.ctx, this.seed);
-        bed.texture.refresh();
+        for (const layer of bedLayers(this.plan.plots, this.art, this.seed)) {
+            const bed = this.canvas(layer.width, layer.height, layer.left, layer.top, -6);
+            layer.paint(bed.ctx);
+            bed.texture.refresh();
+        }
+        // Give the pebbles their own thin strip. This can stay sharp at
+        // the roots without allocating another full-sized garden.
+        const soil = this.canvas(1344, 100, 0, 668, -5.98, Math.max(1.5, this.paintScale));
+        paintSoil(soil.ctx, this.seed);
+        soil.texture.refresh();
         this.labels = new Map();
         for (const row of this.plan.rows) {
-            const layer = this.canvas(92, 100, row.x - 46, 575, -5.75);
+            const layer = this.canvas(92, 100, row.x - 46, 575, -5.75, 2);
             this.labels.set(row, layer);
             this.markRow(row, row.cultivar);
         }
@@ -58,12 +63,12 @@ export default class VegetablePatch extends Landscape {
         this.packets?.resize(layout);
     }
 
-    canvas(w, h, x, y, depth) {
+    canvas(w, h, x, y, depth, scale = this.paintScale) {
         const key = 'patch-layer-' + this.textures.length;
         this.textures.push(key);
-        const texture = painting(this.scene.textures, key, w, h, this.paintScale);
+        const texture = painting(this.scene.textures, key, w, h, scale);
         const image = this.scene.add.image(this.offsetX + x, y, key)
-            .setDepth(depth).setOrigin(0).setScale(1 / this.paintScale);
+            .setDepth(depth).setOrigin(0).setScale(1 / scale);
         return { image, texture, ctx: texture.context };
     }
 
@@ -91,16 +96,24 @@ export default class VegetablePatch extends Landscape {
         const { image, texture, ctx } = this.canvas(half * 2, top + bottom, x, y, -5 + (plot.depthY ?? y) / 768);
         image.setDisplayOrigin(half * this.paintScale, top * this.paintScale);
         ctx.translate(half, top);
+        const draw = (pen, t, picked) => {
+            shade(pen, Math.max(plot.support ? 116 : 0, width * Math.sqrt(t) * 0.84));
+            if (picked && uprooted) dugHole(pen, plot, plant.points[0]);
+            plant.crop.paint(pen, t, picked);
+        };
+        const detail = this.scene.detail?.track(image, pen => {
+            pen.translate(half, top);
+            draw(pen, plant.t, plant.picked);
+        });
         const render = (t, picked) => {
             if (label?.alpha) label.setAlpha(Math.min(label.alpha, Math.max(0, (0.63 - t) * 4)));
             ctx.clearRect(-half, -top, 2 * half, top + bottom);
             ctx.save();
             ctx.imageSmoothingQuality = t === 1 ? 'high' : 'low';
-            shade(ctx, Math.max(plot.support ? 116 : 0, width * Math.sqrt(t) * 0.84));
-            if (picked && uprooted) dugHole(ctx, plot, plant.points[0]);
-            plant.crop.paint(ctx, t, picked);
+            draw(ctx, t, picked);
             ctx.restore();
             texture.refresh();
+            detail?.(t > 0 && t === plant.goal);
         };
         const plant = { plot, crop, image, render, t: 0, goal: 0, points,
             leaf: { x, y: y - height * 0.55 }, flowers: crop.flowers?.map(() => ({ edible: !companion })) ?? [] };
@@ -137,6 +150,7 @@ export default class VegetablePatch extends Landscape {
     advance(flower, instant) {
         const steps = this.plan.answers[this.answered++];
         const { plot, sow: planting } = steps[0];
+        this.lookAt = { x: plot.x, y: plot.y - plot.height * steps[0].t * 0.55 };
         if (!instant) {
             const x = this.offsetX + plot.x;
             if (planting && !plot.woody) sow(this.scene, flower, x, plot.y, plot);
@@ -181,6 +195,7 @@ export default class VegetablePatch extends Landscape {
         this.remaining = 0;
         for (const plant of this.plants.values()) this.remaining += plant.points.length;
         this.ending = {
+            closeUp: () => harvestFocus(this.plants.values()),
             tap: (x, y) => this.pickAt(x, y),
             sweep: (a, b, radius) => this.sweep(a, b, radius)
         };

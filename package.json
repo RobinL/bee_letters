@@ -6,6 +6,7 @@
   "scripts": {
     "test": "node --test",
     "test:phone": "node scripts/check_mobile.mjs",
+    "test:display": "node scripts/check_display.mjs",
     "dev": "vite",
     "build": "vite build",
     "build:next": "vite build --mode next",

@@ -28,7 +28,16 @@ export function preparePlayer() {
         game.scene.add('Game', Game);
         let previous = [];
         return {
-            install(images) {
+            install(images, brushes = []) {
+                // These originals are used to paint other canvases. Upload
+                // only the finished layers to the GPU. preparePictures gives
+                // each installation its own map, separate from the pack cache.
+                const sources = new Map();
+                for (const key of brushes) {
+                    sources.set(key, images.get(key));
+                    images.delete(key);
+                }
+                game.registry.set('brushes', sources);
                 installPictures(game.textures, images, previous);
                 previous = [...images.keys()];
             },

@@ -30,23 +30,126 @@ async function resume(page, state) {
     await page.waitForSelector('#play-bar:not([hidden])');
     await page.waitForSelector('#loading-status', { state: 'hidden' });
     const layout = playLayout(await page.locator('#board').boundingBox());
-    const canvas = await page.locator('#board canvas').boundingBox();
+    const canvas = await page.locator('#board > canvas').boundingBox();
     const tap = ({ x, y }) => page.touchscreen.tap(
         canvas.x + (x - layout.left) / layout.width * canvas.width,
         canvas.y + y / layout.height * canvas.height);
     return { layout, canvas, tap };
 }
 
-async function checkPatch(page) {
-    const saved = { ...round, map: 'patch', quick: true, seed: 3, matches: [] };
-    const patch = pictureTray(saved);
-    while (patch.slots.size > 1) {
-        const { slot, key, targets } = patch.slots.values().next().value;
+async function lastPicture(page, map, seed) {
+    const saved = { ...round, map, quick: true, seed, matches: [] };
+    const tray = pictureTray(saved);
+    while (tray.slots.size > 1) {
+        const { slot, key, targets } = tray.slots.values().next().value;
         saved.matches.push({ slot, key, letter: targets[0], style: 'daisy' });
-        patch.deal(slot);
+        tray.deal(slot);
     }
-    const { layout, canvas, tap } = await resume(page, saved);
-    const last = patch.slots.values().next().value;
+    const last = tray.slots.values().next().value;
+    return { saved, last, ...await resume(page, saved) };
+}
+
+async function checkReef(page) {
+    const { saved, last, canvas, layout, tap } = await lastPicture(page, 'reef', 14);
+    const phone = page.viewportSize();
+    const score = page.locator('#count');
+    const look = page.locator('#look');
+    const card = page.locator('.reef-guide');
+    const ready = () => page.waitForSelector('#look[aria-pressed="false"]');
+    const zoomed = () => page.waitForSelector('#look[aria-pressed="true"]');
+
+    // Start a pinch on a selected shell. Its release must not consume
+    // the final picture, even after turning the phone sideways.
+    const letter = layout.flower(saved.letters.indexOf(last.targets[0]));
+    await tap(layout.picture(last.slot));
+    const session = await page.context().newCDPSession(page);
+    const x = canvas.x + (letter.x - layout.left) * canvas.width / layout.width;
+    const y = canvas.y + letter.y * canvas.height / layout.height;
+    const side = x < phone.width / 2 ? 1 : -1;
+    const touch = (type, points) => session.send('Input.dispatchTouchEvent', {
+        type, touchPoints: points.map((dx, id) => ({ x: x + dx * side, y, id }))
+    });
+    await touch('touchStart', [0]);
+    await touch('touchStart', [0, 58]);
+    await touch('touchMove', [-25, 105]);
+    await touch('touchEnd', []);
+    await session.detach();
+    await zoomed();
+    await page.setViewportSize({ width: phone.height, height: phone.width });
+    await page.waitForFunction(() => document.querySelector('#board > canvas').width >
+        document.querySelector('#board > canvas').height);
+    await page.locator('#closer').tap();
+    await page.locator('#wider').tap();
+    await zoomed();
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Escape');
+    await ready();
+    assert.equal(await score.textContent(), '8 / 9');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'board');
+    await page.setViewportSize(phone);
+    await page.waitForFunction(() => document.querySelector('#board > canvas').width <
+        document.querySelector('#board > canvas').height);
+    await tap(layout.picture(last.slot));
+    await tap(letter);
+    await page.waitForSelector('#picture:visible');
+    assert.equal(await score.textContent(), '9 / 9');
+    await card.waitFor();
+    assert.equal(await card.locator('strong').textContent(), 'octopus');
+    await card.getByRole('button', { name: 'Next discovery' }).tap();
+    assert.notEqual(await card.locator('strong').textContent(), 'octopus');
+    await card.locator('.animal').tap();
+    await zoomed();
+    assert.equal(await card.isHidden(), true);
+    await look.tap();
+    await ready();
+
+    // The still guest is easy to find in the centre of the channel.
+    await tap({ x: layout.left + 742, y: 380 });
+    await card.waitFor();
+    assert.equal(await card.locator('strong').textContent(), 'octopus');
+    await card.getByRole('button', { name: 'Close card' }).tap();
+    await page.keyboard.press('g');
+    await card.waitFor();
+    await page.keyboard.press('ArrowRight');
+    assert.notEqual(await card.locator('strong').textContent(), 'octopus');
+    await page.keyboard.press('Escape');
+    assert.equal(await card.isHidden(), true);
+
+    // In this still painting the open water is west of the octopus.
+    // A blue-green chromis swims to the right edge of the food. Inspecting
+    // and dismissing the card must leave that same fish within reach.
+    await tap({ x: layout.left + 440, y: 320 });
+    assert.equal(await card.isHidden(), true);
+    for (let i = 0; i < 2; i++) {
+        await tap({ x: layout.left + 475, y: 289 });
+        await card.waitFor();
+        assert.equal(await card.locator('strong').textContent(), 'chromis');
+        await card.getByRole('button', { name: 'Close card' }).tap();
+    }
+    const moon = page.locator('#reef-moon');
+    await moon.tap();
+    await card.waitFor();
+    assert.equal(await card.locator('strong').textContent(), 'flashlight fish');
+    await card.locator('.animal').tap();
+    await zoomed();
+    await look.tap();
+    await ready();
+    await page.keyboard.press('n');
+    await card.waitFor();
+    assert.equal(await card.locator('strong').textContent(), 'octopus');
+    await moon.tap();
+    await page.locator('#again').tap();
+    await page.waitForFunction(() => document.querySelector('#count').textContent === '0 / 9');
+    assert.equal(await moon.count(), 1);
+    assert.equal(await moon.isHidden(), true);
+    assert.equal(await card.count(), 1);
+    assert.equal(await card.isHidden(), true);
+    await page.locator('#back').tap();
+    await page.waitForSelector('#menu:visible');
+}
+
+async function checkPatch(page) {
+    const { saved, last, layout, canvas, tap } = await lastPicture(page, 'patch', 3);
     await tap(layout.picture(last.slot));
     await tap(layout.flower(saved.letters.indexOf(last.targets[0])));
     await page.waitForSelector('#picture:visible');
@@ -83,7 +186,7 @@ async function checkPatch(page) {
     await tap(basket);
     await page.waitForFunction(() => document.querySelector('#tip').textContent.includes('what grew'));
     await page.locator('#look').tap();
-    const view = closeView(canvas.width / canvas.height, 619, 325);
+    const view = closeView(canvas.width / canvas.height, 672, 408);
     await page.touchscreen.tap(
         canvas.x + canvas.width * (0.5 + (672 - view.x) / view.width),
         canvas.y + canvas.height * (0.5 + (408 - view.y) / view.height));
@@ -156,6 +259,7 @@ async function check(page, url) {
     }
     await page.locator('#clear').tap();
     assert.equal(await page.locator('#start').isDisabled(), true);
+    await checkReef(page);
     await checkPatch(page);
 
     async function match(state) {
@@ -191,6 +295,18 @@ async function check(page, url) {
         return stage.width <= 320 && Math.abs(canvas.getBoundingClientRect().width - stage.width) < 2 &&
             canvas.getContext('2d').getImageData(10, 10, 1, 1).data[3];
     });
+    // While paused, zoom must still redraw and leave the chapter intact.
+    await page.locator('#look').tap();
+    await page.locator('#closer').tap();
+    await page.waitForFunction(() => {
+        const canvas = document.querySelector('#stage canvas');
+        return canvas.height > canvas.width && canvas.getContext('2d').getImageData(30, 30, 1, 1).data[3];
+    });
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => {
+        const canvas = document.querySelector('#stage canvas');
+        return canvas.width > canvas.height && canvas.getContext('2d').getImageData(30, 30, 1, 1).data[3];
+    });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const pond = page.locator('button[data-chapter=pond]');
     await pond.tap();
@@ -224,7 +340,7 @@ try {
     });
     page.setDefaultTimeout(45000);
     await check(page, server.resolvedUrls.local[0]);
-    console.log('Phone checks passed for four places, swipe harvest, packets, magnifier, replanting, touch, reload, rotation, postcard, replay, pause and garden variants.');
+    console.log('Phone checks passed for four places, pinch zoom, reef field guide, swipe harvest, packets, magnifier, replanting, touch, reload, rotation, postcard, replay, pause and garden variants.');
 } finally {
     await browser?.close();
     await server.close();

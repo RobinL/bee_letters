@@ -3,22 +3,39 @@ import assert from 'node:assert/strict';
 import { createFrond } from './current.js';
 
 function colony(species, webgl = true, scale = 1) {
-    const vertices = [];
-    const mesh = {
-        setDepth() { return this; }, setScale() { return this; }, setOrtho() {}, addFace() {},
-        addVertex(x, y, z, u, v) {
-            const point = { x, y, u, v };
-            vertices.push(point);
-            return point;
-        }
-    };
-    const scene = { sys: { game: { renderer: { gl: webgl } } }, add: { mesh: () => mesh } };
+    const scene = { sys: { game: { renderer: { gl: webgl } } }, cameras: { main: {} } };
     const image = {
-        width: 124 * scale, height: 144 * scale, destroy() {},
+        x: 320, y: 670, alpha: 1, rotation: 0, scaleX: 1, scaleY: 1, frame: {},
+        width: 124 * scale, height: 144 * scale,
         texture: { key: 'patch', getSourceImage() { return this; } }
     };
-    const move = createFrond(scene, image, { species, x: 320, y: 670, seed: 73 }, scale);
-    return { vertices, move, image };
+    const sway = createFrond(scene, image, { species, x: 320, y: 670, seed: 73 }, scale);
+    if (!sway || !webgl) return { image, move: sway };
+    // Read back the actual UVs and vertices sent to the batcher. Express
+    // them in colony coordinates with positive y pointing up the stem.
+    const vertices = [], columns = [[], [], [], []];
+    const record = (x, y, u, v) => {
+        const i = Math.round(u * 3);
+        const column = columns[i];
+        const old = column.find(point => point.v === v);
+        if (old) Object.assign(old, { x, y: -y });
+        else column.push({ x, y: -y, u, v });
+    };
+    const pipeline = {
+        setGameObject() {}, shouldFlush() { return false; },
+        batchQuad(src, x, y, a, b, c, d, e, f, u, v, s, t) {
+            record(x, y, u, v); record(a, b, u, t);
+            record(c, d, s, t); record(e, f, s, v);
+        }
+    };
+    const renderer = { pipelines: { set: () => pipeline, preBatch() {}, postBatch() {} } };
+    const camera = { scrollX: 320, scrollY: 670, alpha: 1, addToRenderList() {},
+        matrix: { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 } };
+    function render() { image.renderWebGL(renderer, image, camera); }
+    render();
+    vertices.push(...columns.flatMap(c => c.sort((a, b) => b.v - a.v)));
+    const move = (...args) => { sway(...args); render(); };
+    return { vertices, move, image, scene };
 }
 
 test('compact paintings keep their root and cropped edges in the same world coordinates', () => {
@@ -85,4 +102,21 @@ test('hard corals stay untouched and Canvas uses the original growing texture', 
         edge = y;
     }
     assert.equal(edge, 0);
+});
+
+test('a frond can skip off-screen waves and rejoin the current at the same phase', () => {
+    const a = colony('fan'), b = colony('fan');
+    const still = structuredClone(a.vertices);
+    const camera = a.scene.cameras.main;
+    camera.worldView = { x: 500, y: 100, right: 820, bottom: 280 };
+    for (let t = 1; t <= 60; t++) {
+        a.move(t / 30, 1000 / 30, 0.5);
+        b.move(t / 30, 1000 / 30, 0.5);
+    }
+    assert.deepEqual(a.vertices, still);
+    assert.notDeepEqual(a.vertices, b.vertices);
+    camera.worldView = { x: 165, y: 450, right: 270, bottom: 750 };
+    a.move(2.04, 40);
+    b.move(2.04, 40);
+    assert.deepEqual(a.vertices, b.vertices);
 });

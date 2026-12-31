@@ -95,7 +95,31 @@ test('only the finale grows into the channel, with room above for the controls',
         }
     }
     assert.deepEqual(designs, new Set(['arch', 'pinnacle', 'twins', 'crescent']));
-    assert.deepEqual(animals, new Set(['turtle', 'manta', 'whaleShark']));
+    assert.deepEqual(animals, new Set(['turtle', 'manta', 'whaleShark', 'octopus', 'cuttlefish']));
     assert.deepEqual(species, new Set(['staghorn', 'fan', 'table', 'plate', 'brain', 'sponge', 'anemone',
-        'finger', 'kelp', 'ribbons', 'star', 'clam', 'crab', 'urchin']));
+        'finger', 'kelp', 'ribbons', 'star', 'clam', 'crab', 'urchin',
+        'antler', 'candelabra', 'carnation', 'harp', 'porites']));
+});
+
+test('short and long rounds share a guest, the same finale and a clear path for the cleaner shrimp', () => {
+    for (const seed of seeds.slice(0, 16)) {
+        const quick = planReef(9, seed);
+        for (const n of [9, 35, Math.max(...sizes)]) {
+            const p = planReef(n, seed);
+            assert.equal(p.guest, quick.guest);
+            assert.equal(p.design, quick.design);
+            assert.deepEqual(p.rocks, quick.rocks);
+            assert.deepEqual(p.finale, quick.finale);
+            const colonies = [...p.opening, ...p.answers.flat(), ...p.finale];
+            assert.equal(new Set(colonies.map(c => c.seed)).size, colonies.length);
+            const hosts = p.answers.flat().filter(c => c.worm != null);
+            assert.equal(hosts.length, 2);
+            assert.notEqual(hosts[0].worm, hosts[1].worm);
+            assert.equal(hosts.filter(c => c.cleaner).length, 1);
+            const home = hosts.find(c => c.cleaner);
+            const run = home.x + home.cleaner * 94;
+            assert.ok(run >= 81 && run <= WIDTH - 81);
+            assert.ok(colonies.every(c => c.y < 718 || Math.abs(c.x - run) > 74));
+        }
+    }
 });

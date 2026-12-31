@@ -51,14 +51,23 @@ export function playLayout({ width, height }) {
 // picture is still in flight. A narrow phone gets a slightly bigger toy.
 export function lawnPosition(previous, size, random = Math.random) {
     let best, gap = -1;
-    for (let i = 0; i < 44; i++) {
-        const x = SIDEBAR + GARDEN_WIDTH * (0.16 + random() * 0.68);
-        const y = 300 + random() * 192;
-        const closest = Math.min(...previous.map(p => Math.hypot(x - p.x, y - p.y)));
+    function consider(x, y) {
+        let closest = Infinity;
+        for (const p of previous) closest = Math.min(closest, Math.hypot(x - p.x, y - p.y));
         if (closest > gap) {
             best = { x, y };
             gap = closest;
-            if (gap >= size + 18) break;
+        }
+    }
+    for (let i = 0; i < 44; i++) {
+        consider(SIDEBAR + GARDEN_WIDTH * (0.16 + random() * 0.68), 300 + random() * 192);
+        if (gap >= size + 18) return best;
+    }
+    // Four scattered toys occasionally leave only narrow gaps along the
+    // edges. Check those without advancing the saved round's random stream.
+    if (gap < size) {
+        for (const y of [300, 492]) {
+            for (let i = 0; i <= 128; i++) consider(SIDEBAR + GARDEN_WIDTH * (0.16 + i / 128 * 0.68), y);
         }
     }
     return best;

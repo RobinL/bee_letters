@@ -21,7 +21,7 @@ function prepare(letters, settings) {
         maps[settings.map].load(),
         preparePictures(settings, letters)
     ]).then(([player, { default: Landscape }, pictures]) => {
-        if (current?.ready === ready) player.install(pictures);
+        if (current?.ready === ready) player.install(pictures, Landscape.brushes);
         return { player, Landscape };
     }).catch(error => {
         if (current?.ready === ready) current = null;

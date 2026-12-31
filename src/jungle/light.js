@@ -61,5 +61,5 @@ export function makeLight(seed, opening, background = 'river') {
             ctx.fill();
         }
     };
-    return { x: 0, y: 0, paint, bounds: { left: 0, top: 0, width: 672, height: 384 } };
+    return { x: 0, y: 0, paint, diffuse: true, bounds: { left: 0, top: 0, width: 672, height: 384 } };
 }
