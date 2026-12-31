@@ -11,9 +11,15 @@ function pads({ width, guest, side, y: bank }, brush) {
     // The side rafts sit further under the tree, clear of drifting logs.
     const far = side * width * (bank < 580 ? 0.25 : 0.49);
     const near = -side * width * (bank < 580 ? 0.43 : 0.19);
-    const size = width * 0.71;
-    const rafts = [[far, -12, size * 0.71], [near, 0, size]];
+    const size = width * range(0.64, 0.74);
+    const rafts = [[far, -12, size * range(0.58, 0.79)], [near, 0, size]];
     if (width > 119) rafts.unshift([-far, -16, size * 0.44]);
+    if (bank > 580 && !guest && brush.random() < 0.64) {
+        // A short runner bears younger pads on the sheltered side.
+        for (let i = 0; i < 3; i++) {
+            rafts.unshift([side * width * (0.15 - 0.19 * i), range(8, 14), size * (0.34 - i * 0.061)]);
+        }
+    }
     for (const [x, y, w] of rafts) {
         const at = range(0, 0.19);
         custom((ctx, t) => {
@@ -27,7 +33,7 @@ function pads({ width, guest, side, y: bank }, brush) {
             ctx.fill();
             ctx.stroke();
         });
-        stamp('pad', { x, y, at }, w * 0.37, { width: w, anchorY: 0.5 });
+        stamp('pad', { x, y, at }, w * range(0.32, 0.44), { width: w, anchorY: 0.5, angle: range(-0.063, 0.063) });
     }
     if (!guest) {
         stamp('lily', { x: near, y: 3, at: 0.39 }, size * 0.45, { anchorY: 0.87 });
@@ -164,7 +170,7 @@ export function addVisitors(scene, group, patch, habitat, reducedMotion) {
         const start = child ? 0.75 : 0.54;
         group.add([shadow, actor]);
 
-        return (t, time, reverse) => {
+        return (t, time, reverse, greeting) => {
             const arrived = ease((t - start) / (1 - start));
             const entry = 1 - arrived;
             let direction = child ? -side : side;
@@ -235,6 +241,19 @@ export function addVisitors(scene, group, patch, habitat, reducedMotion) {
                     : -0.22 * pulse(time, 0, 1.1) + 0.24 * pulse(time, 1.27, 1.15);
             }
 
+            // A tap starts a short greeting without resetting a jump or
+            // interrupting a family visit. The youngster answers a beat later.
+            const hello = pulse(greeting, child ? 0.39 : 0, guest === 'sloth' ? 1.48 : 0.61);
+            if (frog) {
+                const hop = 11 * hello;
+                lift += hop;
+                tilt -= 0.25 * hello;
+                if (ink) ripples(ink, x, y, width * 0.48, greeting - 0.61);
+            } else {
+                nod -= (bird ? 0.41 : 0.25) * hello;
+                tilt -= (child ? 0.15 : 0.054) * hello;
+                if (child) lift += 13 * hello;
+            }
             if (perched || frog) lift += entry * (perched ? Math.min(27, patch.y - rise - ceiling) : 21);
             if (head) head.rotation = nod * reach - entry * 0.21;
             actor.setScale(direction * size, size).setPosition(x, y - lift).setAlpha(arrived);
@@ -246,10 +265,10 @@ export function addVisitors(scene, group, patch, habitat, reducedMotion) {
 
     const adult = inhabit(false);
     const young = family ? inhabit(true) : null;
-    return (t, seconds) => {
+    return (t, seconds, greeting = Infinity) => {
         const time = reducedMotion ? 0 : Math.max(0, (seconds - pause) * speed);
         const reverse = Math.floor(time / cycle) % 2 === 1;
-        adult(t, time % cycle, reverse);
-        young?.(t, time % cycle, reverse);
+        adult(t, time % cycle, reverse, greeting);
+        young?.(t, time % cycle, reverse, greeting);
     };
 }

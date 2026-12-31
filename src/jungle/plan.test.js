@@ -91,3 +91,52 @@ test('lily rafts keep their own stretches of river and the canopy changes silhou
     assert.deepEqual(banks, new Set([0, 1, 2]));
     assert.deepEqual(swings, new Set([-1, 0, 1]));
 });
+
+test('light, perches and garlands follow the canopy opening', () => {
+    const profiles = new Set();
+    const pendants = new Set();
+    for (const seed of seeds) {
+        const plan = planJungle(longest, seed);
+        const { x, width } = plan.skylight;
+        const all = patches(plan);
+        const vines = all.filter(p => p.kind === 'vine');
+        assert.ok(x - width / 2 < 672 && x + width / 2 > 672);
+        const bridge = vines.find(p => p.form === 'garland');
+        if (bridge) {
+            assert.equal(bridge.x, x);
+            assert.ok(bridge.width > width && bridge.height < 100);
+        }
+        profiles.add(!!bridge);
+        for (const p of vines) if (p.fruit) pendants.add(p.fruit);
+        for (const side of [1, -1]) {
+            const pieces = vines.filter(p => p.side === side && p !== bridge);
+            const edge = side === 1 ? 0 : 1344;
+            const reach = Math.max(...pieces.map(p => side * (p.x - edge) + p.width / 2));
+            assert.ok(Math.abs(edge + reach * side - (x - side * width / 2)) < 1e-6);
+            assert.ok(pieces.some(p => p.form === 'loop'));
+        }
+        const trail = all.filter(p => p.ants);
+        assert.equal(trail.length, 1);
+        assert.equal(trail[0].kind, 'branch');
+        assert.equal(trail[0].bed, 'back');
+        assert.ok(!trail[0].swing);
+    }
+    assert.equal(profiles.size, 2);
+    assert.deepEqual(pendants, new Set(['flame', 'wreath', 'acai', 'orchid', 'lobster', 'cacao']));
+});
+
+test('the matched flower has its own clearing away from both frog landings', () => {
+    for (const seed of seeds) {
+        const plan = planJungle(longest, seed);
+        const echo = plan.answers[0][0];
+        const all = patches(plan);
+        for (const p of all) {
+            if (p.kind === 'clearing') assert.ok(Math.abs(p.x - echo.x) > 120);
+            if (p.kind === 'pool' && p.guest) assert.ok(Math.abs(p.x - echo.x) > 147);
+        }
+        const kinds = ['powderPuff', 'torchGinger', 'orchids', 'heliconia', 'bromeliad', 'passionflower'];
+        assert.ok(kinds.filter(kind => all.some(p => p.kind === kind)).length >= 3);
+        const mature = count => patches(planJungle(count, seed)).map(p => p.seed).sort();
+        assert.deepEqual(mature(6), mature(longest));
+    }
+});

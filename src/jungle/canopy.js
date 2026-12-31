@@ -1,59 +1,17 @@
+import { bark } from './bark.js';
+import { pendants } from './lianas.js';
 import { makeBrush } from '../garden/botany.js';
 import { gardenRandom } from '../garden/planting.js';
 
 function rosette(brush, root, size, angle) {
     const { range, pick, stamp } = brush;
-    const leaf = pick(['heart', 'monstera', 'banana', 'calathea', 'feather']);
+    const leaf = pick(['monstera', 'banana', 'calathea']);
     for (let i = -2; i <= 2; i++) {
         const tilt = angle + i * range(0.3, 0.53);
-        stamp(leaf, root, size * range(0.6, 1.05), { angle: tilt, unfold: i * 0.48 });
+        const length = size * range(0.62, 1.05);
+        stamp(leaf, root, length, { width: length * range(0.36, 0.59),
+            angle: tilt, unfold: i * 0.48, folded: true });
     }
-}
-
-function pendant(brush, from, kind, height) {
-    const { stamp, range, shoot } = brush;
-    if (kind === 'spray' || kind === 'orchid') {
-        const sign = range(-1, 1) < 0 ? -1 : 1;
-        const stem = shoot(from, { x: from.x + sign * 13, y: from.y + 6 },
-            { x: from.x + sign * 6, y: from.y + height * 0.71 }, 2, 0.15);
-        for (let i = 0; i < 4; i++) {
-            const at = stem(0.19 + i * 0.26);
-            const scale = height * (0.47 - i * 0.065);
-            stamp(kind, at, scale, { angle: sign * (i - 1) * 0.37, anchorY: 0.47 });
-        }
-    } else if (kind) {
-        stamp(kind, from, height, { anchorY: 0.04, anchorX: kind === 'cacao' ? 0.65 : 0.37,
-            angle: range(-0.24, 0.24), unfold: 0.36, duration: 0.34 });
-    }
-}
-
-// Span the tops of neighbouring trees with loose festoons. A second vine
-// winds around the first, rooted above the canvas at both ends.
-export function makeVine({ seed, width, height, fruit }, art) {
-    const brush = makeBrush(gardenRandom(seed), art, 0);
-    const { stamp, range, shoot, pick } = brush;
-    const w = width / 2;
-    const fall = range(0.62, 1.2) * height;
-    const sway = range(-0.3, 0.3) * w;
-    const leaf = pick(['heart', 'calathea', 'banana']);
-    const loop = shoot({ x: -w, y: -9 }, { x: sway, y: fall }, { x: w, y: -9 }, 5, 0.54, true);
-    shoot({ x: -w, y: -12 }, { x: -sway, y: fall * 1.2 }, { x: w, y: -31 }, 2, 0.56);
-    for (let i = 0; i <= 9; i++) {
-        const base = loop(i / 10);
-        const sign = i % 2 ? -1 : 1;
-        const length = height * range(0.2, 0.4);
-        stamp(leaf, base, length, { angle: Math.PI + sign * range(0.47, 1.36), unfold: sign * 0.62 });
-        if (i % 3 === 0) rosette(brush, { x: base.x, y: -3, at: base.at }, height * 0.48, Math.PI + sway / w);
-    }
-    pendant(brush, loop(range(0.27, 0.73)), fruit, height * 0.6);
-    const start = loop(pick([0.16, 0.83]));
-    const tip = { x: start.x + sway, y: height * range(0.72, 1.14) };
-    const runner = shoot(start, { x: start.x - sway, y: height * 0.6 }, tip, 1.8, 0.29);
-    for (let i = 1; i <= 7; i++) {
-        stamp('heart', runner(i / 7), height * (0.235 - i * 0.019),
-            { angle: Math.PI + (i % 2 ? 0.92 : -0.92), unfold: 0.6 });
-    }
-    return brush.paint;
 }
 
 // Two lianas curl around each other to form a suspended perch. The quadratic
@@ -76,9 +34,9 @@ function swing(brush, width, side, y, fruit) {
         stamp(leaf, i % 2 ? vine(t) : loop(t), size * range(0.57, 1.1),
             { angle: dir * (i % 3 === 0 ? 0.95 : 2.18), unfold: dir * 0.39 });
     }
-    pendant(brush, loop(side === 1 ? 0.24 : 0.76), fruit, 64);
+    const root = loop(side === 1 ? 0.17 : 0.83);
     rosette(brush, vine(side === 1 ? 0.87 : 0.13), 45, side * 1.4);
-    return { paint: brush.paint, perch };
+    return { ...pendants(brush, [{ root, length: 57, kind: fruit, side }]), perch };
 }
 
 // A tapered, crooked limb with longitudinal bark ridges. Its height is zero
@@ -99,36 +57,11 @@ export function makeBranch({ seed, width, side, bed, fruit, swing: hanging, y },
         at: t * 0.6
     });
     const perch = point(knot);
-    const ridges = Array.from({ length: 62 }, () => ({
-        t: range(0, 0.98), offset: range(-0.84, 0.84), length: range(0.03, 0.2),
-        ink: brush.pick(['#fff7ae66', '#6b3e2a8a', '#52332080', '#acc6539e'])
-    }));
-    brush.custom((ctx, t) => {
-        const progress = Math.min(1, t / 0.6);
-        const trace = (start, end, offset, thickness, ink) => {
-            const stop = Math.min(progress, end);
-            ctx.strokeStyle = ink;
-            for (let u = start; u < stop; u += 0.025) {
-                const a = point(u);
-                const b = point(Math.min(u + 0.027, stop));
-                const r = radius * (1.13 - 0.75 * u) * Math.min(1, 0.22 + 5 * (1 - u));
-                ctx.beginPath();
-                ctx.moveTo(a.x, a.y + r * offset);
-                ctx.lineTo(b.x, b.y + r * offset);
-                ctx.lineWidth = thickness * r;
-                ctx.stroke();
-            }
-        };
-        trace(-0.05, 1, 0, 2, '#543e2e');
-        trace(-0.05, 1, -0.08, 1.62, '#926038');
-        trace(-0.05, 1, -0.44, 0.83, '#ba8350');
-        trace(-0.05, 1, -0.9, 0.23, '#839138');
-        for (const r of ridges) trace(r.t, r.t + r.length, r.offset, 0.106, r.ink);
-    });
+    bark(brush, point, u => radius * (1.13 - 0.75 * u) * Math.min(1, 0.09 + 6 * (1 - u)), width);
     const fork = point(long ? 0.8 : 0.88);
     const twig = shoot(fork, { x: side * width * 0.95, y: 5 },
-        { x: side * (width + (long ? 12 : 0)), y: long ? -31 : -9 }, 6, 0.18, true);
-    rosette(brush, twig(1), long ? range(32, 58) : 26, side * 0.58);
+        { x: side * (width + (long ? 12 : 0)), y: long ? -39 : -9 }, 6, 0.18, true);
+    rosette(brush, twig(1), long ? range(40, 61) : 26, side * 0.58);
     rosette(brush, point(0.98), long ? 37 : 22, side * 2.1);
     if (long && brush.random() < 0.63) {
         const tip = shoot(point(0.88), { x: width * side, y: 59 },
@@ -137,19 +70,49 @@ export function makeBranch({ seed, width, side, bed, fruit, swing: hanging, y },
             stamp('heart', tip(i / 6), range(12, 23), { angle: Math.PI + range(-1.3, 1.3) });
         }
     }
-    rosette(brush, point(0.13), long ? 102 : 65, side * 0.53);
-    rosette(brush, point(0.29), long ? 58 : 32, Math.PI - side * 0.5);
+    rosette(brush, point(0.13), long ? 83 : 55, side * 0.53);
+    rosette(brush, point(0.29), long ? 47 : 32, Math.PI - side * 0.5);
     if (long) {
         rosette(brush, point(0.4), 66, -side * 0.46);
-        const vine = shoot(point(0.09), { x: width * side * 0.3, y: 101 }, point(0.51), 3, 0.3);
+        const vine = shoot(point(0.09), { x: width * side * 0.3, y: 78 }, point(0.51), 3, 0.3);
         for (let i = 0; i < 11; i++) {
             stamp('heart', vine(i / 10), range(12, 26), { angle: Math.PI + range(-1.48, 1.48) });
         }
     }
-    pendant(brush, point(long ? 0.34 : 0.41), fruit, long ? 71 : 54);
+    const drops = [{ root: point(long ? 0.22 : 0.28), kind: fruit, length: long ? 67 : 51, side }];
+    if (long) drops.unshift({ root: point(0.13), kind: 'runner', length: range(77, 118), side });
     const surface = dx => {
         const t = knot + side * dx / width;
         return point(t).y - radius * (1.13 - 0.75 * t);
     };
-    return { paint: brush.paint, perch: perch.x, surface };
+    return { ...pendants(brush, drops), perch: perch.x, surface };
+}
+
+// A second storey, high above the perch. Long limbs enter from the tree
+// trunks in the painting, disappearing overhead into the hanging vines.
+export function makeCrown({ seed, width, height, side }, art) {
+    const brush = makeBrush(gardenRandom(seed), art, 0);
+    const { range, pick, stamp, shoot } = brush;
+    const shoulder = range(0.3, 0.75);
+    const point = u => ({
+        x: width * side * u,
+        y: height * ((1 - u) ** 2 - shoulder * u * (1 - u)) + 7 * Math.sin(u * 16) + 15 - 31 * u,
+        at: u * 0.54
+    });
+    bark(brush, point, u => (1 - u) ** 2 * 29 + 13 * (1 - u) + 4, width);
+    const foliage = pick(['monstera', 'banana', 'calathea']);
+    for (let i = 0; i < 6; i++) {
+        const u = (i + range(0.34, 0.9)) / 6;
+        const p = point(u);
+        const length = (1 - u) * 67 + 56;
+        const tip = shoot(p, { x: p.x + side * length * 0.61, y: p.y - 35 },
+            { x: p.x + side * length * 0.75, y: -12 }, 4 + (1 - u) * 11, 0.16, true)(1);
+        for (let j = -3; j <= 3; j++) {
+            const size = length * range(0.44, 0.89);
+            stamp(foliage, tip, size, { width: size * range(0.46, 0.8),
+                angle: Math.PI + j * range(0.29, 0.47), folded: true, unfold: j * 0.31 });
+        }
+        if (i % 2) rosette(brush, p, length * 0.57, side * 0.19);
+    }
+    return brush.paint;
 }

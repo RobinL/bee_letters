@@ -594,7 +594,7 @@ export default class Game extends Phaser.Scene {
 
     showCompletionMessage() {
         const x = (this.sidebarWidth + this.cameras.main.width) / 2;
-        const message = this.add.text(x, 277, this.landscape.message, {
+        const message = this.add.text(x, this.landscape.messageY ?? 277, this.landscape.message, {
             fontSize: '40px',
             fontFamily: 'Andika, Arial, sans-serif',
             fill: '#47512c',

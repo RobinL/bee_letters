@@ -3,10 +3,14 @@ import { Breeze } from './garden/breeze.js';
 // Measure each painted silhouette once at quarter scale. A flower stem and
 // a whole tree can share the same patch, but need very different sizes of
 // texture. Leave a small gutter for unfolding leaves and filtered edges.
-function measure(ctx, paint, bough) {
+function measure(ctx, part, bough) {
+    const { paint } = part;
     const { width, height } = ctx.canvas;
-    const x = bough ? 12 : width / 2;
-    const y = bough ? 12 : height - 14;
+    // A pendant can be attached anywhere along a wide branch. Centre
+    // the sample on its pivot and leave most of the room below it.
+    const hanging = part.length < 0;
+    const x = bough ? 12 : width / 2 - (hanging ? Math.round(part.x / 4) : 0);
+    const y = hanging ? 16 - Math.round(part.y / 4) : bough ? 12 : height - 14;
     ctx.clearRect(0, 0, width, height);
     ctx.save();
     ctx.translate(x, y);
@@ -87,7 +91,7 @@ export default class Landscape {
     // Each part stays on its own pivot. Only growth uploads pixels. After
     // that the renderer can move the cached paintings with ordinary transforms.
     layer(group, part, bough = false) {
-        const { left, top, width, height } = part.bounds ?? measure(this.sample, part.paint, bough);
+        const { left, top, width, height } = part.bounds ?? measure(this.sample, part, bough);
         const key = `landscape-patch-${this.textures.length}`;
         const texture = this.scene.textures.createCanvas(key, width, height);
         this.textures.push(key);

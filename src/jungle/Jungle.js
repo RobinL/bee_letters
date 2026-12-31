@@ -3,14 +3,23 @@ import { gardenRandom } from '../garden/planting.js';
 import { copyBloom } from '../garden/plants.js';
 import { planJungle } from './plan.js';
 import { makePlant, makeSandbar } from './flora.js';
-import { makeBranch, makeVine } from './canopy.js';
+import { makeBranch, makeCrown } from './canopy.js';
+import { makeVine } from './lianas.js';
 import { addVisitors, makeHabitat } from './visitors.js';
+import { addLeafcutters } from './leafcutters.js';
 import { createPollinators } from './pollinators.js';
 import { planLogs, FloatingLog } from './logs.js';
+import { makeLight } from './light.js';
+import { createPetalFall } from './petals.js';
 import { createRiver } from './river.js';
 
-function design(patch, art, bloom) {
+function design(patch, art, bloom, moving) {
     const { kind, side, width, height, y, bed } = patch;
+    if (kind === 'crown') {
+        const span = Math.ceil(width + 116);
+        return { paint: makeCrown(patch, art), depth: -3.9, bend: 0,
+            bounds: { left: side === 1 ? -20 : -span, top: -12, width: span + 20, height: 245 } };
+    }
     if (kind === 'branch') {
         const span = Math.ceil(width + 128);
         const top = patch.swing ? -Math.ceil(y + 16) : -137;
@@ -19,28 +28,37 @@ function design(patch, art, bloom) {
     }
     if (kind === 'sandbar') return { paint: makeSandbar(patch, art), depth: -5.9, bend: 0 };
     if (kind === 'vine') {
-        return { paint: makeVine(patch, art), depth: -3.6, bend: -0.067,
-            bounds: { left: -190, top: -20, width: 380, height: Math.ceil(height * 1.47 + 38) } };
+        const span = Math.ceil(width / 2 + 80);
+        return { ...makeVine(patch, art), depth: -3.6, bend: 0,
+            bounds: { left: -span, top: -14, width: span * 2, height: Math.ceil(height + 54) } };
     }
     if (patch.guest || kind === 'pool') {
         return { ...makeHabitat(patch, art), depth: kind === 'pool' ? -4.2 : -3.2, bend: 0 };
     }
-    const palm = kind === 'palm' || kind === 'fanPalm';
-    return { paint: makePlant(patch, art, bloom), depth: bed === 'near' ? -3 : -5 + y / 880,
-        bend: palm ? 0.018 : 0.052 };
+    const plant = makePlant(patch, art, bloom, moving);
+    return { ...plant, depth: bed === 'near' ? -3 : -5 + y / 880, bend: plant.stems.length ? 0 : 0.038 };
 }
 
 export default class Jungle extends Landscape {
     constructor(scene, offsetX, total) {
         super(scene, offsetX);
         this.message = 'You grew a jungle!';
-        const { answers, opening } = planJungle(total, this.seed);
+        this.messageY = 209; // Clear the shoals and the dolphin's leap, even in the still scene.
+        const { answers, opening, skylight } = planJungle(total, this.seed);
         this.plan = answers;
         this.residents = [];
         this.time = 0;
         this.lastMatch = -10;
         scene.add.image(offsetX, 0, 'jungle-river').setOrigin(0).setDepth(-6);
+        const light = this.layer(scene.add.container(offsetX, 0).setDepth(-5.95), makeLight(this.seed, skylight));
+        light.image.setScale(2);
+        light.render(1);
         this.river = createRiver(scene, offsetX, gardenRandom(this.seed ^ 0x94514f34), this.reducedMotion);
+        if (!this.reducedMotion) {
+            this.petals = createPetalFall(scene, offsetX, this.seed, this.river);
+            this.touch = p => this.explore(p.x - this.offsetX, p.y);
+            scene.input.on('pointerdown', this.touch);
+        }
         this.platforms = planLogs(this.seed ^ 0x45728abc).slice(0, total)
             .map(plan => new FloatingLog(scene, offsetX, plan, this.reducedMotion, this.river));
         const clearings = [...opening, ...answers.flat()].filter(p => p.guest).map(p => ({
@@ -52,48 +70,81 @@ export default class Jungle extends Landscape {
         for (const patch of opening) this.reveal(patch, null, 0);
     }
 
+    // Use the scene pointer so scenery never intercepts a picture drag.
+    explore(x, y) {
+        if (this.answered !== this.plan.length || x < 0 || (x > 1010 && y < 71)) return;
+        for (const resident of this.residents) {
+            if (!resident.visitors) continue;
+            const { group, perch, patch } = resident;
+            const dx = x + this.offsetX - group.x - perch;
+            const dy = y - group.y + patch.height * 0.45;
+            const radius = patch.kind === 'branch' ? 69 : patch.width * 0.63;
+            if (Math.abs(dx) > radius || Math.abs(dy) > patch.height * 0.66) continue;
+            if (this.time - resident.tapped > 0.72) resident.tapped = this.time;
+            return;
+        }
+        this.petals.touch(x, y);
+    }
+
     grow(flower) {
         this.lastMatch = this.time;
         const patches = this.plan[this.answered++];
         const first = patches[0];
         if (!this.reducedMotion) {
-            const x = first.kind === 'branch' ? first.x + first.side * first.width * 0.62 : first.x;
+            const limb = first.kind === 'branch' || first.kind === 'crown';
+            const x = limb ? first.x + first.side * first.width * 0.62 : first.x;
             carryPetal(this.scene, flower, this.offsetX + x, Math.max(35, Math.min(first.y, 733)));
         }
         const bloom = patches.some(p => p.kind === 'passionflower') ? copyBloom(this.scene.textures, flower.bloom) : null;
-        patches.forEach((patch, i) => this.reveal(patch, bloom, 580 + i * 125));
-        if (this.answered === this.plan.length) this.river.finish();
+        patches.forEach((patch, i) => this.reveal(patch, bloom, 710 + i * Math.min(230, 1950 / patches.length)));
+        if (this.answered === this.plan.length) {
+            this.river.finish();
+            const loop = this.plan.flat().find(p => p.form === 'loop');
+            this.petals?.finish(flower.bloom.upcoming.map(p => p.texture), { x: loop.x, y: loop.height * 0.75 });
+        }
     }
 
     reveal(patch, bloom, delay) {
         const { scene } = this;
         const { x, y, kind, height } = patch;
         const art = name => scene.textures.get('jungle-' + name).getSourceImage();
-        const habitat = design(patch, art, bloom);
+        const habitat = design(patch, art, bloom, !this.reducedMotion);
         const group = scene.add.container(this.offsetX + x, y).setDepth(habitat.depth);
         this.breeze?.plane(group, patch);
         this.breeze?.hinge(group, patch, { bend: habitat.bend });
-        const layer = this.layer(group, { ...habitat, x: 0, y: 0 });
+        const layers = [this.layer(group, { ...habitat, x: 0, y: 0 })];
+        for (const stem of habitat.stems ?? []) {
+            const layer = this.layer(group, stem);
+            this.breeze?.hinge(layer.image, patch, stem);
+            layers.push(layer);
+        }
         const visitors = patch.guest ? addVisitors(scene, group, patch, habitat, this.reducedMotion) : null;
+        const ants = patch.ants && addLeafcutters(scene, group, patch, habitat.surface, this.reducedMotion);
         const render = t => {
-            layer.render(t);
+            for (const layer of layers) layer.render(t);
             visitors?.(t, 0);
             if (t !== 1) return;
+            if (ants) {
+                ants(0);
+                this.ants = { update: ants, start: this.time };
+            }
             if (!this.reducedMotion && (visitors || kind === 'pool')) {
                 this.residents.push({
-                    visitors, group, pond: kind === 'pool', phase: patch.seed / 1e9, start: this.time,
+                    visitors, group, patch, perch: habitat.perch ?? 0, tapped: -10,
+                    pond: kind === 'pool', phase: patch.seed / 1e9, start: this.time,
                     swing: patch.swing && { x: habitat.perch, length: patch.y }
                 });
             }
             if (delay && !visitors) {
-                this.pollinators.visit(x, kind === 'vine' ? height * 0.81 : y - height * 0.66);
+                this.pollinators.visit(patch, group, habitat, layers);
             }
         };
         if (!delay || this.reducedMotion) {
             render(1);
         } else {
             render(0);
-            const duration = kind === 'branch' || kind === 'palm' ? 1920 : 1410;
+            const woody = ['branch', 'vine', 'crown', 'palm', 'fanPalm'].includes(kind);
+            const duration = (woody ? 2750 : 1610) + 5 * height + patch.seed / 2 ** 32 * 380;
             this.growing.push({ render, elapsed: -delay, duration, nextFrame: 0 });
         }
     }
@@ -106,12 +157,12 @@ export default class Jungle extends Landscape {
         }
         if (this.reducedMotion) return;
         super.update(delta);
-        for (const { visitors, group, pond, swing, phase, start } of this.residents) {
-            visitors?.(1, this.time - start);
+        for (const { visitors, group, pond, swing, phase, start, tapped } of this.residents) {
+            visitors?.(1, this.time - start, this.time - tapped);
             if (swing) {
                 // Pivot the occupied loop about the canopy. A successful match
                 // adds a small impulse that damps over the next few swings.
-                const elapsed = this.time - this.lastMatch;
+                const elapsed = this.time - Math.max(tapped, this.lastMatch);
                 const angle = 0.058 * Math.sin(this.time * 2.32 + phase)
                     + 0.076 * Math.exp(-elapsed) * Math.sin(elapsed * 2.32);
                 const sin = Math.sin(angle);
@@ -126,11 +177,15 @@ export default class Jungle extends Landscape {
                 group.y += Math.cos(this.time * 1.6 + phase) * 1.8;
             }
         }
+        if (this.answered) this.ants?.update(this.time - this.ants.start);
         this.pollinators.update(delta);
+        this.petals.update(dt);
         this.river.update(delta);
     }
 
     destroy() {
+        if (this.touch) this.scene.input.off('pointerdown', this.touch);
+        this.ants = null;
         this.river.destroy();
         this.pollinators.destroy();
         this.platforms.length = 0;
