@@ -36,9 +36,8 @@ function drawWorm(ctx, t, wave) {
 export function soilLife(patch) {
     const { plan, scene, offsetX, seed, reducedMotion } = patch;
     const random = gardenRandom(seed ^ 0x8de3b2c1);
-    const heads = plan.plots.filter(p => greens.includes(p.species));
-    const index = 2 * Math.floor(random() * heads.length / 2);
-    const x = (heads[index].x + heads[index + 1].x) * 0.5;
+    const heads = plan.rows.filter(row => greens.includes(row.species));
+    const { x } = heads[Math.floor(random() * heads.length)];
     const { texture, ctx, image } = patch.canvas(190, 40, x - 95, 725, -5.5);
     image.setVisible(false).setFlipX(random() < 0.5);
     const wave = random() * 6;

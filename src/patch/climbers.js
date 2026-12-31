@@ -14,7 +14,7 @@ function line(ctx, from, to, colour, width) {
 
 // The same pole coordinates locate the joints, twine and climbing stems.
 // Converging bean poles meet just below the tips. Peas get a string net.
-function frame({ range }, bean, width, height) {
+export function frame({ range }, bean, width, height) {
     const lean = width * range(-0.04, 0.04);
     const spread = width * (bean ? range(0.23, 0.26) : range(0.2, 0.226));
     const poles = [-1, 0, 1].map(side => {
@@ -76,8 +76,8 @@ function frame({ range }, bean, width, height) {
 }
 
 // Each pea leaf ends in a fork. Tips that find the net curl around it.
-function tendril({ custom, range }, tip, side, size, grip) {
-    for (const branch of [-1, 1]) {
+export function tendril({ custom, range }, tip, side, size, grip, fork = true) {
+    for (const branch of fork ? [-1, 1] : [1]) {
         const radius = size * range(0.17, 0.25);
         const reach = size * (branch < 0 ? 0.54 : 0.95);
         const dy = branch === 1 ? grip(tip.x + side * reach, tip.y) : undefined;
@@ -183,7 +183,7 @@ function fruit({ brush, art, species, flowers, pods }, tip, side, size, podLengt
     pods.push({
         x: tip.x + side * podLength * (Math.cos(angle) * offset - Math.sin(angle) * 0.46),
         y: tip.y + podLength * (Math.sin(angle) * offset + Math.cos(angle) * 0.46),
-        key, height: podLength, angle, side,
+        key, height: podLength, angle: side * angle, flipX: side < 0,
         paint(ctx, t) {
             if (t <= close) return;
             const length = progress(t, close, 0.123);
@@ -224,7 +224,7 @@ function spray(crop, { node, side, at, late, middle }) {
     }
 }
 
-export function climber({ species, seed, width, height }, art) {
+export function climber({ species, seed, width, height, pickSide = 0 }, art) {
     const bean = species === 'bean';
     const random = gardenRandom(seed);
     const back = makeBrush(random, art, 0);
@@ -264,19 +264,21 @@ export function climber({ species, seed, width, height }, art) {
     });
     const crop = { brush: front, art, species, scale, height, width, flowers, pods };
     for (const truss of trusses) spray(crop, truss);
-    // Choose a pod above the border flowers that faces the same way as
-    // the picking sprite. Its stem lies off-centre in the painted cutout.
-    const selected = pods.filter(p => p.side === 1).sort((a, b) => a.y - b.y)[0];
-    const { x, y, key, angle } = selected;
+    // Favour a high pod on the open side. Record the reflection as well
+    // as the angle so pods on either side lift off exactly where they grew.
+    const rank = pod => pod.y - pickSide * pod.x * 0.6;
+    const picks = [...pods].sort((a, b) => rank(a) - rank(b));
+    const selected = picks[0];
     return {
-        flowers,
-        harvest: { x, y, key, angle, height: selected.height },
-        paint(ctx, t, picked = false) {
+        flowers, harvest: selected, picks,
+        paint(ctx, t, picked) {
             back.paint(ctx, t);
             support.paint(ctx);
             front.paint(ctx, t);
-            for (const pod of pods) if (pod !== selected) pod.paint(ctx, t);
-            if (!picked) selected.paint(ctx, t);
+            for (const pod of pods) {
+                if (pod !== selected && !picked?.has(pod)) pod.paint(ctx, t);
+            }
+            if (!picked?.has(selected)) selected.paint(ctx, t);
         }
     };
 }

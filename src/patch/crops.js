@@ -2,8 +2,13 @@ import { border } from './borders.js';
 import { makeBrush } from '../garden/botany.js';
 import { gardenRandom } from '../garden/planting.js';
 import { climber } from './climbers.js';
-import { roots, greens } from './layout.js';
-import { bush, pumpkin } from './fruit.js';
+import { roots, greens } from './rows.js';
+import { bush } from './fruit.js';
+import { berries, berryKinds } from './berries.js';
+import { orchard, orchardKinds } from './orchard.js';
+import { kitchen, kitchenKinds } from './kitchen.js';
+import { sweetcorn } from './sweetcorn.js';
+import { cucurbit } from './cucurbits.js';
 
 // A radicle first, then the fine lateral roots. In the front bed we can
 // see below ground, including before the storage root starts thickening.
@@ -35,8 +40,8 @@ function underground({ range, custom }, length) {
 }
 
 function seedLeaves({ custom, range }, species, art) {
-    const narrow = ['carrot', 'beet', 'tomato', 'pepper'].includes(species);
-    const length = species === 'pumpkin' ? 38 : narrow ? 21 : 17;
+    const narrow = ['carrot', 'parsnip', 'beet', 'tomato', 'pepper'].includes(species);
+    const length = ['pumpkin', 'courgette', 'watermelon'].includes(species) ? 38 : narrow ? 21 : 17;
     const angle = range(-0.16, 0.16);
     const pair = art('cotyledons');
     custom((ctx, t) => {
@@ -57,26 +62,33 @@ function seedLeaves({ custom, range }, species, art) {
             ctx.translate(0, -13);
             for (let side = 0; side < 2; side++) {
                 ctx.scale(-1, 1);
-                const leaf = narrow ? 'M0 0 Q5 -10 22 -12 Q13 -2 0 0'
-                    : 'M0 0 C-1 -11 7 -20 12 -12 C21 -14 21 2 0 0';
-                const shape = new Path2D(leaf);
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                if (narrow) {
+                    ctx.quadraticCurveTo(5, -10, 22, -12);
+                    ctx.quadraticCurveTo(13, -2, 0, 0);
+                } else {
+                    ctx.bezierCurveTo(-1, -11, 7, -20, 12, -12);
+                    ctx.bezierCurveTo(21, -14, 21, 2, 0, 0);
+                }
                 ctx.fillStyle = side ? '#92af41' : '#b6c94f';
-                ctx.fill(shape);
+                ctx.fill();
                 ctx.strokeStyle = '#57712d';
                 ctx.lineWidth = 0.95;
-                ctx.stroke(shape);
+                ctx.stroke();
             }
         }
         ctx.restore();
     });
 }
 
-function taproot({ species, height }, brush, art) {
+function taproot({ species, cultivar = species, height, width }, brush, art) {
     const carrot = species === 'carrot';
-    const length = carrot ? brush.range(72, 81) : brush.range(59, 73);
+    const long = carrot || species === 'parsnip';
+    const root = art(cultivar);
+    const length = Math.min(brush.range(long ? 72 : 59, long ? 81 : 73), width * 0.91 * root.height / root.width);
     const lean = brush.range(-0.065, 0.065);
     underground(brush, length);
-    const root = art(species);
     brush.custom((ctx, t) => {
         if (t < 0.27) return;
         // Length is established before the shoulder fills out.
@@ -88,7 +100,7 @@ function taproot({ species, height }, brush, art) {
         ctx.drawImage(root, -w / 2, -2, w, h);
         ctx.restore();
     });
-    const angles = carrot ? [-0.54, 0.52, 0.02, -0.26, 0.33] : [-0.9, 0.88, -0.06, -0.5, 0.38];
+    const angles = long ? [-0.54, 0.52, 0.02, -0.26, 0.33] : [-0.9, 0.88, -0.06, -0.5, 0.38];
     angles.forEach((a, i) => {
         const angle = a + brush.range(-0.1, 0.1);
         const h = height * (1 - Math.abs(angle) * 0.39) * brush.range(0.84, 1);
@@ -97,7 +109,9 @@ function taproot({ species, height }, brush, art) {
             angle, unfold: angle * 0.9, folded: true, duration: 0.34 });
     });
     return {
-        harvest: { key: species, x: 0, y: length * 0.5 - 2, height: length, angle: lean },
+        harvest: { key: cultivar, leaf: species + '-leaf',
+            x: -Math.sin(lean) * (length * 0.5 - 2), y: Math.cos(lean) * (length * 0.5 - 2),
+            height: length, angle: lean },
         paint(ctx, t, picked) {
             if (!picked) brush.paint(ctx, t);
         }
@@ -170,9 +184,13 @@ export function makeCrop(plot, art) {
     const brush = makeBrush(gardenRandom(plot.seed), art, 0);
     if (plot.border) return border(plot, brush);
     if (plot.companion) return companion(plot, brush);
-    seedLeaves(brush, species, art);
+    if (orchardKinds.includes(species)) return orchard(plot, brush, art);
+    if (berryKinds.includes(species)) return berries(plot, brush, art);
+    if (kitchenKinds.includes(species)) return kitchen(plot, brush, art);
+    if (species === 'sweetcorn') return sweetcorn(plot, brush, art);
+    if (species !== 'cucumber') seedLeaves(brush, species, art);
     if (roots.includes(species)) return taproot(plot, brush, art);
     if (greens.includes(species)) return rosette(plot, brush, art);
-    if (species === 'pumpkin') return pumpkin(plot, brush, art);
+    if (['pumpkin', 'cucumber', 'watermelon', 'courgette'].includes(species)) return cucurbit(plot, brush, art);
     return bush(plot, brush, art);
 }

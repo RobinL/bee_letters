@@ -24,7 +24,7 @@ export function stamps(crop, t, picked = false) {
                 width: width * Math.hypot(a, b), height: height * Math.hypot(c, d), angle: Math.atan2(b, a) });
         }
     };
-    crop.paint(ctx, t, picked);
+    crop.paint(ctx, t, picked === true ? new Set([crop.harvest]) : picked || undefined);
     assert.equal(stack.length, 0);
     return images;
 }
