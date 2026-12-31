@@ -4,6 +4,9 @@ import { pendants } from './pendants.js';
 import { rosette } from './rosettes.js';
 import { cottageFlowers } from './cottageFlowers.js';
 import { repeatSpray } from './repeatFlowers.js';
+import { floweringBranches } from './floweringBranches.js';
+import { daffodil, pansy } from './springFlowers.js';
+import { hydrangea, redHotPoker } from './clusterFlowers.js';
 
 // Preserve pencil lines and paper grain when shifting the hue of a petal or canopy.
 export function colourWash(image, colour, strength, wash, width = image.width, height = image.height) {
@@ -248,6 +251,13 @@ function sideShoot(brush, type, point, height, diameter, side) {
 }
 
 export function flowerGroup(brush, type, width, height, x = 0, y = 0) {
+    if (type === 'hydrangea') return hydrangea(brush, width, height, x, y);
+    if (type === 'redHotPoker') return redHotPoker(brush, width, height, x, y);
+    if (type === 'daffodil') return daffodil(brush, width, height, x, y);
+    if (type === 'pansy') return pansy(brush, width, height, x, y);
+    if (type === 'tigerLily' || type === 'passionflower') {
+        return floweringBranches(brush, type, width, height, x, y);
+    }
     if (type === 'dogRose' || type === 'cornflower') {
         return floweringCane(brush, type, width, height, x, y);
     }
