@@ -1,4 +1,5 @@
 import { artKey } from './art.js';
+import { grid } from './grid.js';
 
 const residents = new Set(['clown', 'butterfly', 'tang', 'parrot', 'longnose']);
 const visitors = new Set(['reefShark', 'leopardShark', 'dolphin', 'eagleRay', 'whaleShark', 'manta', 'turtle']);
@@ -48,55 +49,30 @@ function skin(species, x, y) {
         -swing * flex * Math.sin(phase), flex * (dolphin ? 0.022 : 0.095)];
 }
 
-// A continuous skin at either zoom. In WebGL a small fish needs only
-// 24 vertices. A ray has a finer mesh for the curved edge of each wing.
-function makeSkin(scene, rig, z) {
-    const { species, width, height, thumbnail } = rig;
-    const mesh = scene.add.mesh(0, 0, artKey(species)).setDepth(z);
-    mesh.setOrtho(mesh.width, mesh.height);
-    if (thumbnail) rig.details.push(close => {
-        mesh.setTexture(close ? artKey(species) : thumbnail, undefined, false, false);
-    });
-    mesh.ignoreDirtyCache = true;
-    mesh.hideCCW = false;
-    const points = [];
+// A school shares one grid. Each fish flexes the points as it draws
+// and Phaser copies them into its sprite batch.
+function webglSkin({ species, width, height }) {
     const large = visitors.has(species);
     const columns = large ? 18 : 7, rows = large ? 10 : 2;
-    for (let j = 0; j <= rows; j++) {
-        for (let i = 0; i <= columns; i++) {
-            const u = i / columns, v = j / rows;
-            const vertex = mesh.addVertex(0, 0, 0, u, v);
-            const n = points.length;
-            points.push({ vertex, u, v, weights: skin(species, u, v) });
-            if (!i || !j) continue;
-            const left = points[n - 1].vertex;
-            const above = points[n - columns - 1].vertex;
-            mesh.addFace(points[n - columns - 2].vertex, left, above);
-            mesh.addFace(above, left, vertex);
+    const { points, draw } = grid(columns, rows, (i, j) => {
+        const u = i / columns, v = j / rows;
+        const [a, b, d, e, f = 0] = skin(species, u, v);
+        return { u, v, x: 0, y: 0, a, b, d, e, f };
+    });
+    return (renderer, src, camera) => {
+        const s = Math.sin(src.beat), c = Math.cos(src.beat);
+        for (const p of points) {
+            p.x = width * (p.u - 0.5 + p.a * s + p.b * c + p.f * s * s);
+            p.y = height * (p.v - 0.5 + p.d * s + p.e * c);
         }
-    }
-    return (x, y, scaleX, scaleY, rotation, beat, alpha, depth) => {
-        mesh.setVisible(alpha > 0);
-        mesh.setActive(alpha > 0);
-        if (!alpha) return;
-        if (mesh.depth !== depth) mesh.setDepth(depth);
-        mesh.setPosition(x, y).setRotation(rotation).setScale(scaleX, scaleY).setAlpha(alpha);
-        const s = Math.sin(beat), c = Math.cos(beat);
-        for (const { vertex, u, v, weights } of points) {
-            const [a, b, d, e, f = 0] = weights;
-            vertex.x = width * (u - 0.5 + a * s + b * c + f * s * s);
-            vertex.y = height * (0.5 - v - d * s - e * c);
-        }
+        draw(renderer, src, camera);
     };
 }
 
 // A flexible skin for the Canvas renderer. Adjacent strips share their
 // endpoints. Let the broad fins of rays and the turtle sweep sideways,
 // and the tails of fish and dolphins swing up and down.
-function canvasSkin(scene, rig, z) {
-    const { species, width, height } = rig;
-    const image = scene.add.image(0, 0, artKey(species)).setDepth(z);
-    const source = image.texture.getSourceImage();
+function canvasSkin({ species, width, height }, source) {
     const across = rays.has(species) || species === 'turtle';
     const steps = visitors.has(species) ? 13 : residents.has(species) ? 7 : 5;
     const edge = across ? source.height : source.width;
@@ -106,7 +82,13 @@ function canvasSkin(scene, rig, z) {
         const v = across ? n / edge : 0.5;
         return { n, weights: skin(species, u, v), x: 0, y: 0 };
     });
-    image.renderCanvas = (renderer, src, camera) => {
+    return (renderer, src, camera) => {
+        const s = Math.sin(src.beat), c = Math.cos(src.beat);
+        for (const joint of joints) {
+            const [a, b, d, e, f = 0] = joint.weights;
+            joint.x = source.width * (a * s + b * c + f * s * s);
+            joint.y = source.height * (d * s + e * c);
+        }
         camera.addToRenderList(src);
         const ctx = renderer.currentContext;
         ctx.save();
@@ -114,7 +96,7 @@ function canvasSkin(scene, rig, z) {
         ctx.globalAlpha = src.alpha * camera.alpha;
         ctx.translate(src.x - camera.scrollX, src.y - camera.scrollY);
         ctx.rotate(src.rotation);
-        ctx.scale(src.scaleX, src.scaleY);
+        ctx.scale(src.scaleX * width / source.width, src.scaleY * height / source.height);
         ctx.translate(-source.width / 2, -source.height / 2);
         for (let i = 0; i < steps; i++) {
             const a = joints[i], b = joints[i + 1], d = b.n - a.n;
@@ -131,18 +113,25 @@ function canvasSkin(scene, rig, z) {
         }
         ctx.restore();
     };
-    return (x, y, scaleX, scaleY, rotation, beat, alpha, depth) => {
-        image.setVisible(alpha > 0);
-        if (!alpha) return;
-        if (image.depth !== depth) image.setDepth(depth);
-        image.setPosition(x, y).setRotation(rotation)
-            .setScale(scaleX * width / source.width, scaleY * height / source.height).setAlpha(alpha);
-        const s = Math.sin(beat), c = Math.cos(beat);
-        for (const joint of joints) {
-            const [a, b, d, e, f = 0] = joint.weights;
-            joint.x = source.width * (a * s + b * c + f * s * s);
-            joint.y = source.height * (d * s + e * c);
-        }
+}
+
+// Cull at render time. Panning, including while the game is still, can
+// change the view between updates. Keep simulation and guide hits live.
+function cull(image, skin) {
+    const visible = image.willRender;
+    image.willRender = camera => {
+        if (!visible.call(image, camera)) return false;
+        if (camera.rotation) return true;
+        const { x, y, right, bottom } = camera.worldView;
+        if (image.x >= x && image.x <= right && image.y >= y && image.y <= bottom) return true;
+        // Use the rig's own dimensions even as texture resolution changes.
+        // Allow for the maximum tail, wing and flipper strokes on each axis.
+        const w = Math.abs(image.scaleX) * (skin ? 0.65 * skin.width : image.width / 2);
+        const h = image.scaleY * (skin ? 0.77 * skin.height : image.height / 2);
+        const cos = Math.abs(Math.cos(image.rotation)), sin = Math.abs(Math.sin(image.rotation));
+        // Phaser rounds the view origin and dimensions to world pixels.
+        const dx = 2 + w * cos + h * sin, dy = 2 + w * sin + h * cos;
+        return image.x + dx >= x && image.x - dx <= right && image.y + dy >= y && image.y - dy <= bottom;
     };
 }
 
@@ -274,26 +263,31 @@ export function makeRig(scene, species, still = false) {
     const texture = scene.textures.addImage(key, sheet);
     for (const { name, left, top } of frames) texture.add(name, 0, left, top, w, h);
     rig.key = key;
+    rig.draw = mesh ? webglSkin(rig) : canvasSkin(rig, source);
     return rig;
 }
 
 export function swimmer(scene, rig, offset, z, bounds) {
     const { key, species, width, height, mesh } = rig;
+    const image = scene.add.image(0, 0, artKey(species)).setDepth(z);
+    cull(image, rig.still ? null : rig);
+    if (rig.thumbnail) rig.details.push(close => {
+        image.setTexture(close ? artKey(species) : rig.thumbnail);
+        if (rig.still && bounds.width) image.setDisplaySize(bounds.width, bounds.height);
+    });
     if (rig.still) {
-        const image = scene.add.image(0, 0, artKey(species)).setDepth(z);
-        if (rig.thumbnail) rig.details.push(close => {
-            image.setTexture(close ? artKey(species) : rig.thumbnail);
-            if (bounds.width) image.setDisplaySize(bounds.width, bounds.height);
-        });
         return (x, y, size, turn, pitch, beat, alpha) => {
             image.setPosition(offset + x, y).setDisplaySize(size, size * height / width).setFlipX(turn < 0)
                 .setRotation(pitch).setAlpha(alpha);
             Object.assign(bounds, { x, y, width: size, height: size * height / width, alpha });
         };
     }
-    const live = mesh ? makeSkin(scene, rig, z) : canvasSkin(scene, rig, z);
+    if (mesh) image.renderWebGL = rig.draw;
+    else image.renderCanvas = rig.draw;
     const first = scene.add.image(0, 0, key, 'turn0').setDepth(z);
     const second = scene.add.image(0, 0, key, 'turn0').setDepth(z);
+    cull(first);
+    cull(second);
     const breadth = bodyDepth(species);
     const diameter = c => Math.sqrt(c * c + breadth * breadth * (1 - c * c));
     const stages = Array.from({ length: turnFrames }, (_, i) => diameter(headingAt(i)));
@@ -326,7 +320,12 @@ export function swimmer(scene, rig, offset, z, bounds) {
             image.setFrame(name).setPosition(offset + x, y).setRotation(angle)
                 .setScale(sx / projected, sy).setAlpha(value);
         }
-        live(offset + x, y, sx, sy, angle, beat, step ? 0 : base, depth);
+        image.setVisible(!step && base > 0);
+        if (image.visible) {
+            if (image.depth !== depth) image.setDepth(depth);
+            image.beat = beat;
+            image.setPosition(offset + x, y).setRotation(angle).setScale(sx, sy).setAlpha(base);
+        }
         if (step) show(first, 'turn' + (step - 1), base, stages[step - 1]);
         else first.setVisible(false);
         if (stage && step < turnFrames) show(second, 'turn' + step, top, stages[step]);
