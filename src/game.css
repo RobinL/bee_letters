@@ -322,8 +322,21 @@ h2:after { transform: scaleX(-1); }
 #postcard h2:before, #postcard h2:after { display: none; }
 #postcard div { margin: 2em; text-align: center; }
 #postcard img { width: 100%; display: block; -webkit-touch-callout: default; user-select: auto; -webkit-user-select: auto; }
-@media (max-width: 930px) {
-    #play-bar:has(#picture:not([hidden])) #tip { display: none; }
+/* The portrait caption sits below the garden. On a landscape phone the
+   completed score makes room for the invitation to play with the ending. */
+@media (orientation: landscape) and (min-width: 520px) and (max-width: 960px) {
+    #play-bar:has(#again:not([hidden])) #score { display: flex; flex: 1; min-width: 0; }
+    #play-bar:has(#again:not([hidden])) :is(#count, #score img, #volume) { display: none; }
+    #play-bar:has(#again:not([hidden])) #tip {
+        display: block;
+        font-size: clamp(12px, 2.2vw, 15px);
+        line-height: 1.15;
+        text-align: center;
+        padding: 0 4px;
+    }
+}
+@media (orientation: portrait) and (max-width: 960px) {
+    #tip { display: none; }
 }
 @media (max-width: 430px) {
     #play-bar:has(#picture:not([hidden])) #back span { display: none; }

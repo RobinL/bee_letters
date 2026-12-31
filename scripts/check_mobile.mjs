@@ -1,0 +1,88 @@
+// Run after npm run build:next. Use an installed Playwright browser or
+// provide CHROMIUM_PATH. No test hooks are needed in the shipped game.
+import assert from 'node:assert/strict';
+import { chromium, devices } from 'playwright';
+import { preview } from 'vite';
+import { pictureTray } from '../src/roundMemory.js';
+import { playLayout } from '../src/playLayout.js';
+
+const round = {
+    letters: ['s', 'a', 't'], seed: 2028684706, ending: 'orchard',
+    opening: ['poppy', 'sunflower', 'anemone'], matches: []
+};
+const tray = pictureTray(round);
+function nextMatch() {
+    const { slot, key, targets } = tray.slots.values().next().value;
+    round.matches.push({ slot, key, letter: targets[0], style: 'daisy' });
+    tray.deal(slot);
+}
+while (tray.slots.size > 2) nextMatch();
+
+async function check(page, url) {
+    const errors = [];
+    page.on('pageerror', error => errors.push(error));
+    await page.route('https://www.googletagmanager.com/**', route => route.abort());
+    await page.goto(url);
+    await page.waitForSelector('#sounds button');
+    await page.evaluate(state => {
+        sessionStorage.setItem('bee-letters/round-v1:' + location.pathname, JSON.stringify(state));
+    }, round);
+
+    async function match() {
+        await page.reload();
+        await page.locator('#start.resume').tap();
+        await page.waitForSelector('#play-bar:not([hidden])');
+        const { width, height } = await page.locator('#board').boundingBox();
+        const layout = playLayout({ width, height });
+        const canvas = await page.locator('#board canvas').boundingBox();
+        const tap = ({ x, y }) => page.touchscreen.tap(
+            canvas.x + (x - layout.left) / layout.width * canvas.width,
+            canvas.y + y / layout.height * canvas.height);
+        const item = tray.slots.values().next().value;
+        await tap(layout.portrait ? layout.picture(item.slot) : item.lawn);
+        await tap(layout.flower(round.letters.indexOf(item.targets[0])));
+        nextMatch();
+        await page.waitForFunction(score => document.querySelector('#count').textContent === score,
+            round.matches.length + ' / ' + tray.total);
+    }
+
+    await match();
+    await page.setViewportSize({ width: 667, height: 320 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await match();
+    await page.waitForSelector('#picture:visible');
+    assert.match(await page.locator('#tip:visible').innerText(), /fruit/);
+    await page.locator('#picture').tap();
+    await page.waitForFunction(() => document.querySelector('#postcard img').naturalWidth === 1440);
+    await page.locator('#postcard button').tap();
+    await page.locator('#again').tap();
+    await page.waitForFunction(() => document.querySelector('#count').textContent.startsWith('0 /'));
+    await page.locator('#back').tap();
+    await page.locator('#start:not(.resume)').waitFor();
+    await page.locator('.tour-link').tap();
+    await page.waitForSelector('#stage[data-state=growing]');
+    await page.locator('#toggle').tap();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.waitForFunction(() => {
+        const stage = document.querySelector('#stage').getBoundingClientRect();
+        const canvas = document.querySelector('#stage canvas');
+        return stage.width <= 320 && Math.abs(canvas.getBoundingClientRect().width - stage.width) < 2 &&
+            canvas.getContext('2d').getImageData(10, 10, 1, 1).data[3];
+    });
+    assert.deepEqual(errors, []);
+}
+
+const server = await preview({ base: '/next/', preview: { host: '127.0.0.1', port: 0, open: false } });
+let browser;
+try {
+    browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+    const page = await browser.newPage({
+        ...devices['iPhone 13'], reducedMotion: 'reduce', serviceWorkers: 'block'
+    });
+    page.setDefaultTimeout(45000);
+    await check(page, server.resolvedUrls.local[0]);
+    console.log('Phone checks passed for touch, reload, rotation, postcard, replay and paused tour.');
+} finally {
+    await browser?.close();
+    await server.close();
+}

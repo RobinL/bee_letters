@@ -4,6 +4,8 @@
   "description": "A letter learning game for kids with bees and flowers",
   "type": "module",
   "scripts": {
+    "test": "node --test",
+    "test:phone": "node scripts/check_mobile.mjs",
     "dev": "vite",
     "build": "vite build",
     "build:next": "vite build --mode next",
@@ -18,6 +20,7 @@
   },
   "devDependencies": {
     "gh-pages": "^6.2.0",
+    "playwright": "^1.66.1",
     "vite": "npm:rolldown-vite@7.2.5",
     "vite-imagetools": "^9.0.2",
     "vite-plugin-pwa": "^0.21.2"

@@ -39,6 +39,8 @@ The garden belongs to one round. A new round starts bare with a new seed. The pl
 5. Check startup with a cold cache and an interrupted connection. Compare decoded image sizes and look for audio or textures left behind by repeated rounds.
 6. Play through all four endings and try their touch interactions. Build both routes, run the tests and repeat the original measurements.
 
+Run `npm test` for the deterministic checks. To exercise touch input in a browser, install Chromium once with `npx playwright install chromium` or set `CHROMIUM_PATH` to an installed executable. Run `npm run build:next`, then `npm run test:phone`. The test starts a local preview, deals the last two pictures of a round, checks the postcard and replay, and turns the paused tour upright.
+
 ## How the garden varies
 
 `planting.js` chooses one of eight plant mixes and independently plans the skyline and foreground. One to three crests set the height of the border. The leading flowers repeat in smaller sprays on either side, with a gap for the matched flower. Shade under the trees favours ferns, bluebells and fritillaries. Only the last reward uses the picture area.

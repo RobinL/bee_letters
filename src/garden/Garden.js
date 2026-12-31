@@ -221,8 +221,13 @@ export default class Garden {
     }
 
     animate(render, delay, duration) {
-        if (this.reducedMotion || this.instant) render(1);
-        else this.growing.push({ render, elapsed: -delay, duration, untilPaint: 0, ending: !!this.lawn });
+        if (this.reducedMotion || this.instant) {
+            render(1);
+            // A restored stem is already mature. Its next bud needn't
+            // wait for the original growing time all over again.
+            return this.time;
+        }
+        this.growing.push({ render, elapsed: -delay, duration, untilPaint: 0, ending: !!this.lawn });
         return this.time + delay + duration;
     }
 
