@@ -7,13 +7,26 @@ import { stamps } from './recordPaint.js';
 
 const art = key => ({ key, width: key.endsWith('potato') ? 93 : 42, height: 60 });
 
-function ediblePlots(seed) {
-    return planPatch(9, seed).plots.filter(p => !p.companion).map(plot => {
+function ediblePlots(seed, target) {
+    return planPatch(9, seed, target).plots.filter(p => !p.companion).map(plot => {
         const crop = makeCrop(plot, art);
         const rotation = plot.row || plot.support ? 0 : seed % 2 ? -0.057 : 0.064;
         return { plot, image: { rotation }, crop, points: pickingPoints(crop, art) };
     });
 }
+
+test('on a phone the soil either side of a narrow root picks that root', () => {
+    for (let seed = 0; seed < 40; seed++) {
+        const plants = ediblePlots(seed, 7);
+        for (const plant of plants.filter(p => p.crop.harvest.leaf)) {
+            const { x, y } = liftPoint(plant, plant.crop.harvest);
+            for (const side of [-1, 1]) {
+                const target = pickingTarget(plants, x + side * plant.plot.row.pitch * 0.4, y);
+                assert.equal(target?.plant, plant, plant.plot.species + ' in garden ' + seed);
+            }
+        }
+    }
+});
 
 test('a tap at every ripe centre in the breeze lifts that exact item from its painted position', () => {
     for (let seed = 0; seed < 40; seed++) {

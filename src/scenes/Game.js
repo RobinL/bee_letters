@@ -99,8 +99,13 @@ export default class Game extends Phaser.Scene {
         this.tray = pictureTray(this.round);
         const box = { width: board.clientWidth, height: board.clientHeight };
         const { width, height } = playLayout(box);
+        const { fit, paintScale } = surface(width, height, box);
+        if (map === 'patch') {
+            this.round.frontTarget = Landscape.frontTarget(GARDEN_WIDTH * fit, this.round.frontTarget);
+        }
         this.garden = new Landscape(this, SIDEBAR, this.tray.total, {
-            seed: this.round.seed, ending: this.round.ending, background, paintScale: surface(width, height, box).paintScale
+            seed: this.round.seed, ending: this.round.ending, background, paintScale,
+            frontTarget: this.round.frontTarget
         });
         prepareHalos(this.textures);
         this.paper = this.add.image(0, 0, 'flower_bg').setOrigin(0).setDepth(-1);

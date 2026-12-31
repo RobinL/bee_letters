@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import manifest from '../generated/letterManifest.json' with { type: 'json' };
 import { patchDeck, planPatch, greens, roots } from './layout.js';
-import { gardenRandom } from '../garden/planting.js';
+import { frontTarget } from './rows.js';
+import { GARDEN_WIDTH, gardenRandom } from '../garden/planting.js';
+import { playLayout } from '../playLayout.js';
+import { surface } from '../display.js';
 import { makeCrop } from './crops.js';
 import { alliums } from './kitchen.js';
 import { orchardKinds } from './orchard.js';
@@ -66,10 +69,10 @@ test('each dozen rounds pairs every plan with every setting and prioritises undi
     }
 });
 
-test('every sound combination has a sowing or a harvest on every answer', () => {
+for (const target of [7, 12]) test(`every answer sows or ripens a crop with a target of ${target} front plants`, () => {
     for (const total of sizes) {
         for (const seed of seeds) {
-            const { plots, answers } = planPatch(total, seed);
+            const { plots, answers } = planPatch(total, seed, target);
             assert.equal(answers.length, total);
             const age = new Map();
             for (const steps of answers) {
@@ -99,7 +102,7 @@ test('seeds reproduce both the beds and timing while varying the layout between 
         assert.deepEqual(plan, planPatch(23, seed));
         const crops = plan.plots.filter(p => !p.companion);
         const kinds = new Set(crops.map(p => p.species));
-        assert.ok(crops.length >= 25 && crops.length <= 32);
+        assert.equal(crops.filter(p => !p.row).length, 12);
         assert.ok(kinds.size >= 15);
         assert.ok(orchardKinds.some(s => kinds.has(s)));
         assert.ok(berryKinds.some(s => kinds.has(s)));
@@ -128,28 +131,91 @@ test('seeds reproduce both the beds and timing while varying the layout between 
     }
 });
 
-test('the same beds fit both round lengths and spacing adjusts to the crop', () => {
+test('planting uses the visible garden width and stays fixed for a saved round', () => {
+    function target(width, height, dpr, saved) {
+        const box = { width, height };
+        const layout = playLayout(box);
+        const { fit } = surface(layout.width, layout.height, box, dpr);
+        return frontTarget(GARDEN_WIDTH * fit, saved);
+    }
+    const phone = target(390, 791, 3);
+    const landscape = target(844, 345, 2);
+    const tablet = target(768, 976, 2);
+    const desktop = target(1920, 1030, 1);
+    assert.ok(phone < landscape && landscape < tablet && tablet < desktop);
+    assert.equal(target(390, 791, 1), phone);
+    assert.equal(target(1920, 345, 1), landscape);
+    assert.equal(target(844, 345, 2, phone), phone);
+    for (const invalid of [0, -1, 9.5, '12', 1000]) assert.equal(target(390, 791, 3, invalid), phone);
+});
+
+test('a small garden loses repeats but keeps all varieties, the first root and all five picture slots', () => {
     for (const seed of seeds) {
-        const quick = planPatch(9, seed), full = planPatch(35, seed);
-        const layout = p => p.plots.map(({ start, end, ...bed }) => bed);
-        assert.deepEqual(layout(quick), layout(full));
-        assert.deepEqual(quick.slots, full.slots);
-        assert.ok(quick.rows.length >= 5 && quick.rows.length <= 7);
-        let left = 222;
-        for (const row of quick.rows) {
-            const plants = quick.plots.filter(p => p.row === row);
-            assert.equal(plants.length, row.count);
-            assert.ok(row.count >= 2);
-            assert.ok(Math.abs(row.x - row.width * row.count / 2 - left) < 1e-6);
-            if (row.species === 'potato') assert.ok(row.width >= 88 && row.width <= 102);
-            else assert.ok(greens.includes(row.species) ? row.width >= 71 : row.width <= 61);
-            for (const p of plants) {
-                assert.equal(p.cultivar, row.cultivar);
-                assert.equal(p.start, plants[0].start);
-            }
-            left += row.width * row.count;
+        const small = planPatch(9, seed, 7);
+        const crops = p => p.rows.map(r => [r.species, r.cultivar]);
+        let previous = 0;
+        for (let target = 7; target <= 12; target++) {
+            const plan = planPatch(9, seed, target);
+            assert.deepEqual(crops(plan), crops(small));
+            assert.deepEqual(plan.slots, small.slots);
+            assert.equal(plan.setting, small.setting);
+            assert.ok(plan.rows.find(r => roots.includes(r.species)).count >= 2);
+            const count = plan.plots.filter(p => p.row).length;
+            assert.ok(count >= previous);
+            if (target === 7) assert.ok(count >= 7 && count <= 8);
+            if (target === 12) assert.ok(count >= 10 && count <= 12);
+            previous = count;
         }
-        assert.ok(Math.abs(left - 1122) < 1e-6);
+    }
+});
+
+test('the front bed fills the same soil in both round lengths and leaves clear gaps between crops', () => {
+    for (const seed of seeds) {
+        for (const target of [7, 10, 12]) {
+            const quick = planPatch(9, seed, target), full = planPatch(35, seed, target);
+            const layout = p => p.plots.map(({ start, end, ...bed }) => bed);
+            assert.deepEqual(layout(quick), layout(full));
+            assert.deepEqual(quick.slots, full.slots);
+            assert.ok(quick.rows.length >= 5 && quick.rows.length <= 7);
+            let left = 240, previous;
+            for (const row of quick.rows) {
+                const plants = quick.plots.filter(p => p.row === row);
+                assert.equal(plants.length, row.count);
+                assert.ok(row.count >= 1);
+                assert.ok(Math.abs(row.x - row.pitch * row.count / 2 - left) < 1e-6);
+                if (row.species === 'potato') assert.ok(row.width >= 88 && row.width <= 104);
+                else assert.ok(greens.includes(row.species) ? row.width >= 71 : row.width <= 68);
+                for (const p of plants) {
+                    assert.equal(p.cultivar, row.cultivar);
+                    assert.equal(p.start, plants[0].start);
+                    if (previous) {
+                        const gap = p.x - previous.x - (p.width + previous.width) / 2;
+                        assert.ok(gap >= (previous.row === row ? 11 : 21));
+                    }
+                    previous = p;
+                }
+                left += row.pitch * row.count + 10;
+            }
+            assert.ok(Math.abs(left - 10 - 1104) < 1e-6);
+        }
+    }
+});
+
+test('each root keeps its leaf tips inside its own planting space', () => {
+    const art = key => ({ key, width: 55, height: 68 });
+    for (const seed of seeds) {
+        for (const target of [7, 10, 12]) {
+            const { plots } = planPatch(9, seed, target);
+            for (const plot of plots.filter(p => roots.includes(p.species))) {
+                const leaves = stamps(makeCrop(plot, art), 1).filter(p => p.key.endsWith('-leaf'));
+                assert.ok(leaves.length);
+                for (const leaf of leaves) {
+                    // Project both ends of the midrib, including the leaf's rotation.
+                    const reach = Math.abs(leaf.x) + Math.abs(Math.sin(leaf.angle)) * leaf.height / 2;
+                    assert.ok(reach < plot.row.pitch / 2, plot.species + ' in garden ' + seed);
+                }
+            }
+        }
     }
 });
 

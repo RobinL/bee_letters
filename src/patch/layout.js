@@ -141,14 +141,19 @@ function borders(add, palette, rows, { choose, range }, setting) {
     const dill = choose(rows.filter(row => ['broccoli', 'cauliflower', 'cabbage', 'purple', 'lettuce', 'chard'].includes(row.species)));
     const basil = choose(rows.filter(row => row !== dill));
     for (const row of rows) {
-        const { x, width, count } = row;
-        const herb = row === dill ? 'dill' : row === basil ? 'basil' : accents();
-        add(herb, x - width * count * 0.45, 646, 83, range(herb === 'dill' ? 104 : 83, 119), { companion: true });
-        drift(x, 651, width * count + 18, range(36, 61), choose(palette.herbs));
+        // Frame the vegetables with low, broken clumps. Tall herbs grow
+        // only between groups, leaving the outline of each crown visible.
+        const span = row.pitch * row.count;
+        const edge = row.x - span / 2;
+        if (row === dill || row === basil) {
+            add(row === dill ? 'dill' : 'basil', edge, 626, 62, range(70, 90), { companion: true });
+        } else {
+            drift(edge, 638, range(58, 85), range(22, 35), choose(palette.herbs));
+        }
     }
 }
 
-function beds(seed) {
+function beds(seed, target) {
     const plots = [];
     const plantSeed = gardenRandom(seed ^ 0x517cc1b7);
     function add(species, x, y, width, height, options = {}) {
@@ -165,7 +170,7 @@ function beds(seed) {
         add(species, x, range(690, 704), 282, range(122, 154), { cultivar, depthY: 662 });
     }
     const front = choices(seed ^ 0x782df24a);
-    const rows = rowsFor(front, palette);
+    const rows = rowsFor(front, palette, target);
     for (const row of rows) plantRow(row, add, front);
     return { plots, rows, palette, add };
 }
@@ -253,8 +258,8 @@ function pictures({ choose, shuffle, range }) {
     }));
 }
 
-export function planPatch(total, seed) {
-    const { plots, rows, palette, add } = beds(seed);
+export function planPatch(total, seed, target) {
+    const { plots, rows, palette, add } = beds(seed, target);
     borders(add, palette, rows, choices(seed ^ 0xc340b238), settingFor(seed));
     const slots = pictures(choices(seed ^ 0x39636deb));
     const answers = schedule(plots, total, choices(seed ^ 0xb018b42c));

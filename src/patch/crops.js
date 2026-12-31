@@ -77,11 +77,16 @@ function taproot(plot, brush, art) {
         ctx.restore();
     });
     const angles = long ? [-0.54, 0.52, 0.02, -0.26, 0.33] : [-0.9, 0.88, -0.06, -0.5, 0.38];
+    // On a close planting the fronds grow more upright. Keep their
+    // length and the shape of the storage root independent of the fan.
+    const spread = height * (long ? 1 : 1.15);
+    const fan = plot.row ? Math.min(1, (plot.row.pitch - 10) / spread) : 1;
     angles.forEach((a, i) => {
-        const angle = a + brush.range(-0.1, 0.1);
-        const h = height * (1 - Math.abs(angle) * 0.39) * brush.range(0.84, 1);
+        const tilt = a + brush.range(-0.1, 0.1);
+        const angle = tilt * fan;
+        const h = height * (1 - Math.abs(tilt) * 0.39) * brush.range(0.84, 1);
         const p = { x: 0, y: 2, at: 0.17 + i * 0.083 };
-        brush.stamp(species + '-leaf', p, h, { width: h * (carrot ? 0.47 : 0.56),
+        brush.stamp(species + '-leaf', p, h, { width: h * (carrot ? 0.47 : 0.56) * (0.3 + 0.7 * fan),
             angle, unfold: angle * 0.9, folded: true, duration: 0.34 });
     });
     return {
@@ -108,7 +113,7 @@ function rosette({ species, height, width }, brush, art) {
         if (i === 4) brush.pivot({ x: 0, y: 0 }, length);
         const rank = i / (count - 1);
         const tilt = (i % 2 ? -side : side) * (1.34 - rank * 1.25) + range(-0.12, 0.12);
-        const h = Math.min(height * range(0.53, 0.76), width * (0.58 + rank * 0.36));
+        const h = Math.min(height * range(0.53, 0.76), width * (0.53 + rank * 0.41));
         stamp(species + '-leaf', { x: 0, y: -4 * rank, at: 0.14 + rank * 0.43 }, h,
             { angle: tilt, unfold: tilt * 0.84, width: h * 0.74, duration: 0.31, folded: true });
     }

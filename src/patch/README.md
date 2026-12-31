@@ -42,7 +42,13 @@ The original greenhouse, the rose-covered potting shed and the seaside boathouse
 | Summer | Tall sweetcorn and climbing plants rise above pumpkins and watermelons. |
 | Allotment | Look for purple carrots if carrots were planted. Two different squash or melon vines share the front corners. |
 
-`planPatch(total, seed)` takes the number of distinct pictures and an unsigned 32-bit seed. It lays out the supports, pots, crops and flowering herbs. The five picture positions leave space for the largest toys. In `rows.js`, five to seven groups share the front bed according to the spread of each mature crop. The plan is the same for either game length.
+`planPatch(total, seed, frontTarget)` takes the number of distinct pictures, an unsigned 32-bit seed and an optional target for the number of foreground plants. The same seed gives the same five to seven front varieties, setting and picture positions on every screen. The two round lengths use the same beds.
+
+### Foreground spacing
+
+1. At the start of a round, measure the fitted garden in CSS pixels, excluding the letter column and any unused space. Use the saved target when resuming. Rotation, zoom and a second sowing keep the current beds in place. **Play again** measures the garden afresh.
+2. Give each variety one space and plant a second copy of the root used for the picking demonstration. Fill the shortest groups first, as far as the mature plants will fit. A typical portrait phone gets 7–8 plants, a tablet about 10 and a wide desktop 11–12.
+3. Divide the remaining soil between the plants. In `rows.js`, `pitch` is the distance between planting centres within a group. The separate `width` limits the size of the painting. A tap slightly beside a narrow carrot can use the extra soil, while a direct hit on another ripe vegetable still takes priority.
 
 `calendar.js` keeps neighbours together where possible. Early answers start crops and later ones bring at least one to maturity. Each plant's timeline takes account of when it went in and how quickly its crop develops. Perennial fruit trees start with dormant branches. Potatoes start from a seed tuber, and berries arrive as young plants.
 
@@ -63,6 +69,6 @@ This is an illustrated sequence, with sizes, spacing and timing adjusted for a c
 
 ## Checking a change
 
-Run `node --test src/patch/*.test.js` for the patch alone. The tests follow the canvas transforms to compare each ripe fruit with the location used for tapping and lifting. They also check growth, pruning and harvest across different seeds. After a production build, `npm run test:phone` resumes an almost finished patch, makes the final match, gathers the crop, opens the packets from the close view, steps the magnifier and starts another harvest.
+Run `node --test src/patch/*.test.js` for the patch alone. The tests follow the canvas transforms to compare each ripe fruit with the location used for tapping and lifting. They also check growth, spacing, pruning and harvest across different seeds. After a production build, `npm run test:phone` resumes an almost finished patch, makes the final match, gathers the crop, opens the packets from the close view, steps the magnifier and starts another harvest.
 
 See the [painting prompts](../assets/images/patch/prompts.md) for the original reference and sprite sheets.

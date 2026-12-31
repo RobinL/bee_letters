@@ -4,6 +4,7 @@ import { copyBloom } from '../garden/plants.js';
 import { gardenRandom } from '../garden/planting.js';
 import { dugHole, finishBeds, paintSoil, rowMarker, shade } from './bed.js';
 import { patchDeck, planPatch, roots } from './layout.js';
+import { frontTarget } from './rows.js';
 import { alliums } from './kitchen.js';
 import { soilLife } from './soilLife.js';
 import { makeCrop } from './crops.js';
@@ -20,10 +21,11 @@ import { createPackets } from './packets.js';
 
 export default class VegetablePatch extends Landscape {
     static seedDeck = patchDeck;
+    static frontTarget = frontTarget;
 
     constructor(scene, offsetX, total, options) {
         super(scene, offsetX, options);
-        this.plan = planPatch(total, this.seed);
+        this.plan = planPatch(total, this.seed, options.frontTarget);
         this.plants = new Map();
         this.art = patchArt(scene.textures);
         if (!this.reducedMotion) {

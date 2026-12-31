@@ -28,6 +28,9 @@ export function pickingTarget(plants, x, y, review = false) {
         // Accept leaves above a root, and a tap on the rest of the stem
         // when a small hand misses. A hit on a fruit always takes priority.
         const stem = Math.hypot(u, Math.max(0, v, -plot.height - v));
+        // On a phone most of a vegetable's patch of soil is tappable,
+        // even when the root itself is only a few pixels wide.
+        const reach = Math.max(38, plot.row ? plot.row.pitch * 0.48 : plot.width * 0.43);
         for (const { item, width } of points) {
             if (!review && picked?.has(item)) continue;
             const dx = u - item.x, dy = v - item.y;
@@ -35,7 +38,7 @@ export function pickingTarget(plants, x, y, review = false) {
             const hit = Math.hypot((dx * a + dy * b) / (width / 2 + 7),
                 (dy * a - dx * b) / (item.height / 2 + 7));
             const distance = Math.hypot(dx, dy);
-            if (hit > 1 && Math.min(stem, distance) > Math.max(38, plot.width * 0.43)) continue;
+            if (hit > 1 && Math.min(stem, distance) > reach) continue;
             const score = hit <= 1 ? hit : 2 + Math.min(distance, stem + distance * 0.18);
             if (score < best) {
                 best = score;
