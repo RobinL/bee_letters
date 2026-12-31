@@ -1,4 +1,4 @@
-import { painting, releasePainting } from '../garden/painting.js';
+import { guestPainting } from './guestPainting.js';
 import { randomStream } from './random.js';
 
 // Four pairs. Start at the back so the near arms and their two rows of
@@ -143,7 +143,7 @@ function eye(ctx, tones, side, gaze, blink) {
 
 export function painter(seed) {
     const warm = skin(seed, rust), cool = skin(seed, lilac);
-    return (ctx, time, pulse, drift, colour, blink = 0) => {
+    function draw(ctx, time, pulse, drift, colour, blink = 0) {
         const tones = rust.map((base, i) => {
             const a = parseInt(base.slice(1), 16), b = parseInt(lilac[i].slice(1), 16);
             const mix = bit => Math.round((a >> bit & 255) * (1 - colour) + (b >> bit & 255) * colour);
@@ -164,7 +164,11 @@ export function painter(seed) {
         ctx.restore();
         for (const side of [-1, 1]) eye(ctx, tones, side, drift, blink);
         ctx.restore();
+    }
+    draw.destroy = () => {
+        for (const canvas of [warm, cool]) canvas.width = canvas.height = 1;
     };
+    return draw;
 }
 
 export function octopusPath(t, channel, direction) {
@@ -182,57 +186,37 @@ export function octopusPath(t, channel, direction) {
 
 export function octopus(scene, offsetX, seed, channel, direction, still) {
     const draw = painter(seed);
-    const key = 'reef-octopus';
-    const base = painting(scene.textures, key, 352, 288, 1);
-    const body = scene.add.image(offsetX, 0, key).setDepth(-2);
-    let time = still ? 0.71 : 0, until = 0, high, colour = 0, flash = 0;
-    function paint(frame, pose) {
-        const ctx = frame.context;
-        ctx.clearRect(0, 0, 352, 288);
-        ctx.save();
-        ctx.translate(176, 144);
+    let time = still ? 0.71 : 0, pose, colour = 0, flash = 0;
+    const body = guestPainting(scene, 'reef-octopus', 352, 288, ctx => {
         const blink = still ? 0 : clamp(1 - Math.abs(time % 6.5 - 5.2) * 8);
         draw(ctx, time, pose.pulse, pose.drift, colour, blink);
-        ctx.restore();
-        frame.refresh();
+    });
+    function startle() {
+        if (!still) flash = 1;
     }
     return {
         key: 'octopus', width: 278, height: 213,
+        startle, detail: body.detail,
         portrait(ctx) {
             ctx.translate(180, 100);
             ctx.scale(0.95, 0.95);
             draw(ctx, 1.4, 0, 0, 0.16);
         },
-        detail(close) {
-            if (!!high === close) return;
-            if (close) high = painting(scene.textures, key + '-fine', 352, 288, 2);
-            body.setTexture(high && close ? high.key : key).setScale(close ? 0.5 : 1);
-            if (!close) {
-                releasePainting(scene.textures, high.key);
-                high = null;
-            }
-            until = 0;
-            this.swim(0);
-        },
         swim(dt, pointer) {
-            time += dt;
-            const pose = octopusPath(time, channel, direction);
+            if (!still) time += dt;
+            pose = octopusPath(time, channel, direction);
             this.x = pose.x;
             this.y = pose.y;
             this.alpha = still ? 1 : clamp(time * 1.6);
-            body.setPosition(offsetX + this.x, this.y).setAlpha(this.alpha);
-            if (pointer && Math.hypot(pointer.x - this.x, pointer.y - this.y) < 99) flash = 1;
+            body.move(time, offsetX + this.x, this.y, this.alpha);
+            if (still) return;
+            if (pointer && Math.hypot(pointer.x - this.x, pointer.y - this.y) < 99) startle();
             flash = Math.max(0, flash - dt * 0.52);
             colour += (Math.max(flash, pose.colour) - colour) * (1 - Math.exp(-dt * 3.9));
-            until -= dt;
-            if (until <= 0) {
-                paint(high ?? base, pose);
-                until = 1 / 24;
-            }
         },
         destroy() {
-            releasePainting(scene.textures, key);
-            if (high) releasePainting(scene.textures, high.key);
+            draw.destroy();
+            body.destroy();
         }
     };
 }
