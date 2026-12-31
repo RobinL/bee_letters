@@ -5,7 +5,6 @@ import Garden from '../garden/Garden.js';
 import { copyBloom } from '../garden/plants.js';
 import { ENDINGS, GARDEN_HEIGHT, GARDEN_WIDTH, gardenRandom } from '../garden/planting.js';
 import { ENDING_TIME } from '../garden/endings.js';
-import { illustrate } from './thumbnails.js';
 import { fitCamera, surface, watchSize } from '../display.js';
 import { painting, releasePainting } from '../garden/painting.js';
 import { explore, prompts } from '../garden/explore.js';
@@ -25,6 +24,12 @@ const option = url.searchParams.get('ending');
 const seed = url.searchParams.get('seed');
 const newSeed = () => Math.floor(Math.random() * 4294967296);
 const total = 30, interval = 175, borderSpeed = 4, finaleSpeed = 1.35;
+
+// The tour is also a direct entry point. A relative URL registers the
+// same worker as the game on either of the supported installation paths.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.register('../sw.js').catch(() => {});
+}
 
 function indicatePause(paused) {
     toggle.title = paused ? 'Resume' : 'Pause';
@@ -71,12 +76,6 @@ class Tour extends Phaser.Scene {
         if (!loading.hidden) {
             loading.hidden = true;
             document.querySelectorAll('button').forEach(button => button.disabled = false);
-            const queue = [...buttons];
-            const next = () => {
-                illustrate(queue.shift(), this.textures);
-                if (queue.length) requestAnimationFrame(next);
-            };
-            requestAnimationFrame(next);
             for (const button of buttons) {
                 button.onclick = () => this.select(button.dataset.chapter);
             }
@@ -117,7 +116,9 @@ class Tour extends Phaser.Scene {
             this.size = surface(GARDEN_WIDTH, GARDEN_HEIGHT, box);
             restore();
             this.explorer.resize();
-            this.redraw();
+            // Resizing clears a canvas. Repaint the still frame before
+            // WebKit composites this orientation.
+            if (this.paused) this.game.loop.tick();
         });
         this.garden = new Garden(this, 0, total, { seed, ending, paintScale: this.size.paintScale });
         this.events.once('shutdown', () => this.garden.destroy());

@@ -82,6 +82,8 @@ Each plant records the centres of its flowers in local coordinates. As each patc
 
 ## Garden tour
 
+The five chapter illustrations are small WebP renders in `src/assets/images/garden/plates/`. The tree, orchard and mill use seed 42. Keeping these pictures separate lets the first plants start growing without constructing a second copy of every procedural ending for the buttons.
+
 Open `/bee_letters/demo/` on the development server or `/bee_letters/next/demo/` in a next build. The tour grows thirty matches at speed and plays each ending on the same garden. Select any illustration to replay just that stage. **Ending only** hides the surrounding beds and their insects without resetting the animation. **Play all** starts again with the same seed and **New garden** rolls a fresh seed.
 
 For a repeatable comparison, try `demo/?seed=2028684706&ending=blossom` and switch between the four illustrations. The optional `ending` parameter also accepts `borders` to leave the lawn clear. The tour shares the garden assets with the game and skips the music, recordings and letter pictures. With reduced motion enabled, it opens a still garden and each stage appears fully grown.
