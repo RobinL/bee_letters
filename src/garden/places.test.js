@@ -4,6 +4,12 @@ import { gardenDeck, places, placeFor, seedIn } from './places.js';
 import { gardenRandom, planGarden } from './planting.js';
 import { cropFor } from './finales/fruitTrees.js';
 
+test('saved gardens retain their setting and retired landscapes map to playable alternatives', () => {
+    assert.deepEqual(places.map(p => p.id), ['downs', 'coast', 'woodland', 'valley']);
+    assert.deepEqual(Array.from({ length: 6 }, (_, i) => placeFor(753360 + i).id),
+        ['downs', 'coast', 'coast', 'woodland', 'valley', 'woodland']);
+});
+
 test('each landscape has a portable unsigned seed, including the first and last possible draws', () => {
     for (const place of places) {
         for (const random of [() => 0, () => 1 - Number.EPSILON, gardenRandom(3)]) {
@@ -43,7 +49,6 @@ test('each horizon has daylight between mature crowns, clear of the bough and of
             const sides = patches.filter(p => p.kind === 'ornament');
             assert.equal(sides.length, 2);
             assert.notEqual(sides[0].species, sides[1].species);
-            if (place.light === 'dusk') assert.ok(sides.some(p => p.species === 'lantern'));
             for (const p of sides) {
                 ornaments.add(p.species);
                 assert.ok(place.ornaments.includes(p.species));
@@ -60,5 +65,5 @@ test('each horizon has daylight between mature crowns, clear of the bough and of
         }
         assert.ok(crops.size >= 2);
     }
-    assert.deepEqual(ornaments, new Set(['rockery', 'hive', 'barrow', 'wateringCan', 'toadstool', 'lantern', 'birdbath']));
+    assert.deepEqual(ornaments, new Set(['rockery', 'hive', 'barrow', 'wateringCan', 'toadstool', 'birdbath']));
 });

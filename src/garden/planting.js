@@ -294,7 +294,7 @@ export function planGarden(total, seed, ending) {
     // A sweeping crest, paired mounds or a scalloped border. Each crest
     // has a dominant species, repeated in shorter sprays on its shoulders.
     const peaks = pick(habitat.peaks);
-    const airy = habitat.id === 'coast' || habitat.id === 'alps';
+    const airy = habitat.id === 'coast';
     const shoulder = range(airy ? 77 : 96, airy ? 113 : 136);
     const mounds = divide(80, 1030, peaks, range).map(({ x, width }, i) => ({
         x: x + width * range(-0.31, 0.31),
@@ -337,9 +337,6 @@ export function planGarden(total, seed, ending) {
     // a clearing on the lawn-facing edge away from the hive and mushrooms.
     const guestLeft = random() < 0.5;
     const ornaments = shuffle(habitat.ornaments, random);
-    if (habitat.id === 'dusk' && !ornaments.slice(0, 2).includes('lantern')) {
-        ornaments[pick([0, 1])] = 'lantern';
-    }
     for (const left of [true, false]) {
         const ys = left ? [352, 425, 501, 583, 667] : [497, 552, 599];
         const special = left === guestLeft ? (left ? 1 : 2) : Math.floor(range(1, ys.length - 1));

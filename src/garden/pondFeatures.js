@@ -137,7 +137,7 @@ function bridge(b) {
 }
 
 // A small painted wooden shelter sits on piles with a slatted duck ramp.
-function duckhouse(b, light) {
+function duckhouse(b) {
     const { ctx, pick, wash, ink, line, oval, ripple, stamp, range } = b;
     const [tile, shade, gleam] = pick([
         ['#c25737', '#85362c', '#ffb66b'], ['#548480', '#305c60', '#99b6a1'], ['#859743', '#4c652e', '#dde48a']
@@ -160,16 +160,7 @@ function duckhouse(b, light) {
     }
     ink('M-24 -12L-24 -33A14 14 0 0 1 4 -33L4 -12Z', wash(-44, -12, '#2e211a', '#775137'), timber, 3);
     ink('M-27 -13L-27 -33A17 17 0 0 1 7 -33L7 -13', null, '#fff4ce', 3.3);
-    if (light === 'dusk') {
-        const lamp = ctx.createRadialGradient(-10, -60, 2, -10, -60, 20);
-        lamp.addColorStop(0, '#fff08a');
-        lamp.addColorStop(1, '#ffae3100');
-        oval(-10, -60, 20, 20, lamp);
-        oval(-10, -60, 6, 6, '#fff6ad', '#975528');
-        oval(-11, -62, 2.7, 2.1, '#fffde2');
-    } else {
-        oval(-10, -60, 6, 6, '#553e2b', '#ffefb7');
-    }
+    oval(-10, -60, 6, 6, '#553e2b', '#ffefb7');
     for (let i = 0; i < 14; i++) {
         const x = range(-25, 1);
         line(x, -13, x + range(-4, 7), range(-14, -18), i % 2 ? straw : '#dd9733');
@@ -310,7 +301,7 @@ export function pondFeature(brush, habitat) {
     ctx.save();
     ctx.translate(anchor, y);
     ctx.scale(-side, 1);
-    const perch = features[kind](brush, habitat.reflection?.light);
+    const perch = features[kind](brush);
     if (visitor === 'kingfisher') kingfisher(brush, perch.x, perch.y);
     else if (kind === 'marsh') brush.stamp('snail', 24, -16, 23, 14);
     ctx.restore();

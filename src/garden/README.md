@@ -41,7 +41,7 @@ The garden belongs to one round. A new round starts bare with a new seed. The pl
 
 Run `npm test` for the deterministic checks. To exercise touch input in a browser, install Chromium once with `npx playwright install chromium` or set `CHROMIUM_PATH` to an installed executable. Run `npm run build:next`, then `npm run test:phone`. The test starts a local preview, deals the last two pictures of a round, checks the postcard and replay, and turns the paused tour upright.
 
-## Plan for the six landscapes
+## Plan for the four landscapes
 
 1. Draw a seeded view beyond the painted fence, then check the unplanted garden. The shed, feeder and fence posts must keep their exact positions.
 2. Vary the borders with the setting. Check every place with multiple seeds and with short and long rounds. Confirm that opening a different ending leaves the earlier planting alone.
@@ -52,11 +52,11 @@ Run `npm test` for the deterministic checks. To exercise touch input in a browse
 
 ## How the garden varies
 
-`places.js` deals six settings in a shuffled order, independent of the ending. Rolling hills, Lighthouse bay, Alpine lake, Woodland glade, Lavender valley and Firefly meadow each have their own light, planting preferences, wildlife and ornaments. The seed identifies the setting, so a saved game needs no additional fields.
+`places.js` deals four settings in a shuffled order, independent of the ending. Rolling hills, Lighthouse bay, Woodland glade and Lavender valley each have their own light, planting preferences, wildlife and ornaments. The seed identifies the setting, so a saved game needs no additional fields.
 
 `planting.js` chooses a compatible plant mix and reserves a view through the mature crowns for a distant landmark. One to four crests set the height of the border. The leading flowers repeat in smaller sprays on either side, with a gap for the matched flower. Shade under the trees favours ferns, bluebells and fritillaries. Only the last reward uses the picture area.
 
-The scenery modules paint the skyline, reflections in the distance, shed and fence on one canvas per round. The upper edge follows the posts and roof of the original picture. A separate clock moves the balloon, gulls or fireflies. In the meadow at dusk, a tap gathers nearby fireflies in a brief spiral.
+The scenery modules paint the skyline, reflections in the distance, shed and fence on one canvas per round. The upper edge follows the posts and roof of the original picture. A separate clock moves the balloon or gulls.
 
 The first match starts a vine alongside the matched flower. Over the first fifth of a round, three or four morning glory, jasmine and nasturtium plants climb the posts on both sides of the shed. The planner scores posts by the space between mature crowns and limits each pair of runners to its share of the fence. In `creepers.js` the leader twists up the post, forks along the boards and sends down trailing shoots. Only the loose ends move in the breeze.
 
@@ -93,7 +93,7 @@ The first correct answer opens the feeder. One bird visits at a time. Each of th
 
 Birds sometimes stop at a birdbath for a drink. A cat joins the window box and pots at the shed. Its coat, eyes and collar come from the planting seed. Tap it to see it bat a dandelion seed into the air.
 
-The ladybird walks across a bloom and the dragonfly patrols the pond. Swallowtails and marbled whites join the daytime pollinators. At dusk look for garden tiger, silver Y and elephant hawk-moths. `insectArt.js` paints the bodies, wings and feeding parts. `insects.js` animates them separately so a moth can hover at a flower while a butterfly rests and slowly opens its wings.
+The ladybird walks across a bloom and the dragonfly patrols the pond. Swallowtails and marbled whites join the daytime pollinators. In Lavender valley look for garden tiger, silver Y and elephant hawk-moths. `insectArt.js` paints the bodies, wings and feeding parts. `insects.js` animates them separately so a moth can hover at a flower while a butterfly rests and slowly opens its wings.
 
 Each plant records the centres of its flowers in local coordinates. As each branch finishes growing, `wildlife.js` adds those flowers to the list of landing sites. `foraging.js` favours fresh blooms and follows the moving stem and its parent clump while an insect feeds. Tap a flower in the tour or a finished game to call a pollinator to that spot.
 
@@ -103,7 +103,7 @@ The five chapter illustrations are small WebP renders in `src/assets/images/gard
 
 Open `/bee_letters/demo/` on the development server or `/bee_letters/next/demo/` in a next build. The tour grows thirty matches at speed and plays each ending on the same garden. Select any illustration to replay just that stage. **Ending only** hides the surrounding beds and their insects without resetting the animation. **Play all** starts again with the same seed and **New garden** rolls a fresh seed.
 
-Select the landscape name to visit a particular place. Tap an ending again to cycle through its designs while keeping the beds in place. The address records the garden, selected chapter and any explicit design. For example, try `demo/?seed=753365&ending=pond&variant=bridge`. The optional `ending` parameter also accepts `borders` to leave the lawn clear. The tour shares the garden assets with the game and skips the music, recordings and letter pictures. With reduced motion enabled, it opens a still garden and each stage appears fully grown.
+Select the landscape name to visit a particular place. Tap an ending again to cycle through its designs while keeping the beds in place. The address records the garden, selected chapter and any explicit design. For example, try `demo/?seed=753367&ending=pond&variant=bridge`. The optional `ending` parameter also accepts `borders` to leave the lawn clear. The tour shares the garden assets with the game and skips the music, recordings and letter pictures. With reduced motion enabled, it opens a still garden and each stage appears fully grown.
 
 ## Preview deployment
 

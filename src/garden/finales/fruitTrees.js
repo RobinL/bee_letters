@@ -11,10 +11,8 @@ const varieties = {
 
 const crops = {
     day: ['orchard', 'cider', 'stone'],
-    dusk: ['stone', 'orchard', 'cider'],
     shade: ['cider', 'orchard'],
     sea: ['grove', 'orchard', 'stone'],
-    mist: ['stone', 'cider', 'orchard'],
     gold: ['grove', 'stone', 'grove', 'orchard']
 };
 

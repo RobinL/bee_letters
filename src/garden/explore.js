@@ -82,7 +82,6 @@ export function explore(scene, button, restore, active = () => true, changed = (
             const { x, y } = camera.getWorldPoint(pointer.x, pointer.y);
             const garden = scene.garden;
             if (!garden.cat?.tap(x, y) && !garden.ending?.tap?.(x, y)) garden.wildlife.tap(x, y);
-            garden.air?.tap?.(x, y);
         }
     });
     input.on('pointerupoutside', () => { held = null; });

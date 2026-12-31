@@ -112,9 +112,8 @@ export default class Garden {
         background.refresh();
         this.textures.push(background.key);
         scene.add.image(offsetX, 0, background.key).setOrigin(0).setDepth(-6).setScale(1 / paintScale);
-        if (this.place.light === 'dusk' || this.place.light === 'gold') {
-            const dusk = this.place.light === 'dusk';
-            scene.add.rectangle(offsetX, 0, GARDEN_WIDTH, GARDEN_HEIGHT, dusk ? 0x252153 : 0xffc040, dusk ? 0.26 : 0.05)
+        if (this.place.light === 'gold') {
+            scene.add.rectangle(offsetX, 0, GARDEN_WIDTH, GARDEN_HEIGHT, 0xffc040, 0.05)
                 .setOrigin(0).setDepth(-1.45);
         }
         this.air = ambientLife(this, lookout);
@@ -140,7 +139,6 @@ export default class Garden {
     // the viewer selects the last piece. In the game these happen together.
     growBorder(bloom) {
         const patches = this.plan[this.answered++];
-        if (this.reducedMotion) this.air?.refresh();
         const progress = this.answered / this.plan.length;
         this.revisits.get(this.answered)?.(progress);
         this.revisits.delete(this.answered);
@@ -189,7 +187,6 @@ export default class Garden {
 
     setBordersVisible(visible) {
         this.bordersVisible = visible;
-        this.air?.refresh();
         for (const group of this.borders) group.setVisible(visible);
         this.wildlife.showVisitors();
         if (!visible) this.birds.update(0);

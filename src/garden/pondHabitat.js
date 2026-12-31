@@ -47,7 +47,7 @@ export function pondHabitat(random, side, light, variant) {
     const visitor = random();
     return {
         kind, seed, side, radius, anchor, bank, shallows,
-        reflection: light === 'dusk' || light === 'gold' ? { light, x: -side * 76 } : null,
+        reflection: light === 'gold' ? { light, x: -side * 76 } : null,
         rock: { x: rockX, y: bank(rockX, false) - 14 },
         pad: { x: padX, y: shallows(padX, 31) },
         visitor: visitor < 0.17 ? 'kingfisher' : visitor < 0.32 ? 'terrapin' : null,

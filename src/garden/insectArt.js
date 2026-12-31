@@ -74,32 +74,6 @@ function hoverfly({ frame, pen, spot, wash }) {
     pen('M-23 -19L-20 -18', null, '#fffdeb', 1.5);
 }
 
-// The hummingbird hawk-moth fans its black and white tail behind a
-// tapered abdomen. The little orange hindwing flashes below the forewing.
-function hawkmoth({ frame, pen, spot, wash }) {
-    frame('hawkmoth');
-    pen('M-15 3L-28 5L-27 2L-30 -1L-26 -3L-28 -6L-14 -4Z', '#332c32');
-    pen('M-27 1L-19 0M-24 -3L-20 -2', null, '#a59a87', 1.3);
-    pen('M9 6Q-9 8 -21 3L-21 -3Q-8 -9 8 -7Z', wash(-7, -6, 14, '#b29170', '#574642'));
-    pen('M-20 -3L-16 -4L-17 0L-20 1ZM-14 0L-11 -1L-11 4L-15 3ZM-8 1L-4 0L-3 5L-7 5Z', '#fff6de');
-    pen('M3 4L0 9L-5 9M8 4L11 9L17 8M14 0Q18 -9 24 -10M14 -2L18 -12', null, INK, 1.45);
-    pen('M-4 -5C-2 -11 11 -11 15 -4L15 4Q9 10 0 6L-4 3L-2 1Z',
-        wash(5, -5, 15, '#bc9e82', '#564338'));
-    pen('M-3 -3L5 -7M-3 1L4 5M5 7L10 6', null, '#e8c8a0', 1.4);
-    spot(15.5, 0.4, 6, '#5f5149');
-    spot(16, -1, 4.3, '#f3dcc2');
-    spot(16.3, -1, 3.4, '#25212a');
-    spot(17.2, -2.4, 1.4, '#fffde7');
-
-    frame('hawkmoth-wing');
-    pen('M0 0C-10 6 -22 5 -25 -6L-10 -16Z', wash(-12, -5, 14, '#ffc03c', '#d95a27'));
-    pen('M-23 -6Q-19 2 -10 2M-6 -4L-14 -1', null, '#a24423', 1.5);
-    pen('M0 0Q-16 -3 -26 -20L-29 -26Q-7 -22 0 0Z',
-        wash(-13, -14, 17, '#c6a581', '#775c50'));
-    pen('M-24 -17Q-16 -17 -12 -10M-17 -9Q-11 -9 -8 -5M-17 -22L-13 -17', null, '#5a4341', 1.8);
-    pen('M-25 -23L-20 -21M-14 -14L-7 -11M-9 -6L-6 -4', null, '#ecd7ac', 1.2);
-}
-
 function peacock({ frame, pen, spot, wash }) {
     frame('peacock');
     pen('M0 -6Q-1 -16 -7 -23M0 -6Q1 -16 7 -23', null, INK, 1.2);
@@ -134,7 +108,7 @@ function peacock({ frame, pen, spot, wash }) {
 // centre of its frame, so a flutter only needs to move two small images.
 export function paintAtlas(textures, species) {
     const size = 128;
-    const painters = { bumblebee, hoverfly, hawkmoth, peacock, elephantMoth, gardenTiger, marbledWhite, silverY, swallowtail };
+    const painters = { bumblebee, hoverfly, peacock, elephantMoth, gardenTiger, marbledWhite, silverY, swallowtail };
     const insects = species.map(kind => painters[kind]).filter(Boolean);
     const columns = Math.ceil((7 + WINGS.length + seedFrames + 2 * insects.length) / 2);
     const atlas = painting(textures, ATLAS, size * columns, size * 2);

@@ -116,7 +116,7 @@ function ease(t, start, duration) {
 
 export function makeWindmill(random, art, light, variant) {
     const plan = windmillLayout(random, variant);
-    plan.warmth = light === 'dusk' ? 1 : light === 'gold' ? 0.52 : 0;
+    plan.warmth = light === 'gold' ? 0.52 : 0;
     const { x, y, sails, facing, width, height, eaves, rows, blooms, verge } = plan;
     const { beam, body, cap, earth, gate, crops, corn } = windmillArt(random, art, plan);
     for (const p of rows) {

@@ -9,11 +9,11 @@ test('a seed keeps its animals and banks across changes of light', () => {
         const seed = i * 16843009, side = i % 2 ? 1 : -1;
         const { bank, shallows, reflection, ...pond } = pondHabitat(gardenRandom(seed), side);
         assert.equal(reflection, null);
-        for (const light of ['gold', 'dusk']) {
+        for (const light of ['gold', 'day', 'sea', 'shade']) {
             const { bank: otherBank, shallows: otherShallows, reflection, ...other } =
                 pondHabitat(gardenRandom(seed), side, light);
             assert.deepEqual(pond, other);
-            assert.equal(reflection.light, light);
+            assert.equal(reflection?.light, light === 'gold' ? light : undefined);
             for (const x of [-241, -152, 0, 118, 236]) {
                 assert.equal(otherBank(x, false), bank(x, false));
                 assert.equal(otherBank(x, true), bank(x, true));

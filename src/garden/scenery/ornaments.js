@@ -197,27 +197,7 @@ function rockery(b) {
     }
 }
 
-function lantern(b) {
-    const { box, trace, wash, line, halo, oval } = b;
-    const frame = '#434d49',
-        edge = '#82a48b';
-    outlined(b, 'M-8 -88 C-41 -134 41 -134 8 -88', null, frame, 4);
-    trace([-32, -67, 0, -96, 32, -67, 23, -61, -23, -61], wash(-90, -65, edge, frame), ink, 2);
-    box(-5, -98, 10, 7, frame);
-    trace([-25, -65, 25, -65, 21, -11, -21, -11], wash(-67, -12, '#df8343', '#ffdb72', '#d38731'), ink, 3);
-    for (const side of [-1, 1]) {
-        line([side * 16, -67, side * 13, -10], frame, 3.8);
-        line([side * 16 - 2, -67, side * 13 - 2, -10], edge, 1.2);
-    }
-    box(-8, -33, 16, 22, '#fff2a2');
-    oval(0, -40, 4, 11, '#fffbc9', 0.18);
-    trace([-28, -5, -24, -14, 24, -14, 28, -5, 26, -1, -26, -1], wash(-15, -1, edge, frame), ink, 1.9);
-    line([-22, -14, 22, -14], brass, 1.6);
-    halo(0, -39, 65, 66, '#ffb136a9');
-    halo(0, -39, 29, 43, '#fffc9fdc');
-}
-
-const paint = { barrow, wateringCan, rockery, birdbath, lantern };
+const paint = { barrow, wateringCan, rockery, birdbath };
 
 export function addOrnament(brush, patch) {
     const { species, x, seed } = patch;

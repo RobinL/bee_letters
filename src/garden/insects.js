@@ -7,7 +7,6 @@ const profiles = {
     bee:       { pivot: [-2, -3], mouth: [36, 17], reach: 12, rate: 59, size: 0.43 },
     bumblebee: { pivot: [0, -8], mouth: [40, 18], reach: 13, rate: 51, size: 0.46 },
     hoverfly:  { pivot: [4, -6], mouth: [32, 12], reach: 10, rate: 76, size: 0.36 },
-    hawkmoth:  { pivot: [6, -8], mouth: [38, 10], reach: 48, rate: 69, size: 0.46 },
     butterfly: { pivot: [0, 0], mouth: [0, -15], reach: 12, rate: 24, size: 0.42 },
     peacock:   { pivot: [0, 0], mouth: [0, -16], reach: 14, rate: 21, size: 0.44 },
     swallowtail: { pivot: [0, 0], mouth: [0, -16], reach: 15, rate: 18, size: 0.47 },
@@ -36,7 +35,7 @@ export function createInsect(scene, kind, side, random) {
 
     const butterfly = pairedWings(kind);
     const moth = kind === 'silverY' || kind === 'gardenTiger';
-    const hover = kind === 'hawkmoth' || kind === 'elephantMoth';
+    const hover = kind === 'elephantMoth';
     const overhead = butterfly || kind === 'dragonfly';
     const wing = kind === 'butterfly' ? 'wing' + Math.floor(random() * WINGS.length) : kind + '-wing';
     const back = image(wing).setPosition(...pivot);

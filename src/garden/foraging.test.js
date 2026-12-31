@@ -49,16 +49,16 @@ test('one rotation visits every pollinator, and a species never arrives twice at
     for (let i = 0; i < 100; i++) {
         const kind = next(active);
         assert.ok(kind && active.every(v => v.kind !== kind));
-        if (i < 6) seen.add(kind);
+        if (i < 5) seen.add(kind);
         active.push({ kind });
         if (active.length > 2) active.shift();
     }
-    assert.deepEqual(seen, new Set(['bumblebee', 'bee', 'butterfly', 'peacock', 'hawkmoth', 'hoverfly']));
+    assert.deepEqual(seen, new Set(['bumblebee', 'bee', 'butterfly', 'peacock', 'hoverfly']));
 });
 
 test('each flight lifts off and lands exactly on its moving target', () => {
     const start = { x: 120, y: 87 }, end = { x: 265, y: 110 };
-    for (const kind of ['dragonfly', ...pollinators('gold'), ...pollinators('mist'), ...pollinators('dusk')]) {
+    for (const kind of ['dragonfly', ...pollinators('gold'), ...pollinators('shade')]) {
         assert.deepEqual(flight(kind, start, end, 0, 1, 'top'), { ...start, air: 0 });
         const mid = flight(kind, start, end, 0.5, 1, 'top');
         assert.ok(mid.air === 1 && mid.y < start.y);
@@ -67,15 +67,17 @@ test('each flight lifts off and lands exactly on its moving target', () => {
     }
 });
 
-test('the late visitors are moths, with a full set of four available for the finale', () => {
-    const night = pollinators('dusk');
-    const next = pollinatorDeck(gardenRandom(9083), night);
-    const active = [];
-    for (let i = 0; i < 4; i++) active.push({ kind: next(active) });
-    assert.deepEqual(new Set(active.map(v => v.kind)), new Set(['gardenTiger', 'silverY', 'hawkmoth', 'elephantMoth']));
-    for (let i = 0; i < 60; i++) {
-        const { kind } = active.shift();
-        assert.equal(next(active), kind);
-        active.push({ kind });
+test('all remaining landscapes have four distinct visitors available for the finale', () => {
+    for (const light of ['day', 'sea', 'shade', 'gold']) {
+        const species = pollinators(light);
+        assert.ok(!species.includes('hawkmoth'));
+        const next = pollinatorDeck(gardenRandom(9083), species);
+        const active = [];
+        for (let i = 0; i < 64; i++) {
+            const kind = next(active);
+            assert.ok(species.includes(kind) && active.every(v => v.kind !== kind));
+            active.push({ kind });
+            if (active.length === 4) active.shift();
+        }
     }
 });

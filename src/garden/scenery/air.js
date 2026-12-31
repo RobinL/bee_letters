@@ -1,4 +1,4 @@
-import { gardenRandom, GARDEN_WIDTH } from '../planting.js';
+import { gardenRandom } from '../planting.js';
 import { painting } from '../painting.js';
 import { brushes } from './brush.js';
 
@@ -102,105 +102,23 @@ function gulls(garden, random) {
     };
 }
 
-function fireflies(garden, random) {
-    const texture = spriteSheet(garden, 'garden-glow', 64);
-    const { halo, oval, range } = brushes(texture.context, random);
-    halo(32, 32, 32, 32, '#f9c53865');
-    halo(32, 32, 16, 16, '#fff6428a');
-    halo(32, 32, 9, 9, '#f7ff63ef');
-    oval(32, 32, 3.5, 3.5, '#fffec7');
-    oval(32, 32, 2, 2, '#fff');
-    texture.refresh();
-    const swarm = [];
-    const glow = (x, y) => garden.scene.add.image(x, y, texture.key).setDepth(-1.4);
-    const count = garden.paintScale < 1 ? 16 : 23;
-    // Use the positions and order of the actual patches. A saved garden
-    // thus receives the same lights whether growth was watched or skipped.
-    const sites = [];
-    for (const [i, patches] of garden.plan.entries()) {
-        for (const p of patches) {
-            if (p.bed === 'bank' || !['flowers', 'creeper', 'ornament', 'pots'].includes(p.kind)) continue;
-            sites.push({ x: p.x, y: p.y - p.height * 0.79, answer: i + 1 });
-        }
-    }
-    for (let i = 0; i < count && sites.length; i++) {
-        const { x, y, answer } = sites[Math.floor((sites.length * i) / count)];
-        const sprite = glow(0, 0).setVisible(false);
-        swarm.push({
-            sprite,
-            x: Math.min(1295, Math.max(50, x)),
-            y: Math.max(89, y),
-            answer,
-            phase: range(0, turn),
-            speed: range(0.71, 1.3),
-            size: range(0.58, 1),
-            radius: range(15, 43)
-        });
-    }
-    let time = 0,
-        last = -10,
-        target;
-    function tap(x, y) {
-        if (garden.reducedMotion || !garden.bordersVisible || time - last < 5) return;
-        if (x < garden.offsetX || x > garden.offsetX + GARDEN_WIDTH) return;
-        target = { x, y };
-        last = time;
-    }
-    function draw(now) {
-        time = now;
-        for (const f of swarm) {
-            const { sprite, phase, speed, size, radius } = f;
-            if (garden.answered < f.answer || !garden.bordersVisible) {
-                sprite.setVisible(false);
-                continue;
-            }
-            const t = time * speed + phase;
-            const drift = garden.breeze?.wind(f.x, f.y) ?? 0;
-            let x = garden.offsetX + f.x + Math.sin(t) * radius + drift * 17;
-            let y = f.y + Math.sin(t * 1.52 + phase) * 21 + 14 * Math.sin(t * 0.53);
-            let pulse = 0;
-            if (target && time - last < 5 && Math.hypot(f.x + garden.offsetX - target.x, f.y - target.y) < 475) {
-                // One brief spiral, then the little crowd disperses.
-                const u = Math.max(0, (time - last - phase * 0.054) / 4.6);
-                pulse = Math.sin(Math.PI * Math.min(1, u)) ** 2;
-                x += (target.x + Math.cos(t * 1.4) * radius - x) * pulse;
-                y += (target.y + Math.sin(t * 1.4) * radius - y) * pulse;
-            }
-            const flash = 0.5 + 0.5 * Math.sin(2.43 * t + Math.sin(t * 0.7));
-            const brightness = Math.max(pulse, 0.13 + 0.87 * flash * flash);
-            sprite
-                .setVisible(true)
-                .setPosition(x, y)
-                .setAlpha(brightness)
-                .setScale(size * (0.6 + 0.48 * brightness));
-        }
-    }
-    return { draw, tap };
-}
-
 // Scenery is deliberately on its own clock. Speeding up a chapter, or
 // painting an extra branch, never skips a flight or changes a future seed.
 export function ambientLife(garden, focus) {
     const random = gardenRandom(garden.seed ^ 0x67eda1ff);
     const { id } = garden.place;
     let draw,
-        tap,
         seconds = 0;
-    if (id === 'dusk') ({ draw, tap } = fireflies(garden, random));
-    else if (id === 'coast' || (id === 'alps' && random() < 0.6)) draw = gulls(garden, random);
+    if (id === 'coast') draw = gulls(garden, random);
     else if ((id === 'downs' || id === 'valley') && random() < 0.66) draw = balloon(garden, random, focus);
     if (!draw) return;
     draw(0);
     return {
-        tap,
         update(delta) {
             if (!garden.reducedMotion) {
                 seconds += Math.min(80, delta) / 1000;
                 draw(seconds);
             }
-        },
-        refresh() {
-            draw(seconds);
         }
     };
 }

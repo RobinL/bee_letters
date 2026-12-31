@@ -3,7 +3,7 @@
 const wood = '#60432e',
     cream = '#ffe6bb';
 
-function shutters(b, colour, trim, light) {
+function shutters(b, colour, trim) {
     const { box, line, trace } = b;
     for (const x of [834, 884]) {
         const y = x < 850 ? 97 : 98;
@@ -15,16 +15,6 @@ function shutters(b, colour, trim, light) {
             box(x + 2, y + 4 + i * 5, 9, 0.65, '#fff9dbbc');
         }
         for (const dy of [8, 31]) line([x + 3, y + dy, x + 10, y + dy], wood, 1.53);
-    }
-    if (light === 'mist') {
-        // Alpine fretwork and a heart cut out over the door.
-        for (let i = 0; i < 9; i++) {
-            const x = 826 + i * 7.4;
-            b.oval(x, 91, 4.2, 3.3, cream);
-            b.oval(x, 91, 1.25, 1.3, colour);
-        }
-        trace([952, 65, 955, 58, 963, 59, 965, 61, 971, 57, 978, 60, 980, 66, 965, 77], cream, wood);
-        trace([955, 65, 958, 61, 963, 62, 965, 65, 971, 60, 976, 62, 977, 65, 965, 74], colour);
     }
 }
 
@@ -106,20 +96,6 @@ function wreath({ oval, pick, range, line }, x, y) {
     }
 }
 
-function star({ oval, halo, line, trace }, x, y) {
-    line([x, y - 22, x, y], wood, 1.7);
-    const points = [];
-    for (let i = 0; i < 10; i++) {
-        const r = i % 2 ? 7 : 15;
-        const angle = i * 0.2 * Math.PI;
-        points.push(x + r * Math.sin(angle), y - r * Math.cos(angle));
-    }
-    trace(points, '#ffbd58', wood, 2.1);
-    halo(x, y, 35, 45, '#ffce59a8');
-    halo(x, y, 17, 19, '#fff9afcd');
-    oval(x, y, 4.8, 5, '#fffad5');
-}
-
 function pennants(b, start, y, end) {
     const { range, pick, line, trace } = b;
     const colours = pick([
@@ -146,17 +122,14 @@ function pennants(b, start, y, end) {
 
 export function dressCottage(b, place, colour) {
     const { pick, box, oval, line, range } = b;
-    const trim = place.id === 'alps' ? cream : pick([cream, '#f1c575', '#d6dfac']);
-    if (place.id === 'alps' || b.random() < 0.5) shutters(b, colour, trim, place.light);
+    const trim = pick([cream, '#f1c575', '#d6dfac']);
+    if (b.random() < 0.5) shutters(b, colour, trim);
     if (place.id === 'coast') {
         lifebelt(b);
         if (b.random() < 0.6) pennants(b, 1024, 100, 1274);
     } else if (place.id === 'valley') {
         lavender(b, 915, 90);
         if (b.random() < 0.64) lavender(b, 1006, 93);
-    } else if (place.id === 'dusk') {
-        star(b, 915, 109);
-        star(b, 1005, 114);
     } else if (place.id === 'woodland') {
         wreath(b, 914, 111);
         // Patches of moss on the exposed side of the roof.
@@ -171,7 +144,7 @@ export function dressCottage(b, place, colour) {
         if (b.random() < 0.5) pennants(b, 606, 100, 786);
     }
     // A small house martin box in the eaves, well away from the feeder.
-    if (place.id === 'alps' || place.id === 'downs') {
+    if (place.id === 'downs') {
         const x = pick([906, 999]);
         box(x + 1, 101, 20, 24, '#5942347e');
         box(x, 99, 19, 23, wood);

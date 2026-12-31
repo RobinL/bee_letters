@@ -72,18 +72,17 @@ function flagstone(ctx, { x, y, radius }, random, paving) {
     ctx.fill();
     ctx.translate(0, 3);
     const timber = paving === 'log';
-    const slate = paving === 'slate';
-    ctx.strokeStyle = slate ? '#4d5562' : '#796040';
+    ctx.strokeStyle = '#796040';
     ctx.lineWidth = 1.1;
-    ctx.fillStyle = slate ? '#566471' : timber ? '#825332' : '#ab8861';
+    ctx.fillStyle = timber ? '#825332' : '#ab8861';
     ctx.fill(tile);
     ctx.stroke(tile);
     ctx.translate(0, -3);
     const colour = ctx.createLinearGradient(0, -12, 5, 11);
-    colour.addColorStop(0, slate ? '#d9e5e6' : '#ffebc8');
+    colour.addColorStop(0, '#ffebc8');
     const pale = random() < 0.55;
     const shade = {
-        slate: pale ? '#8c939f' : '#647681', chalk: pale ? '#d3be9d' : '#a5b2ab',
+        chalk: pale ? '#d3be9d' : '#a5b2ab',
         log: pale ? '#c89558' : '#ad7244', clay: pale ? '#d99163' : '#b8784f'
     }[paving];
     colour.addColorStop(1, shade ?? (pale ? '#c29e77' : '#afa389'));
@@ -122,9 +121,9 @@ function flagstone(ctx, { x, y, radius }, random, paving) {
 export function finishLawn(scene, offsetX, pool, seed, reducedMotion, ending, scale = 1, light = 'day') {
     const random = gardenRandom(seed ^ 0x4acc7e1);
     const stones = pool ? steppingStones(pool, random) : gardenPath(ending, random);
-    const paving = { sea: 'chalk', shade: 'log', gold: 'clay', mist: 'slate', dusk: 'slate' }[light];
+    const paving = { sea: 'chalk', shade: 'log', gold: 'clay' }[light];
     const accents = {
-        shade: ['#8d88cf', '#fff5d4'], dusk: ['#eee9ff', '#fee09d'], mist: ['#728ad3', '#ee7392'],
+        shade: ['#8d88cf', '#fff5d4'],
         gold: ['#9971bd', '#ffcd48'], day: ['#f7ba24', '#f98262'], sea: ['#889ede', '#fc9c9c']
     }[light];
     const key = 'garden-lawn';

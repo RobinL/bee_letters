@@ -60,14 +60,12 @@ export function chooseFlower(sites, visitors, random, from = null, pond = false)
     return best;
 }
 
-const day = ['bumblebee', 'hoverfly', 'hawkmoth', 'peacock', 'bee', 'butterfly'];
-const night = ['gardenTiger', 'silverY', 'elephantMoth', 'hawkmoth'];
+const day = ['bumblebee', 'hoverfly', 'peacock', 'bee', 'butterfly'];
 
 export function pollinators(light) {
-    if (light === 'dusk') return night;
-    if (light === 'gold') return [...day, 'elephantMoth', 'swallowtail'];
+    if (light === 'gold') return [...day, 'elephantMoth', 'swallowtail', 'gardenTiger', 'silverY'];
     if (light === 'day' || light === 'sea') return [...day, 'swallowtail'];
-    if (light === 'mist' || light === 'shade') return [...day, 'marbledWhite'];
+    if (light === 'shade') return [...day, 'marbledWhite'];
     return day;
 }
 

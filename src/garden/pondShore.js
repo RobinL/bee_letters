@@ -35,22 +35,21 @@ function shoreline({ radius, bank }, { range }) {
 // a separate seed here so changing the light doesn't move any plants.
 function reflectedLight({ ctx, line, oval }, { seed, reflection }) {
     const random = gardenRandom(seed ^ 0x48cee);
-    const dusk = reflection.light === 'dusk';
     ctx.save();
     ctx.translate(reflection.x, 27);
     ctx.save();
     ctx.scale(0.85, 1.64);
     const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 67);
-    glow.addColorStop(0, dusk ? '#ebfcffc0' : '#fff8a3dd');
-    glow.addColorStop(0.55, dusk ? '#d4eaff4c' : '#ffdd7458');
-    glow.addColorStop(1, dusk ? '#a8d7ff00' : '#ffbd4b00');
+    glow.addColorStop(0, '#fff8a3dd');
+    glow.addColorStop(0.55, '#ffdd7458');
+    glow.addColorStop(1, '#ffbd4b00');
     oval(0, 0, 67, 67, glow);
     ctx.restore();
     for (let i = 0; i < 54; i++) {
         const y = i * 2 - 54 + random() * 1.8;
         const x = (random() - 0.5) * (56 + y * 0.42);
         const w = (2 + random() * 8) * (1 + y / 115);
-        const tint = dusk ? '#ebfaff99' : '#ffeb8399';
+        const tint = '#ffeb8399';
         line(x - w, y, x + w, y - random(), i % 3 ? tint : '#fffde6cc', 0.6 + random() * 1.7);
     }
     ctx.restore();
@@ -58,12 +57,10 @@ function reflectedLight({ ctx, line, oval }, { seed, reflection }) {
 
 function surface(b, habitat, { path, points }, paper) {
     const { ctx, ink, range, pick, wash, oval, line, ripple } = b;
-    const night = habitat.reflection?.light === 'dusk';
-    const rim = night ? ['#3d664d93', '#90a49073', '#3956547b', '#667e69cc']
-        : ['#83943d93', '#dfcf7373', '#5a79387b', '#a8b456cc'];
-    ink(path, '#97a651', night ? '#24445635' : '#72822a1f', 52);
-    ink(path, null, night ? '#48615664' : '#85933743', 42);
-    ink(path, null, night ? '#5d7967cf' : '#a4ad56cf', 30);
+    const rim = ['#83943d93', '#dfcf7373', '#5a79387b', '#a8b456cc'];
+    ink(path, '#97a651', '#72822a1f', 52);
+    ink(path, null, '#85933743', 42);
+    ink(path, null, '#a4ad56cf', 30);
     for (const { x, y, dx, dy } of points) {
         const tint = pick(rim);
         oval(x + dx * 12, y + dy * 12, range(9, 20), range(6, 12), tint);
@@ -74,7 +71,6 @@ function surface(b, habitat, { path, points }, paper) {
     // texture and the original pencil flecks under each new wash.
     ctx.drawImage(paper, 299, 185, 432, 168, -319, -110, 638, 232);
     ink(path, wash(-70, 118, ...water[habitat.kind]));
-    if (night) ink(path, wash(-64, 109, '#182956ba', '#24487d84', '#314d7958'));
     for (const width of [56, 40, 27, 18, 12, 7, 3]) ink(path, null, '#153d3514', width);
     for (let i = 0; i < 45; i++) {
         const x = range(-295, 295), y = range(-50, 106);

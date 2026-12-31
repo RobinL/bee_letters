@@ -13,61 +13,35 @@ const fence =
 
 const skies = {
     day: ['#90cce0', '#c9e3dd', '#fff5ce'],
-    mist: ['#7eadd1', '#ccddea', '#efe3db'],
     sea: ['#6db6d3', '#9cd6e6', '#fbedcc'],
     gold: ['#ef9481', '#ffc58e', '#ffe5ab'],
-    shade: ['#93c4c3', '#d7e4bf', '#fff5c6'],
-    dusk: ['#383766', '#645995', '#dd8f99']
+    shade: ['#93c4c3', '#d7e4bf', '#fff5c6']
 };
 
 function sky(b, place, focus) {
     const { ctx, box, range, pick, wash, oval, halo } = b;
-    const night = place.light === 'dusk';
     const sunset = place.light === 'gold';
     ctx.save();
     ctx.clip(new Path2D(skyline));
     const colour = skies[place.light];
-    box(0, 0, 1344, 103, wash(0, sunset ? 65 : night ? 77 : 72, ...colour));
-    if (night) {
-        for (let i = 0; i < 145; i++) {
-            const x = range(0, 1344),
-                y = range(1, 62);
-            const radius = range(0.35, 1.12);
-            oval(x, y, radius, radius, '#fff9dabb');
-            if (radius > 1) {
-                box(x - 0.42, y - 3.2, 0.84, 6.4, '#fff6daae');
-                box(x - 2.5, y - 0.48, 5, 0.96, '#fff6daae');
-                halo(x, y, 7, 7, '#ffd08552');
-            }
-        }
-    }
-    if (night || sunset) {
+    box(0, 0, 1344, 103, wash(0, sunset ? 65 : 72, ...colour));
+    if (sunset) {
         const x = focus + pick([-1, 1]) * range(34, 49);
-        const y = night ? 22 : 36;
-        halo(x, y, night ? 89 : 196, night ? 70 : 125, night ? '#ffe3bb50' : '#fff8c575');
-        const r = night ? 17 : 22;
+        const y = 36;
+        halo(x, y, 196, 125, '#fff8c575');
+        const r = 22;
         ctx.fillStyle = '#fff6c4';
         ctx.beginPath();
-        if (night && pick([true, true, false])) {
-            ctx.arc(x, y, r, -1.47, 0.93, true);
-            ctx.bezierCurveTo(
-                x - r * 0.49,
-                y + r * 0.9,
-                x - r * 0.86,
-                y - r * 0.46,
-                x + r * Math.cos(-1.47),
-                y - r * Math.sin(1.47)
-            );
-        } else ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
     }
     // Overlapping strokes over a broad wash leave a soft, broken edge.
-    for (let i = 0; i < (night ? 6 : 15); i++) {
+    for (let i = 0; i < 15; i++) {
         const x = range(-35, 1380),
             y = range(3, 51);
         const w = range(39, 150),
             h = range(5, 19);
-        const fill = night ? '#f9acb118' : sunset ? '#fff7cf4e' : '#fffdf837';
+        const fill = sunset ? '#fff7cf4e' : '#fffdf837';
         halo(x, y, w, h * 1.6, fill);
         for (let j = 0; j < 19; j++) {
             const u = range(-1, 1);
@@ -98,14 +72,11 @@ function sky(b, place, focus) {
 
 function cottageLight(b, place) {
     const { ctx, pick, box, halo, line, trace } = b;
-    const night = place.light === 'dusk';
     const shutters = {
         day: ['#bd6043', '#868c55', '#367b72'],
         sea: ['#327c97', '#a54734'],
         shade: ['#78914c', '#9c623b'],
-        gold: ['#79759b', '#598389'],
-        mist: ['#aa5053', '#865132'],
-        dusk: ['#554975', '#426489']
+        gold: ['#79759b', '#598389']
     };
     const colour = pick(shutters[place.light]);
     ctx.save();
@@ -118,17 +89,17 @@ function cottageLight(b, place) {
     boards.rect(847, 96, 38, 41);
     ctx.fill(boards, 'evenodd');
     ctx.globalCompositeOperation = 'multiply';
-    ctx.globalAlpha = night ? 0.61 : 0.3;
+    ctx.globalAlpha = 0.3;
     ctx.fillStyle = colour;
     ctx.fill(new Path2D('M825 88 L903 29 L962 26 L892 91Z'));
     ctx.restore();
-    if (night || place.light === 'gold') {
+    if (place.light === 'gold') {
         ctx.save();
         ctx.globalCompositeOperation = 'screen';
-        box(849, 98, 33, 38, night ? '#ffb04bcd' : '#ffc85a71');
-        halo(864, 117, 46, 46, night ? '#ffbd4999' : '#ffe78c72');
-        halo(953, 145, 47, 91, night ? '#ffac3da9' : '#ffe59455');
-        trace([935, 204, 982, 206, 1074, 279, 954, 253], night ? '#ffdb7254' : '#ffce6235');
+        box(849, 98, 33, 38, '#ffc85a71');
+        halo(864, 117, 46, 46, '#ffe78c72');
+        halo(953, 145, 47, 91, '#ffe59455');
+        trace([935, 204, 982, 206, 1074, 279, 954, 253], '#ffce6235');
         ctx.restore();
         line([866, 99, 866, 135], '#6b4c38', 2.4);
         line([849, 115, 881, 115], '#6b4c38', 2.1);
@@ -144,38 +115,24 @@ export function paintLandscape(ctx, cottage, place, random, focus) {
     ctx.drawImage(cottage, 0, 0, 1344, 768);
     ctx.save();
     ctx.lineJoin = ctx.lineCap = 'round';
-    const night = place.light === 'dusk',
-        gold = place.light === 'gold';
+    const gold = place.light === 'gold';
     const shade = place.light === 'shade';
     const fences = {
         day: ['#b39c65', '#bacacf'],
         sea: ['#68a5ad', '#9ebfd6'],
         gold: ['#c68743', '#ba854d'],
-        mist: ['#90a5bb', '#849999'],
-        shade: ['#99703d', '#71816b'],
-        dusk: ['#685980', '#624974']
+        shade: ['#99703d', '#71816b']
     };
     ctx.save();
     ctx.globalCompositeOperation = 'color';
-    ctx.globalAlpha = night || place.light === 'sea' ? 0.56 : 0.34;
+    ctx.globalAlpha = place.light === 'sea' ? 0.56 : 0.34;
     ctx.fillStyle = b.pick(fences[place.light]);
     ctx.fill(new Path2D(fence));
     ctx.restore();
-    if (night || gold || shade) {
+    if (gold || shade) {
         ctx.globalCompositeOperation = 'multiply';
-        b.box(
-            0,
-            0,
-            1344,
-            768,
-            night
-                ? b.wash(0, 768, '#7475ac', '#7392b6', '#546d9f')
-                : gold
-                  ? b.wash(60, 680, '#fff5c4', '#ffe1ad')
-                  : '#e6ebcd'
-        );
+        b.box(0, 0, 1344, 768, gold ? b.wash(60, 680, '#fff5c4', '#ffe1ad') : '#e6ebcd');
         ctx.globalCompositeOperation = 'source-over';
-        if (night) b.box(0, 0, 1344, 768, '#4443803a');
     }
 
     ctx.save();
@@ -184,12 +141,10 @@ export function paintLandscape(ctx, cottage, place, random, focus) {
     const lawns = {
         day: '#b0be57',
         sea: '#71a992',
-        mist: '#86b378',
         gold: '#e6b745',
-        shade: '#96a454',
-        dusk: '#457492'
+        shade: '#96a454'
     };
-    ctx.globalAlpha = night ? 0.77 : 0.36;
+    ctx.globalAlpha = 0.36;
     b.box(0, 180, 1344, 588, lawns[place.light]);
     ctx.globalCompositeOperation = 'multiply';
     ctx.globalAlpha = 1;
@@ -207,49 +162,5 @@ export function paintLandscape(ctx, cottage, place, random, focus) {
     ctx.restore();
     sky(b, place, focus);
     cottageLight(b, place);
-    if (night) festoon(b);
     ctx.restore();
-}
-
-// A strand of warm bulbs around the posts. Each run sags with its span,
-// and the little shades hang vertically on the slope of the wire.
-function festoon(b) {
-    const { range, pick, halo, oval, line, box } = b;
-    const palette = pick([
-        ['#ffcc68', '#fff59d'],
-        ['#ffa389', '#fae07e', '#fdb75d'],
-        ['#ffdf97', '#fcf6c1']
-    ]);
-    const start = pick([0, 110, 299]);
-    for (const [x, y, right, top] of [
-        [0, 79, 110, 87],
-        [110, 87, 299, 98],
-        [299, 98, 444, 103],
-        [444, 103, 606, 104],
-        [606, 104, 787, 101],
-        [1023, 104, 1137, 103],
-        [1137, 103, 1274, 104],
-        [1274, 104, 1344, 99]
-    ]) {
-        if (x < start) continue;
-        const sag = range(0.09, 0.23) * (right - x);
-        const droop = t => y + (top - y) * t + 4 * sag * t * (1 - t);
-        const points = [];
-        for (let i = 0; i <= 16; i++) points.push(x + ((right - x) * i) / 16, droop(i / 16));
-        line(points, '#322947', 2);
-        const count = Math.round((right - x) / range(32, 47));
-        for (let i = 0; i < count; i++) {
-            const t = (i + 0.5) / count;
-            const px = x + (right - x) * t,
-                py = droop(t);
-            const colour = palette[i % palette.length];
-            const h = range(7, 14);
-            line([px, py, px, py + h], '#423051', 1.6);
-            box(px - 3, py + h - 4, 6, 4, '#392a46');
-            halo(px, py + h + 4, 24, 26, colour + 'aa');
-            halo(px, py + h + 4, 13, 13, colour + '91');
-            oval(px, py + h + 4, 4, 5.5, colour);
-            oval(px, py + h + 4, 2.9, 4, '#fff7d4');
-        }
-    }
 }

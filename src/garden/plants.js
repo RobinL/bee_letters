@@ -29,8 +29,8 @@ function plantShed(brush, { species, light }) {
     flowerGroup(brush, species, 31, 51, -36, -24);
     flowerGroup(brush, 'echo', 41, 62, 78, -26);
     const flowers = {
-        day: ['rose', 'daisy'], sea: ['bluebell', 'daisy'], mist: ['poppy', 'rose'],
-        shade: ['rose', 'bluebell'], gold: ['iris', 'daisy'], dusk: ['daisy', 'bluebell']
+        day: ['rose', 'daisy'], sea: ['bluebell', 'daisy'],
+        shade: ['rose', 'bluebell'], gold: ['iris', 'daisy']
     }[light];
     // Trails of ivy spill over the wooden sill, leaving the pots visible.
     for (const side of [-1, 1]) {
