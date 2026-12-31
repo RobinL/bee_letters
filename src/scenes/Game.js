@@ -177,11 +177,7 @@ export default class Game extends Phaser.Scene {
         sprite.clearTint();
         sprite.setAngle(0);
 
-        // Flash the flower green
-        flower.sprite.setTint(0x00ff00);
-        this.time.delayedCall(300, () => {
-            flower.sprite.clearTint();
-        });
+        flower.retry?.setVisible(false);
         this.playLetterPulse(flower.letterText);
 
         // Clear the hint once the child has made a match, leaving space above
@@ -221,17 +217,23 @@ export default class Game extends Phaser.Scene {
             });
         }
 
-        // A slight dip keeps the letter readable throughout another try.
-        if (flower && flower.sprite) {
-            flower.sprite.setTint(0xffb67d);
-            this.time.delayedCall(300, () => {
-                flower.sprite.clearTint();
-            });
+        // Tint is WebGL-only. Two little amber brackets also work on
+        // Canvas, and stay visible with the letter animation turned off.
+        if (!flower.retry) {
+            const marks = this.add.graphics().setPosition(flower.x, flower.y);
+            for (const side of [0, Math.PI]) {
+                for (const [width, colour] of [[12, 0xfffee3], [6, 0xc46b25]]) {
+                    marks.lineStyle(width, colour).beginPath()
+                        .arc(0, 0, flower.radius + 3, side - 0.59, side + 0.59)
+                        .strokePath();
+                }
+            }
+            flower.retry = marks;
         }
-
-        if (flower && flower.letterText) {
-            this.playLetterShrink(flower.letterText);
-        }
+        flower.retry.setVisible(true);
+        flower.reset?.remove();
+        flower.reset = this.time.delayedCall(510, () => flower.retry.setVisible(false));
+        this.playLetterShrink(flower.letterText);
     }
 
     createFlowerBackground(sidebarWidth, height) {

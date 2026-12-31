@@ -39,6 +39,11 @@ export function setupMobileFullscreen() {
         button.setAttribute('aria-expanded', 'true');
     }
 
+    // Phaser also listens on window. The browser button and its help
+    // bubble should never tap a picture or letter underneath.
+    for (const event of ['touchstart', 'mousedown']) {
+        controls.addEventListener(event, e => e.stopPropagation());
+    }
     button.addEventListener('click', async () => {
         if (!help.hidden) {
             update();

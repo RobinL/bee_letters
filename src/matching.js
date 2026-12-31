@@ -58,13 +58,15 @@ export function createMatching(scene, radius) {
     scene.input.on('dragstart', (pointer, sprite) => {
         sprite.wasPicked = picked?.sprite === sprite;
         sprite.moved = false;
+        // Leave at least eight screen pixels of wiggle room for a fingertip.
+        sprite.tapSlop = pointer.wasTouch ? Math.max(18, 8 * scene.scale.displayScale.x) : 18;
         select(null);
         scene.tweens.killTweensOf(sprite);
         sprite.platform?.lift();
         sprite.setDepth(90);
     });
     scene.input.on('drag', (pointer, sprite, x, y) => {
-        if (pointer.getDistance() > 18) sprite.moved = true;
+        if (pointer.getDistance() > sprite.tapSlop) sprite.moved = true;
         sprite.setPosition(x, y);
         sprite.glowEffect?.setPosition(x, y);
     });
@@ -81,7 +83,7 @@ export function createMatching(scene, radius) {
             else missed(item, flower);
         } else {
             moveHome(item);
-            if (!sprite.moved && pointer.getDistance() <= 18) select(sprite.wasPicked ? null : item);
+            if (!sprite.moved && pointer.getDistance() <= sprite.tapSlop) select(sprite.wasPicked ? null : item);
         }
     });
 
@@ -121,8 +123,14 @@ export function createMatching(scene, radius) {
     for (const flower of scene.flowers) {
         const area = scene.add.zone(flower.x, flower.y, radius * 2, radius * 2)
             .setInteractive({ useHandCursor: true });
-        area.on('pointerover', () => scene.playLetterPulse(flower.letterText));
-        area.on('pointerout', () => scene.resetLetterScale(flower.letterText));
+        // A phone generates over/out events around each tap. Don't let
+        // those cancel the feedback from a match or a missed attempt.
+        area.on('pointerover', p => {
+            if (!p.wasTouch) scene.playLetterPulse(flower.letterText);
+        });
+        area.on('pointerout', p => {
+            if (!p.wasTouch) scene.resetLetterScale(flower.letterText);
+        });
         area.on('pointerdown', () => flowerTap(flower));
     }
     scene.input.on('pointerdown', (pointer, hits) => {
