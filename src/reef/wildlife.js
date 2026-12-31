@@ -1,25 +1,68 @@
 import { artKey } from './art.js';
 import { makeRig, swimmer } from './fish.js';
-import { WIDTH } from './layout.js';
+import { WIDTH, HEIGHT } from './layout.js';
 import { randomStream } from './random.js';
-import { createMigrations } from './migrations.js';
+import { createMigrations, passage } from './migrations.js';
 import { createShoals } from './shoals.js';
+import { dangerAt } from './escape.js';
+import { planResidents } from './residents.js';
 import { releasePainting } from '../garden/painting.js';
 
-const arrivals = [0.06, 0.22, 0.37, 0.52, 0.68, 0.8, 0.92];
+const branches = new Set(['staghorn', 'fan', 'finger', 'antler', 'candelabra', 'carnation', 'harp', 'anemone']);
 
-export function createWildlife(scene, offsetX, seed, reducedMotion) {
+function visible(a) {
+    return a.alpha >= 0.12 && a.x >= 0 && a.x <= WIDTH && a.y >= 0 && a.y <= HEIGHT;
+}
+
+function sighting(a) {
+    return { ...a, follow: () => visible(a) ? a : null };
+}
+
+// Prefer a direct hit to a near miss, even if the child has a broad touch
+// radius. Re-read the same animal's moving bounds after selection rather
+// than searching for another fish of that species in each frame.
+export function nearestAnimal(animals, x, y, radius = 0) {
+    let winner, best = Infinity;
+    for (const a of animals) {
+        if (!visible(a)) continue;
+        const dx = x - a.x, dy = y - a.y;
+        const u = dx / (a.width / 2 + radius);
+        const v = dy / (a.height / 2 + radius);
+        if (u * u + v * v > 1) continue;
+        const direct = (2 * dx / a.width) ** 2 + (2 * dy / a.height) ** 2;
+        const score = direct < 1 ? direct : 1 + Math.hypot(dx, dy);
+        if (score < best) {
+            best = score;
+            winner = a;
+        }
+    }
+    return winner ? sighting(winner) : null;
+}
+
+export function createWildlife(scene, offsetX, seed, reducedMotion, plan) {
     const random = randomStream(seed);
-    const range = (a, b) => a + random() * (b - a);
+    const homes = planResidents(plan, seed);
     const rigs = new Map();
     const residents = [];
-    const shoals = createShoals(seed ^ 0x2b34, reducedMotion);
+    const animals = [];
+    const shelters = [];
     const migrations = createMigrations(seed ^ 0x9ac2, reducedMotion);
-    let guest;
+    const shoals = createShoals(seed ^ 0x2b34, reducedMotion, migrations, shelters);
+    let guest, close = false;
+
+    function shelter(p) {
+        if (branches.has(p.species)) shelters.push({ x: p.x, y: p.y - p.height * 0.68 });
+    }
+    plan.opening.forEach(shelter);
 
     function create(species, depth) {
-        if (!rigs.has(species)) rigs.set(species, makeRig(scene, species));
-        return swimmer(scene, rigs.get(species), offsetX, depth);
+        if (!rigs.has(species)) rigs.set(species, makeRig(scene, species, reducedMotion));
+        const bounds = { key: species, alpha: 0 };
+        animals.push(bounds);
+        const rig = rigs.get(species);
+        const pose = swimmer(scene, rig, offsetX, depth, bounds);
+        if (rig.thumbnail) rig.details.at(-1)(close);
+        return pose;
     }
 
     // Allocate a swimmer once, only when its painting is first needed.
@@ -43,28 +86,29 @@ export function createWildlife(scene, offsetX, seed, reducedMotion) {
     drawBackground();
 
     function grow(progress, pictures, instant) {
-        shoals.grow(progress, pictures, instant);
         migrations.grow(progress);
+        shoals.grow(progress, pictures, instant);
         if (reducedMotion || instant) drawBackground();
     }
 
-    // Individual territorial fish settle near their coral. Reserve a short
-    // stretch of reef for each and keep away from the picture bubbles.
-    const families = ['clown', 'butterfly', 'tang', 'parrot', 'longnose'];
-    const first = Math.floor(random() * families.length);
-    function visit(patch, progress, instant) {
-        const index = residents.length;
-        if (index === arrivals.length || progress < arrivals[index]) return;
-        const side = patch.y < 599;
-        const x = side ? (patch.x < WIDTH / 2 ? 78 : WIDTH - 78) : Math.max(117, Math.min(WIDTH - 117, patch.x));
-        const y = side ? Math.max(192, patch.y - patch.height * 0.72)
-            : Math.max(620, Math.min(635, patch.y - patch.height * 0.84));
-        if (residents.some(p => Math.hypot(x - p.x, y - p.y) < 170)) return;
+    function channel(clear, occupied) {
+        shoals.channel(clear, occupied);
+        drawBackground();
+    }
+
+    function visit(first, progress, instant) {
+        const group = plan.answers[Math.round(progress * plan.answers.length) - 1];
+        group.forEach(shelter);
+        const home = homes.get(first);
+        if (!home) return;
+        const { patch, kind, x, y, side, phase, pace, size } = home;
         // A seahorse sometimes anchors to a sheltered ledge. Its snout
         // stays pointed into the channel as it rocks with the current.
-        if (side && index > 0 && seed % 3 === 0 && !residents.some(p => p.horse)) {
+        if (kind === 'seahorse') {
             const horse = scene.add.image(offsetX + x, y, artKey('seahorse'))
                 .setOrigin(0.5, 0.92).setFlipX(x > WIDTH / 2).setDepth(-2.6);
+            const bounds = { key: 'seahorse', x, width: horse.width * 73 / horse.height, height: 73, alpha: 1 };
+            animals.push(bounds);
             const size = 73 / horse.height;
             let age = instant && !reducedMotion ? 1 : 0;
             function swim(dt) {
@@ -72,67 +116,102 @@ export function createWildlife(scene, offsetX, seed, reducedMotion) {
                 horse.setScale(size * (reducedMotion ? 1 : Math.min(1, age * 1.6)));
                 horse.rotation = Math.sin(age * 1.65) * 0.12;
                 horse.y = y + 34 + Math.cos(age * 1.2) * 7;
+                bounds.y = horse.y - 30;
             }
             swim(0);
-            residents.push({ x, y, horse, swim });
+            residents.push(swim);
             return;
         }
-        const kind = patch.species === 'anemone' ? 'clown' : families[(first + index) % families.length];
         const pose = create(kind, -2.6);
-        const phase = range(0, Math.PI * 2);
-        const pace = range(0.37, 0.65);
-        const size = range(66, 86);
-        let age = instant && !reducedMotion ? 1 : 0;
-        function swim(dt) {
+        // A resident ducks into its own colony, then peeks back out. The
+        // clownfish stays close to home. Grazers take short bites off the
+        // rocks, lifting their noses between visits.
+        const clown = kind === 'clown';
+        const grazer = kind === 'parrot' || kind === 'tang';
+        const refugeX = Math.max(size / 2, Math.min(WIDTH - size / 2, patch.x));
+        const refugeY = Math.min(717, patch.y - patch.height * 0.34);
+        let age = instant && !reducedMotion ? 1 : 0, hide = 0;
+        function swim(dt, pointer) {
             age += dt;
+            const startled = (pointer && Math.hypot(pointer.x - x, pointer.y - y) < 85)
+                || migrations.visitors.some(v => v.alpha > 0.1 && dangerAt(x, y, v) > 0.2);
+            if (startled) hide += (1 - hide) * (1 - Math.exp(-dt * 8));
+            else hide *= Math.exp(-dt * (clown ? 1.2 : 1.9));
             const t = phase + pace * age;
             const heading = reducedMotion ? Math.sign(Math.cos(t)) : Math.tanh(Math.cos(t) * 18);
-            pose(x + (side ? 12 : 42) * Math.sin(t),
-                y + (side ? 22 : 9) * Math.sin(1.6 * t) + 4 * Math.sin(3 * t), size, heading,
-                heading * (side ? 0.24 : 0.1) * Math.cos(t * 1.6), age * 6.5 + phase,
-                reducedMotion ? 1 : Math.min(1, age * 1.6));
+            const bite = grazer ? Math.max(0, Math.cos(3 * t)) ** 6 : 0;
+            const px = x + (side ? 12 : clown ? 21 : 42) * Math.sin(t);
+            const py = y + (side ? 22 : 9) * Math.sin(1.6 * t) + 4 * Math.sin(3 * t) + 13 * bite;
+            const pitch = (side ? 0.24 : 0.1) * Math.cos(t * 1.6) + 0.42 * bite + 0.33 * hide;
+            pose(px + (refugeX - px) * hide, py + (refugeY - py) * hide,
+                size * (1 - hide * 0.22), heading, heading * pitch, age * 6.5 + phase + 1.6 * hide,
+                reducedMotion ? 1 : Math.min(1, age * 1.6) * (1 - 0.45 * hide), hide > 0.73);
         }
         swim(0);
-        residents.push({ x, y, swim });
+        residents.push(swim);
     }
 
     function finish(kind, instant) {
-        shoals.finish();
-        const direction = random() < 0.5 ? 1 : -1;
-        const pace = kind === 'whaleShark' ? 0.16 : 0.2;
+        plan.finale.forEach(shelter);
+        const journey = passage(kind, plan.channel, random() < 0.5 ? 1 : -1);
         const size = kind === 'turtle' ? 310 : 370;
         const pose = create(kind, -2);
         let age = instant && !reducedMotion ? 1 : 0;
         guest = { width: size, height: kind === 'manta' ? 234 : 196, swim(dt) {
             age += dt;
-            const t = pace * age;
-            const wave = t * 2.4;
-            this.x = WIDTH / 2 + direction * 321 * Math.sin(t);
-            this.y = 359 + 36 * Math.sin(wave) - 6 * Math.sin(1.9 * age);
-            const turn = direction * Math.tanh(32 * Math.cos(t));
-            pose(this.x, this.y, size, turn, 0.11 * Math.cos(wave) * turn,
-                age * (kind === 'turtle' ? 1.9 : 1.45), reducedMotion ? 1 : Math.min(1, age * 1.6));
+            const { x, y, turn, pitch, beat } = journey(age);
+            this.x = x;
+            this.y = y;
+            this.width = size * (0.53 + 0.47 * Math.abs(turn));
+            pose(x, y, size, turn, pitch, beat, reducedMotion ? 1 : Math.min(1, age * 1.6));
         }};
         guest.swim(0);
+        shoals.finish(guest);
+        if (reducedMotion) drawBackground();
     }
 
     function update(delta, pointer) {
         if (reducedMotion) return;
-        const dt = delta / 1000;
+        const dt = Math.min(150, delta) / 1000;
         guest?.swim(dt);
-        for (const p of residents) p.swim(dt);
-        migrations.update(delta);
-        shoals.update(delta, pointer, guest, migrations.visitors);
+        const wake = shoals.update(delta, pointer, guest);
+        for (const swim of residents) swim(dt, wake);
         drawBackground();
+    }
+
+    function present(drift) {
+        return drift ? animals.concat(drift.bounds(offsetX)) : animals;
+    }
+
+    function feed(cloud) {
+        shoals.feed(cloud, guest);
+        if (reducedMotion) drawBackground();
+    }
+
+    function nearest(x, y, radius, drift) {
+        return nearestAnimal(present(drift), x, y, radius);
+    }
+
+    function sightings(drift) {
+        return present(drift).filter(visible).map(sighting);
+    }
+
+    function detail(scale) {
+        close = scale > 1;
+        for (const { details } of rigs.values()) for (const show of details) show(close);
     }
 
     function destroy() {
         poses.clear();
-        residents.length = 0;
+        for (const animal of animals) animal.alpha = 0;
+        residents.length = animals.length = 0;
         guest = null;
-        for (const { key } of rigs.values()) releasePainting(scene.textures, key);
+        for (const { key, thumbnail } of rigs.values()) {
+            if (key) releasePainting(scene.textures, key);
+            if (thumbnail) releasePainting(scene.textures, thumbnail);
+        }
         rigs.clear();
     }
 
-    return { grow, visit, finish, update, destroy };
+    return { grow, visit, finish, update, nearest, sightings, detail, feed, channel, destroy };
 }

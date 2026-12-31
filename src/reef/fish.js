@@ -1,11 +1,8 @@
 import { artKey } from './art.js';
-import { painting as makePainting } from '../garden/painting.js';
 
-const TAU = Math.PI * 2;
 const residents = new Set(['clown', 'butterfly', 'tang', 'parrot', 'longnose']);
 const visitors = new Set(['reefShark', 'leopardShark', 'dolphin', 'eagleRay', 'whaleShark', 'manta', 'turtle']);
 const rays = new Set(['manta', 'eagleRay']);
-const swimFrames = 16;
 const turnFrames = 8;
 const turnStart = 0.84;
 const headingAt = i => turnStart * (1 - (i + 1) / turnFrames);
@@ -51,15 +48,20 @@ function skin(species, x, y) {
         -swing * flex * Math.sin(phase), flex * (dolphin ? 0.022 : 0.095)];
 }
 
-// A continuous skin for the big animals. Only a few hundred points move,
-// with the painting already in Phaser's batch. No texture writes per frame.
-function makeSkin(scene, species, z, width, height) {
+// A continuous skin at either zoom. In WebGL a small fish needs only
+// 24 vertices. A ray has a finer mesh for the curved edge of each wing.
+function makeSkin(scene, rig, z) {
+    const { species, width, height, thumbnail } = rig;
     const mesh = scene.add.mesh(0, 0, artKey(species)).setDepth(z);
     mesh.setOrtho(mesh.width, mesh.height);
+    if (thumbnail) rig.details.push(close => {
+        mesh.setTexture(close ? artKey(species) : thumbnail, undefined, false, false);
+    });
     mesh.ignoreDirtyCache = true;
     mesh.hideCCW = false;
     const points = [];
-    const columns = 18, rows = 10;
+    const large = visitors.has(species);
+    const columns = large ? 18 : 7, rows = large ? 10 : 2;
     for (let j = 0; j <= rows; j++) {
         for (let i = 0; i <= columns; i++) {
             const u = i / columns, v = j / rows;
@@ -73,10 +75,11 @@ function makeSkin(scene, species, z, width, height) {
             mesh.addFace(above, left, vertex);
         }
     }
-    return (x, y, scaleX, scaleY, rotation, beat, alpha) => {
+    return (x, y, scaleX, scaleY, rotation, beat, alpha, depth) => {
         mesh.setVisible(alpha > 0);
         mesh.setActive(alpha > 0);
         if (!alpha) return;
+        if (mesh.depth !== depth) mesh.setDepth(depth);
         mesh.setPosition(x, y).setRotation(rotation).setScale(scaleX, scaleY).setAlpha(alpha);
         const s = Math.sin(beat), c = Math.cos(beat);
         for (const { vertex, u, v, weights } of points) {
@@ -87,36 +90,71 @@ function makeSkin(scene, species, z, width, height) {
     };
 }
 
-// Sample the painting between texels. This only runs when building a rig,
-// once for the whole shoal, not when an individual fish moves.
-function sample(out, index, source, x, y) {
-    const { width, height, data } = source;
-    if (x < 0 || x >= width - 1 || y < 0 || y >= height - 1) return;
-    const dx = x - Math.floor(x), dy = y - Math.floor(y);
-    const top = 4 * (Math.floor(x) + Math.floor(y) * width);
-    const bottom = top + 4 * width;
-    for (let k = 0; k < 4; k++) {
-        const a = data[top + k] * (1 - dx) + data[top + k + 4] * dx;
-        const b = data[bottom + k] * (1 - dx) + data[bottom + k + 4] * dx;
-        out[index + k] = a * (1 - dy) + b * dy;
-    }
+// A flexible skin for the Canvas renderer. Adjacent strips share their
+// endpoints. Let the broad fins of rays and the turtle sweep sideways,
+// and the tails of fish and dolphins swing up and down.
+function canvasSkin(scene, rig, z) {
+    const { species, width, height } = rig;
+    const image = scene.add.image(0, 0, artKey(species)).setDepth(z);
+    const source = image.texture.getSourceImage();
+    const across = rays.has(species) || species === 'turtle';
+    const steps = visitors.has(species) ? 13 : residents.has(species) ? 7 : 5;
+    const edge = across ? source.height : source.width;
+    const joints = Array.from({ length: steps + 1 }, (_, i) => {
+        const n = Math.round(i * edge / steps);
+        const u = across ? species === 'turtle' ? 0.59 : 0.38 : n / edge;
+        const v = across ? n / edge : 0.5;
+        return { n, weights: skin(species, u, v), x: 0, y: 0 };
+    });
+    image.renderCanvas = (renderer, src, camera) => {
+        camera.addToRenderList(src);
+        const ctx = renderer.currentContext;
+        ctx.save();
+        camera.matrix.setToContext(ctx);
+        ctx.globalAlpha = src.alpha * camera.alpha;
+        ctx.translate(src.x - camera.scrollX, src.y - camera.scrollY);
+        ctx.rotate(src.rotation);
+        ctx.scale(src.scaleX, src.scaleY);
+        ctx.translate(-source.width / 2, -source.height / 2);
+        for (let i = 0; i < steps; i++) {
+            const a = joints[i], b = joints[i + 1], d = b.n - a.n;
+            const dx = (b.x - a.x) / d, dy = (b.y - a.y) / d;
+            ctx.save();
+            if (across) {
+                ctx.transform(1, 0, dx, 1 + dy, a.x, a.n + a.y);
+                ctx.drawImage(source, 0, a.n, source.width, d, 0, 0, source.width, d);
+            } else {
+                ctx.transform(1 + dx, dy, 0, 1, a.n + a.x, a.y);
+                ctx.drawImage(source, a.n, 0, d, source.height, 0, 0, d, source.height);
+            }
+            ctx.restore();
+        }
+        ctx.restore();
+    };
+    return (x, y, scaleX, scaleY, rotation, beat, alpha, depth) => {
+        image.setVisible(alpha > 0);
+        if (!alpha) return;
+        if (image.depth !== depth) image.setDepth(depth);
+        image.setPosition(x, y).setRotation(rotation)
+            .setScale(scaleX * width / source.width, scaleY * height / source.height).setAlpha(alpha);
+        const s = Math.sin(beat), c = Math.cos(beat);
+        for (const joint of joints) {
+            const [a, b, d, e, f = 0] = joint.weights;
+            joint.x = source.width * (a * s + b * c + f * s * s);
+            joint.y = source.height * (d * s + e * c);
+        }
+    };
 }
 
-// For small fish and the Canvas renderer, share a loop of stroke poses.
-// Use the same weights as the live mesh, looking back into the unbent fish.
-function strokes(species, source, frame) {
-    const { width, height } = source;
-    const poses = Array.from({ length: swimFrames }, (_, i) => {
-        const beat = TAU * i / swimFrames;
-        return { write: frame('swim' + i), s: Math.sin(beat), c: Math.cos(beat) };
-    });
-    for (let y = -Math.ceil(height * 0.24); y < height * 1.24; y++) {
-        for (let x = -Math.ceil(width * 0.14); x < width * 1.14; x++) {
-            const [a, b, d, e, f = 0] = skin(species, x / width, y / height);
-            for (const { write, s, c } of poses) {
-                write(x, y, x - width * (a * s + b * c + f * s * s), y - height * (d * s + e * c));
-            }
-        }
+// Only the turn poses need an atlas. Each sample lies on an original
+// scanline, so interpolate just the two nearest horizontal pixels.
+function sample(out, index, source, x, y) {
+    const { width, data } = source;
+    if (x < 0 || x >= width - 1) return;
+    const t = x - Math.floor(x);
+    const left = 4 * (Math.floor(x) + y * width);
+    for (let k = 0; k < 4; k++) {
+        out[index + k] = data[left + k] * (1 - t) + data[left + k + 4] * t;
     }
 }
 
@@ -129,7 +167,8 @@ function turns(species, source, frame) {
     const breadth = bodyDepth(species);
     const views = Array.from({ length: turnFrames }, (_, i) => {
         const cos = headingAt(i);
-        return { write: frame('turn' + i), cos, sin: Math.sqrt(1 - cos * cos) };
+        const sin = Math.sqrt(1 - cos * cos);
+        return { write: frame('turn' + i), cos, sin, curve: 0.31 * sin ** 4 };
     });
     for (let y = 0; y < height; y++) {
         const painted = x => data[(y * width + x) * 4 + 3] >= 96;
@@ -147,7 +186,7 @@ function turns(species, source, frame) {
                 if (b - a < 1) return;
                 const size = b - a;
                 const centre = (a + b - 1) * 0.5;
-                for (const { write, cos, sin } of views) {
+                for (const { write, cos, sin, curve } of views) {
                     const diameter = Math.hypot(size * cos, thick * sin) * (far ? 1 - cos * 0.82 : 1);
                     const shift = far ? width * 0.32 : centre - width / 2;
                     const middle = width / 2 + shift * cos + flank * (1 - cos) * width;
@@ -156,7 +195,7 @@ function turns(species, source, frame) {
                         const u = 2 * (j - middle) / diameter;
                         const cheek = Math.sqrt(Math.max(0, 1 - u * u));
                         const phi = (cos * size * u + thick * sin * cheek) / diameter;
-                        const curved = phi - (1 - phi * phi) * 0.31 * sin ** 4;
+                        const curved = phi - (1 - phi * phi) * curve;
                         const projected = flat * (far ? -u : u) + (1 - flat) * curved;
                         write(j, y, centre + Math.max(0, size - 2.8) * projected / 2, y);
                     }
@@ -188,77 +227,109 @@ function turns(species, source, frame) {
     }
 }
 
-export function makeRig(scene, species) {
+export function makeRig(scene, species, still = false) {
     const source = scene.textures.get(artKey(species)).getSourceImage();
     const large = visitors.has(species);
-    const mesh = large && Boolean(scene.sys.game.renderer.gl);
-    const width = large ? 158 : residents.has(species) ? 100 : 64;
+    const mesh = Boolean(scene.sys.game.renderer.gl);
+    const width = large ? 166 : residents.has(species) ? 122 : 86;
     const height = Math.round(source.height * width / source.width);
-    const padX = mesh ? 1 : Math.ceil(width * 0.14) + 1;
-    const padY = mesh ? 1 : Math.ceil(height * 0.24) + 1;
-    const w = width + padX * 2, h = height + padY * 2;
+    // WebGL downsamples the full painting poorly at the normal scale.
+    // Give the entire school one small, area-filtered image. Zoom rebinds
+    // the original texture without changing geometry or allocating canvases.
+    const rig = { species, width, height, still, mesh, details: [] };
+    if (still && (!mesh || large)) return rig;
+    const small = document.createElement('canvas');
+    small.width = width;
+    small.height = height;
+    const brush = small.getContext('2d', { willReadFrequently: true });
+    brush.imageSmoothingQuality = 'high';
+    brush.drawImage(source, 0, 0, width, height);
+    if (mesh && !large) {
+        rig.thumbnail = 'reef-small-' + species;
+        scene.textures.addImage(rig.thumbnail, small);
+    }
+    if (still) return rig;
+
+    // Build the whole sprite sheet in CPU memory first. Registering the
+    // texture only after drawing avoids a blank upload and GPU readback
+    // on the frame a new animal arrives.
+    const painting = brush.getImageData(0, 0, width, height);
+    const w = width + 2, h = height + 2;
     const key = 'reef-rig-' + species;
-    const texture = makePainting(scene.textures, key, w * 4, h * (mesh ? 2 : 6));
-    const ctx = texture.context;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(source, 0, 0, width, height);
-    const painting = ctx.getImageData(0, 0, width, height);
-    const atlas = ctx.createImageData(texture.width, texture.height);
-    let next = 0;
+    const frames = [];
+    const sheet = document.createElement('canvas');
+    sheet.width = w * 4;
+    sheet.height = h * turnFrames / 4;
+    const ctx = sheet.getContext('2d');
+    const atlas = ctx.createImageData(sheet.width, sheet.height);
     function frame(name) {
-        const left = next % 4 * w;
-        const top = Math.floor(next / 4) * h;
-        texture.texture.add(name, 0, left, top, w, h);
-        next++;
-        const base = left + padX + (top + padY) * atlas.width;
+        const left = frames.length % 4 * w;
+        const top = Math.floor(frames.length / 4) * h;
+        frames.push({ name, left, top });
+        const base = left + 1 + (top + 1) * atlas.width;
         return (x, y, u, v) => sample(atlas.data, 4 * (base + y * atlas.width + x), painting, u, v);
     }
-    if (!mesh) strokes(species, painting, frame);
     turns(species, painting, frame);
     ctx.putImageData(atlas, 0, 0);
-    texture.refresh();
-    return { key, width, height, species, mesh };
+    const texture = scene.textures.addImage(key, sheet);
+    for (const { name, left, top } of frames) texture.add(name, 0, left, top, w, h);
+    rig.key = key;
+    return rig;
 }
 
-export function swimmer(scene, rig, offset, z) {
+export function swimmer(scene, rig, offset, z, bounds) {
     const { key, species, width, height, mesh } = rig;
-    const live = mesh && makeSkin(scene, species, z, width, height);
+    if (rig.still) {
+        const image = scene.add.image(0, 0, artKey(species)).setDepth(z);
+        if (rig.thumbnail) rig.details.push(close => {
+            image.setTexture(close ? artKey(species) : rig.thumbnail);
+            if (bounds.width) image.setDisplaySize(bounds.width, bounds.height);
+        });
+        return (x, y, size, turn, pitch, beat, alpha) => {
+            image.setPosition(offset + x, y).setDisplaySize(size, size * height / width).setFlipX(turn < 0)
+                .setRotation(pitch).setAlpha(alpha);
+            Object.assign(bounds, { x, y, width: size, height: size * height / width, alpha });
+        };
+    }
+    const live = mesh ? makeSkin(scene, rig, z) : canvasSkin(scene, rig, z);
     const first = scene.add.image(0, 0, key, 'turn0').setDepth(z);
     const second = scene.add.image(0, 0, key, 'turn0').setDepth(z);
     const breadth = bodyDepth(species);
     const diameter = c => Math.sqrt(c * c + breadth * breadth * (1 - c * c));
     const stages = Array.from({ length: turnFrames }, (_, i) => diameter(headingAt(i)));
 
-    return function pose(x, y, size, turn, pitch, beat, alpha) {
+    return function pose(x, y, size, turn, pitch, beat, alpha, hidden = false) {
+        const depth = hidden ? -5.81 : z;
         const side = Math.sign(turn || 1);
         const heading = Math.min(1, Math.abs(turn));
         const stage = turnFrames * Math.max(0, 1 - heading / turnStart);
-        const phase = beat * swimFrames / TAU;
-        const current = Math.floor(phase);
         const step = Math.floor(stage);
-        const t = stage ? stage - step : phase - current;
+        const t = stage - step;
         const s = Math.sin(beat);
         const bank = 1 - heading * heading;
         const angle = pitch + turn * (0.022 * s - 0.17 * bank);
         const scale = size / width;
         const sx = side * scale * diameter(heading);
         const sy = scale * (1 - bank * 0.074 + 0.012 * Math.cos(beat));
+        bounds.x = x;
+        bounds.y = y;
+        bounds.width = Math.abs(width * sx);
+        bounds.height = height * sy;
+        bounds.alpha = hidden ? 0 : alpha;
         // Keep the same apparent opacity where two adjacent poses overlap.
         const top = alpha * t;
         const base = (alpha - top) / (1 - 0.985 * top);
-        const stroke = i => 'swim' + ((i % swimFrames + swimFrames) % swimFrames);
         function show(image, name, value, projected) {
             image.setVisible(value > 0);
             if (!value) return;
+            if (image.depth !== depth) image.setDepth(depth);
             image.setFrame(name).setPosition(offset + x, y).setRotation(angle)
                 .setScale(sx / projected, sy).setAlpha(value);
         }
-        if (live) live(offset + x, y, sx, sy, angle, beat, step ? 0 : stage ? base : alpha);
+        live(offset + x, y, sx, sy, angle, beat, step ? 0 : base, depth);
         if (step) show(first, 'turn' + (step - 1), base, stages[step - 1]);
-        else if (!mesh) show(first, stroke(current), base, 1);
         else first.setVisible(false);
         if (stage && step < turnFrames) show(second, 'turn' + step, top, stages[step]);
-        else if (!stage && !mesh) show(second, stroke(current + 1), top, 1);
         else second.setVisible(false);
     };
 }
