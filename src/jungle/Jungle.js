@@ -4,6 +4,7 @@ import { copyBloom } from '../garden/plants.js';
 import { planJungle } from './plan.js';
 import { freshSeed, seasonFor } from './seasons.js';
 import { createClimbers } from './climbers.js';
+import { createFlock } from './flock.js';
 import { makePlant, makeSandbar } from './flora.js';
 import { wetlandPlan, makeWetlandPlant } from './wetland.js';
 import { createDragonfly } from './wetlandDragonfly.js';
@@ -80,6 +81,7 @@ export default class Jungle extends Landscape {
         light.image.setScale(2);
         light.render(1);
         this.sky = createSky(this, plan);
+        this.flock = createFlock(this, total);
         this.garland = createGarland(this, total);
         const createStory = { river: createNest, canopy: createButterflies, creek: createNursery }[background];
         this.story = createStory(scene, offsetX, this.seed, plan, this.reducedMotion);
@@ -206,6 +208,7 @@ export default class Jungle extends Landscape {
         const patches = this.plan[this.answered++];
         this.sky.grow(this.answered);
         this.shower.grow(this.answered);
+        this.flock.grow(this.answered);
         this.story.grow(this.answered);
         this.climbers(this.answered);
         const first = patches[0];
@@ -315,6 +318,7 @@ export default class Jungle extends Landscape {
         this.clearing.update(delta, this.sky.dusk);
         this.story.update(delta, this.sky.dusk);
         this.shower.update(delta);
+        this.flock.update(delta, this.shower.shade, this.sky.dusk);
         this.sky.update(delta, this.shower.shade);
         if (this.finger) this.followFinger();
         this.fireflies?.update(dt, this.sky.dusk);
@@ -329,6 +333,7 @@ export default class Jungle extends Landscape {
         this.story.destroy();
         this.dragonfly?.destroy();
         this.shower.destroy();
+        this.flock.destroy();
         this.clearing.destroy();
         this.pollinators.destroy();
         this.platforms.length = 0;

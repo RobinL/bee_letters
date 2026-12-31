@@ -12,9 +12,38 @@ import { drift } from './petals.js';
 import { skyPosition } from './sky.js';
 import { gardenRandom } from '../garden/planting.js';
 import { planSwimmers } from './swimmers.js';
+import { birdPose, planFlock } from './flock.js';
+import { FRAMES } from './plumage.js';
 
 const seeds = Array.from({ length: 128 }, (_, i) => Math.round(i * 0xffffffff / 127));
 const patches = plan => [...plan.opening, ...plan.answers.flat()];
+
+test('flocks fly home in formation above the pictures and below the controls', () => {
+    const kinds = new Set();
+    for (const seed of seeds) {
+        for (const map of ['river', 'creek', 'canopy']) {
+            const flock = planFlock(seed, map);
+            kinds.add(flock.formation);
+            for (const [i, bird] of flock.birds.entries()) {
+                if (i) assert.ok(bird.behind - flock.birds[i - 1].behind > 55);
+                const pose = (t, back) => birdPose(flock, bird, t, back);
+                assert.equal(pose(0, false).alpha, 0);
+                assert.equal(pose(flock.duration, true).alpha, 0);
+                for (let t = 0; t < flock.duration; t += 0.11) {
+                    const p = pose(t, false), q = pose(t, true);
+                    assert.ok(Math.abs(p.x + q.x - 1344) < 1e-6);
+                    assert.equal(p.facing, -q.facing);
+                    assert.ok(p.frame >= 0 && p.frame < FRAMES);
+                    assert.ok(p.y + bird.span * 42 < 211);
+                    for (const point of [p, q]) {
+                        if (point.x > 973) assert.ok(point.y - bird.span * 42 > 71);
+                    }
+                }
+            }
+        }
+    }
+    assert.equal(kinds.size, 3);
+});
 
 test('replay changes the season and the opening stays in that season’s range', () => {
     const seen = new Set();
