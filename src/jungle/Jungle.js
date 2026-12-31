@@ -9,6 +9,7 @@ import { addVisitors, makeHabitat } from './visitors.js';
 import { addLeafcutters } from './leafcutters.js';
 import { createPollinators } from './pollinators.js';
 import { planLogs, FloatingLog } from './logs.js';
+import { createGarland } from './garland.js';
 import { createFireflies } from './fireflies.js';
 import { createNest } from './nest.js';
 import { createShower } from './shower.js';
@@ -59,6 +60,7 @@ export default class Jungle extends Landscape {
         light.image.setScale(2);
         light.render(1);
         this.sky = createSky(this, plan);
+        this.garland = createGarland(this, total);
         this.nest = createNest(scene, offsetX, this.seed, plan, this.reducedMotion);
         this.shower = createShower(scene, offsetX, this.seed, plan, this.reducedMotion);
         this.river = createRiver(scene, offsetX, gardenRandom(this.seed ^ 0x94514f34), this.reducedMotion);
@@ -162,7 +164,8 @@ export default class Jungle extends Landscape {
             const x = limb ? first.x + first.side * first.width * 0.62 : first.x;
             carryPetal(this.scene, flower, this.offsetX + x, Math.max(35, Math.min(first.y, 733)));
         }
-        const bloom = patches.some(p => p.kind === 'passionflower') ? copyBloom(this.scene.textures, flower.bloom) : null;
+        const bloom = copyBloom(this.scene.textures, flower.bloom);
+        this.garland.grow(this.answered, bloom);
         patches.forEach((patch, i) => this.reveal(patch, bloom, 710 + i * Math.min(230, 1950 / patches.length)));
         if (this.answered === this.plan.length) {
             this.river.finish();
