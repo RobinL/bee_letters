@@ -8,6 +8,7 @@ import bee2 from '../assets/images/bees/bee_2.png';
 import flowerBg from '../assets/images/background/flower_background.png';
 import { showLoading } from './loading.js';
 import { loadMap, selectedMap } from '../maps.js';
+import { voiceClip } from '../voice.js';
 
 const toAssetUrl = (mod) => {
     if (typeof mod === 'string') return mod;
@@ -52,19 +53,23 @@ export default class Preloader extends Phaser.Scene {
 
         BLOOM_TEXTURES.forEach(({ key, url }) => this.load.image(key, url));
 
+        const voices = new Map();
+        const queueVoice = (letter, name) => {
+            const clip = voiceClip(this, letter, name);
+            if (clip) voices.set(clip.key, clip.url);
+        };
         getRoundPictures(this.activeLetters).forEach(({ letter, name, key }) => {
             const itemUrl = ITEM_IMAGE_MAP[letter]?.[name];
             if (itemUrl) this.load.image(key, itemUrl);
-            if (LETTER_ITEM_VOICES[letter]?.includes(name)) {
-                this.load.audio(`voice_${key}`, `assets/voice/${letter}/${name}.webm`);
-            }
+            if (LETTER_ITEM_VOICES[letter]?.includes(name)) queueVoice(letter, name);
         });
 
         STANDALONE_VOICES.forEach(sound => {
-            if (this.activeLetters.includes(sound) && !this.cache.audio.exists('voice_letter_' + sound)) {
-                this.load.audio(`voice_letter_${sound}`, `assets/voice/alphabet/${sound}.webm`);
-            }
+            if (this.activeLetters.includes(sound)) queueVoice(sound);
         });
+        for (const [key, url] of voices) {
+            if (!this.cache.audio.exists(key)) this.load.audio(key, url);
+        }
 
         // Load bee sprites
         this.load.image('bee_1', STATIC_IMAGE_URLS.bee_1);

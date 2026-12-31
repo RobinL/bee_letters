@@ -3,7 +3,7 @@ import { AVAILABLE_SOUNDS, STANDALONE_VOICES } from '../config.js';
 import { maps, loadMap, selectedMap } from '../maps.js';
 import { showLoading } from './loading.js';
 import { cardWidth, cardHeight, cardY, drawPicker } from './pickerArt.js';
-import { createVoice } from '../voice.js';
+import { createVoice, voiceClip } from '../voice.js';
 import bee from '../assets/images/bees/bee_2.png';
 
 export default class Menu extends Phaser.Scene {
@@ -53,7 +53,7 @@ export default class Menu extends Phaser.Scene {
         this.voice = createVoice(this);
         this.preview = null;
         const ready = key => {
-            if (this.preview && key === 'voice_letter_' + this.preview) this.voice.speak(this.preview);
+            if (this.preview && key === voiceClip(this, this.preview)?.key) this.voice.speak(this.preview);
         };
         this.load.on('filecomplete', ready);
         this.events.once('shutdown', () => {
@@ -119,12 +119,13 @@ export default class Menu extends Phaser.Scene {
         this.preview = letter;
         this.voice.stop();
         if (!STANDALONE_VOICES.includes(letter)) return;
-        const key = 'voice_letter_' + letter;
-        if (this.cache.audio.exists(key)) {
+        const clip = voiceClip(this, letter);
+        if (!clip) return;
+        if (this.cache.audio.exists(clip.key)) {
             this.voice.speak(letter);
             return;
         }
-        this.load.audio(key, `assets/voice/alphabet/${letter}.webm`);
+        this.load.audio(clip.key, clip.url);
         if (!this.load.isLoading()) this.load.start();
     }
 
