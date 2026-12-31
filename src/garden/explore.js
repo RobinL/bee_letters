@@ -74,8 +74,9 @@ export function explore(scene, button, restore, active = () => true, changed = (
             scene.garden.channel?.();
             indicate();
             scene.showHint?.();
-        } else if (more) more.disabled = view.zoom >= limit;
+        } else if (more && more.disabled !== (view.zoom >= limit)) more.disabled = view.zoom >= limit;
         changed();
+        return p;
     }
 
     function reset() {
@@ -126,6 +127,13 @@ export function explore(scene, button, restore, active = () => true, changed = (
 
     function point(clientX, clientY) {
         const rect = canvas.getBoundingClientRect();
+        // Some WebKit gesture events only report a scale. Use the last
+        // pointer position on the canvas in that case.
+        if (clientX == null || clientY == null) {
+            const pointer = input.activePointer;
+            clientX = rect.left + rect.width * (pointer ? pointer.x / camera.width : 0.5);
+            clientY = rect.top + rect.height * (pointer ? pointer.y / camera.height : 0.5);
+        }
         return { clientX, clientY, u: (clientX - rect.left) / rect.width, v: (clientY - rect.top) / rect.height };
     }
 
@@ -134,10 +142,13 @@ export function explore(scene, button, restore, active = () => true, changed = (
         return { x: x - scene.garden.offsetX, y };
     }
 
+    const zoomEvents = { passive: false, signal: events.signal };
     canvas.addEventListener('wheel', e => {
+        if (pinch?.at && e.ctrlKey) return e.preventDefault();
         if (scene.leaving || !e.deltaY || held || pinch || e.metaKey) return;
         if (!view && e.deltaY > 0) return;
         e.preventDefault();
+        if (view?.zoom === limit && e.deltaY < 0) return;
         scene.garden.guide?.stop();
         const at = point(e.clientX, e.clientY);
         const { x, y } = anchor(at);
@@ -145,7 +156,36 @@ export function explore(scene, button, restore, active = () => true, changed = (
         const zoom = (view?.zoom ?? 1) * Math.exp(-amount * (e.ctrlKey ? 0.009 : 0.0022));
         if (zoom < 0.98) return reset();
         show(x, y, zoom, at);
-    }, { passive: false, signal: events.signal });
+    }, zoomEvents);
+
+    // Mac Safari reports a cumulative scale from the start of a trackpad
+    // pinch. iOS also emits these events alongside the two touches below.
+    if (!window.navigator.maxTouchPoints) {
+        canvas.addEventListener('gesturestart', e => {
+            if (scene.leaving || held || pinch) return;
+            e.preventDefault();
+            const at = point(e.clientX, e.clientY);
+            pinch = { ...anchor(at), at, zoom: view?.zoom ?? 1 };
+            scene.garden.guide?.stop();
+        }, zoomEvents);
+        canvas.addEventListener('gesturechange', e => {
+            if (!pinch?.at || scene.leaving) return;
+            e.preventDefault();
+            if (!Number.isFinite(e.scale) || e.scale <= 0) return;
+            const zoom = pinch.zoom * e.scale;
+            if (!view && zoom <= 1.01) return;
+            if (zoom < 0.98) return reset();
+            if (view?.zoom === clamp(zoom, 1, limit)) return;
+            // Entering resizes the canvas. Keep the updated fractions
+            // without measuring the board again on each scale change.
+            pinch.at = show(pinch.x, pinch.y, zoom, pinch.at);
+        }, zoomEvents);
+        canvas.addEventListener('gestureend', e => {
+            if (!pinch?.at) return;
+            e.preventDefault();
+            pinch = null;
+        }, zoomEvents);
+    }
 
     // Use client coordinates for a pinch. Both fingers arrive together and
     // the canvas can resize under them when the close view first opens.
