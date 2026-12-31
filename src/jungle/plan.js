@@ -1,4 +1,5 @@
 import { gardenRandom, GARDEN_WIDTH as WIDTH } from '../garden/planting.js';
+import { seasonFor } from './seasons.js';
 
 // A dominant flower, its companion and the leafy plants that recur between them.
 // The river, overhanging fruit and the inhabitants vary independently.
@@ -46,7 +47,7 @@ function frogChannel(visitors, echo) {
     return channels.reduce((a, b) => a.width > b.width ? a : b);
 }
 
-export function planJungle(total, seed) {
+export function planJungle(total, seed, background = 'river') {
     const random = gardenRandom(seed);
     const range = (a, b) => a + (b - a) * random();
     const pick = list => list[Math.floor(random() * list.length)];
@@ -61,14 +62,15 @@ export function planJungle(total, seed) {
     const opening = [];
     const arrivals = [];
     const greenery = [];
-    const [flower, companion, foliage] = pick(drifts);
+    const season = seasonFor(seed);
+    const [flower, companion, foliage] = pick(drifts.filter(([lead]) => season.flower.includes(lead)));
     const accents = ['powderPuff', 'torchGinger', 'orchids', 'heliconia', 'bromeliad'];
     const accent = pick(accents.filter(name => name !== flower && name !== companion));
     const flowerMix = [flower, flower, companion, accent, foliage, 'broadleaf', 'fern'];
     const overhang = shuffle(['lobster', 'cacao', 'orchid', 'spray']);
-    const climber = pick(['wreath', 'flame', 'orchid']);
-    const fruit = pick(['acai', 'cacao', 'lobster']);
-    const openingWidth = range(74, 344);
+    const climber = pick(season.climber);
+    const fruit = pick(season.fruit);
+    const openingWidth = range(...season.opening);
     const openingCentre = WIDTH / 2 + range(-0.35, 0.35) * openingWidth;
     const skylight = { x: openingCentre, width: openingWidth };
     const [first, second, third] = shuffle(birds);
@@ -145,7 +147,14 @@ export function planJungle(total, seed) {
 
     // Reserve clearings for families first. A larger gap between them can
     // support an extra stand of palms or a cluster of smaller plants.
-    const residents = shuffle(mammals);
+    const residents = shuffle(background === 'canopy'
+        ? mammals.filter(name => name !== 'otter' && name !== 'capybara') : mammals);
+    if (background === 'creek') {
+        // Leave an opening for one resident of the shallows in every marsh.
+        const resident = pick(['capybara', 'otter', 'tapir']);
+        residents.splice(residents.indexOf(resident), 1);
+        residents.push(resident);
+    }
     const sites = random() < 0.52
         ? [range(253, 367), range(951, 1090)]
         : [range(258, 325), range(577, 765), range(1023, 1086)];

@@ -1,6 +1,7 @@
 import { gardenRandom } from '../garden/planting.js';
 import { paintShower, SHOWER } from './showerArt.js';
 import { smooth } from './sky.js';
+import { seasonFor } from './seasons.js';
 
 const FALLS = 676;
 const DURATION = 9.6;
@@ -49,10 +50,10 @@ function impact(draw, x, y, age, scale, splash, islands) {
     if (p >= 1) return;
     // A sandbar that has grown out of the river can catch the rain.
     // Leave a margin for the expanding ring and the low bank of moss.
-    for (const bank of islands) {
+    for (const bank of islands ?? []) {
         if (y < bank.y + 16 && Math.abs(x - bank.x) < bank.width / 2 + 34 * scale) return;
     }
-    draw('ring', x, y, scale * (0.17 + 0.89 * Math.sqrt(p)), 0.93 * (1 - p));
+    if (islands) draw('ring', x, y, scale * (0.17 + 0.89 * Math.sqrt(p)), 0.93 * (1 - p));
     if (!splash || age >= 0.21) return;
     for (const sign of [-1, 1]) {
         const u = age / (sign === 1 ? 0.21 : 0.17);
@@ -117,7 +118,7 @@ function dew(draw, bead, t, offsetX, islands) {
         return;
     }
     const elapsed = age - bead.wait;
-    const landing = y < 176 && x > 155 && x < 1189;
+    const landing = islands && y < 176 && x > 155 && x < 1189;
     const distance = landing ? 201 - y : 28;
     const flight = Math.sqrt(distance / 438);
     if (elapsed < flight) {
@@ -149,16 +150,17 @@ function plane(scene, offsetX, depth) {
     return { draw, flush, destroy };
 }
 
-export function createShower(scene, offsetX, seed, plan, reducedMotion) {
+export function createShower(scene, offsetX, seed, plan, reducedMotion, background = 'river') {
     const { answers, skylight } = plan;
-    const middle = Math.ceil(answers.length * 0.45);
+    const middle = Math.ceil(answers.length * seasonFor(seed).rain);
     const random = gardenRandom(seed ^ 0x4c485365);
-    paintShower(scene.textures, skylight, random);
+    const forest = background === 'canopy';
+    paintShower(scene.textures, skylight, random, forest);
     const far = plane(scene, offsetX, -5.87);
     const near = plane(scene, offsetX, -2.8);
     const shower = reducedMotion ? null : planRain(seed);
     const beads = [];
-    const islands = [];
+    const islands = forest ? null : [];
     const bowX = FALLS + (skylight.x - FALLS) * 0.12;
     let started = false;
     let complete = false;
@@ -168,7 +170,7 @@ export function createShower(scene, offsetX, seed, plan, reducedMotion) {
 
     function settle(patch, group, layers) {
         if (reducedMotion) return;
-        if (patch.kind === 'sandbar') islands.push(patch);
+        if (patch.kind === 'sandbar') islands?.push(patch);
         const hanging = patch.kind === 'vine';
         if (layers.length < 2 || (!hanging && patch.bed !== 'near' && patch.bed !== 'front')) return;
         const choose = gardenRandom(patch.seed ^ 0x659721fc);
@@ -197,7 +199,7 @@ export function createShower(scene, offsetX, seed, plan, reducedMotion) {
         if (started || answered < middle) return;
         started = true;
         if (reducedMotion) {
-            far.draw('bow', bowX, 116, 1, 0.92);
+            far.draw('bow', bowX, forest ? 152 : 116, forest ? 1.78 : 1, 0.92);
             far.flush();
         } else begin(0.62);
     }
@@ -214,7 +216,7 @@ export function createShower(scene, offsetX, seed, plan, reducedMotion) {
         const sky = weather(time);
         shade = sky.shade;
         near.draw('cloud', 672, 384, 4, shade);
-        far.draw('bow', bowX, 116, 1, sky.bow);
+        far.draw('bow', bowX, forest ? 152 : 116, forest ? 1.78 : 1, sky.bow);
         for (let i = 0; i < 4; i++) {
             const p = (time * 0.34 + i * 0.25) % 1;
             const side = i % 2 ? -1 : 1;
@@ -239,7 +241,7 @@ export function createShower(scene, offsetX, seed, plan, reducedMotion) {
         far.destroy();
         near.destroy();
         beads.length = 0;
-        islands.length = 0;
+        if (islands) islands.length = 0;
         scene.textures.remove(SHOWER);
     }
 

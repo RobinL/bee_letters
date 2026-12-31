@@ -56,7 +56,37 @@ function rainbow(ctx, skylight, random) {
     }
 }
 
-export function paintShower(textures, skylight, random) {
+// After a canopy shower, the low sun catches the rain between the crowns.
+// Paint the shafts once, including the fine suspended droplets in each.
+function sunbreak(ctx, random) {
+    wash(ctx, 242, 45, 130, 85, '#fff597e6');
+    const light = ctx.createLinearGradient(0, 0, 0, 175);
+    light.addColorStop(0, '#fff8cc00');
+    light.addColorStop(0.32, '#fffde6b3');
+    light.addColorStop(1, '#ffe77900');
+    for (let i = 0; i < 28; i++) {
+        const x = random() * 149 + 175;
+        const w = 4 + random() ** 2 * 23;
+        const reach = 126 + (240 - x) * 0.57;
+        ctx.fillStyle = light;
+        ctx.globalAlpha = 0.12 + random() * 0.37;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + w, 0);
+        ctx.lineTo(x - reach + w * 1.74, 175);
+        ctx.lineTo(x - reach, 175);
+        ctx.fill();
+        ctx.fillStyle = '#fffdea';
+        for (let j = 0; j < 10; j++) {
+            const y = 42 + random() * 112;
+            ctx.beginPath();
+            ctx.arc(x + random() * w - reach * y / 175, y, 0.4 + random(), 0, 2 * Math.PI);
+            ctx.fill();
+        }
+    }
+}
+
+export function paintShower(textures, skylight, random, forest) {
     const atlas = textures.createCanvas(SHOWER, 512, 400);
     const ctx = atlas.context;
     function frame(name, x, y, width, height, paint) {
@@ -70,7 +100,7 @@ export function paintShower(textures, skylight, random) {
         ctx.restore();
     }
 
-    frame('bow', 0, 0, 396, 184, () => rainbow(ctx, skylight, random));
+    frame('bow', 0, 0, 396, 184, () => forest ? sunbreak(ctx, random) : rainbow(ctx, skylight, random));
     frame('cloud', 0, 190, 336, 192, () => {
         const shade = ctx.createLinearGradient(0, 0, 0, 192);
         shade.addColorStop(0, '#193d6660');

@@ -73,11 +73,12 @@ export function carryPetal(scene, flower, x, y, duration = 810) {
 // Shared painting and motion for one round. All scenery uses local coordinates
 // to the right of the letter column. Phaser owns the display objects on shutdown.
 export default class Landscape {
-    constructor(scene, offsetX) {
+    constructor(scene, offsetX, chooseSeed) {
         this.scene = scene;
         this.offsetX = offsetX;
         this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         this.seed = Math.floor(Math.random() * 4294967296);
+        if (chooseSeed) this.seed = chooseSeed(this.seed);
         this.answered = 0;
         this.textures = [];
         this.growing = [];
