@@ -81,7 +81,9 @@ function backBeds(add, palette, { choose, shuffle, range }) {
     }
     for (const side of [0, 1]) {
         const x = a => side ? 1344 - a : a;
-        const row = side ? [126, 264, 404] : [138, 301, 469];
+        // The outside frames can overhang the fence returns. Leave extra
+        // shoulder room for fruiting bushes between the two tall frames.
+        const row = side ? [103, 257, 412] : [118, 299, 474];
         row.forEach((centre, i) => {
             const kind = places[side * 3 + i];
             const species = kind ?? bushes.pop();
@@ -96,9 +98,9 @@ function backBeds(add, palette, { choose, shuffle, range }) {
                 { woody, support, pickSide: i === 0 ? (side ? -1 : 1) : 0, cultivar: variety(species) });
         });
         const short = bushes.pop();
-        add(short, x(82), 314, 148, range(108, 120), { cultivar: variety(short) });
+        add(short, x(82), 308, 148, range(106, 117), { cultivar: variety(short) });
         const pot = pots.pop();
-        add(pot, x(96), range(441, 454), 176, range(133, 156), { pot: true, cultivar: variety(pot) });
+        add(pot, x(96), range(447, 458), 176, range(132, 147), { pot: true, cultivar: variety(pot) });
     }
 }
 
@@ -112,9 +114,9 @@ function borders(add, palette, rows, { choose, range }) {
         const x = a => right ? 1344 - a : a;
         for (const a of [28, 135, 211, 356, right ? 444 : 527]) {
             add(flower(), x(a + range(-12, 12)), a < 50 ? 343 : a < 160 ? 245 : 228,
-                87, range(27, 46), { companion: true });
+                87, range(27, 42), { companion: true });
         }
-        add('sunflower', x(range(68, 91)), 654, 142, range(151, 213), { companion: true });
+        add('sunflower', x(range(68, 91)), 654, 142, range(151, 203), { companion: true });
         add(flower(), x(184), 651, 114, range(95, 137), { companion: true });
         for (const centre of [73, 206, 345, right ? 435 : 488]) {
             drift(x(centre), centre < 90 ? 256 : 229, range(118, 157), range(23, 33), choose(palette.herbs));

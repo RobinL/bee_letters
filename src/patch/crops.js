@@ -12,35 +12,7 @@ import { cucurbit } from './cucurbits.js';
 import { grapevine } from './grapes.js';
 import { potatoes } from './potatoes.js';
 import { herb } from './herbs.js';
-
-// A radicle first, then the fine lateral roots. In the front bed we can
-// see below ground, including before the storage root starts thickening.
-function underground({ range, custom }, length) {
-    const laterals = [];
-    for (let i = 0; i < 13; i++) {
-        const side = i % 2 ? 1 : -1;
-        const depth = range(0.15, 0.86);
-        laterals.push({ depth, dx: side * range(6, 18), dy: range(5, 16), at: depth * 0.33 + range(0.04, 0.27) });
-    }
-    custom((ctx, t) => {
-        ctx.strokeStyle = '#f9e4b39c';
-        ctx.lineWidth = 1.7;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.quadraticCurveTo(-2, 12 * Math.min(t * 8, 1), 0, Math.min(1, t * 2.7) * (length + 4));
-        ctx.stroke();
-        ctx.lineWidth = 0.85;
-        for (const { depth, dx, dy, at } of laterals) {
-            if (t <= at) continue;
-            const p = Math.min((t - at) * 4, 1);
-            const y = depth * length;
-            ctx.beginPath();
-            ctx.moveTo(0, y);
-            ctx.bezierCurveTo(dx * 0.45 * p, y + 3, dx * p * 0.42, y + dy * p, dx * p, y + dy * p);
-            ctx.stroke();
-        }
-    });
-}
+import { rootSystem } from './roots.js';
 
 function seedLeaves({ custom, range }, species, art) {
     const narrow = ['carrot', 'parsnip', 'beet', 'tomato', 'pepper'].includes(species);
@@ -85,13 +57,14 @@ function seedLeaves({ custom, range }, species, art) {
     });
 }
 
-function taproot({ species, cultivar = species, height, width }, brush, art) {
+function taproot(plot, brush, art) {
+    const { species, cultivar = species, height, width } = plot;
     const carrot = species === 'carrot';
     const long = carrot || species === 'parsnip';
     const root = art(cultivar);
     const length = Math.min(brush.range(long ? 72 : 59, long ? 81 : 73), width * 0.91 * root.height / root.width);
     const lean = brush.range(-0.065, 0.065);
-    underground(brush, length);
+    brush.custom(rootSystem(plot, length + 4, lean));
     brush.custom((ctx, t) => {
         if (t < 0.27) return;
         // Length is established before the shoulder fills out.
@@ -121,23 +94,38 @@ function taproot({ species, cultivar = species, height, width }, brush, art) {
     };
 }
 
-function rosette({ species, height }, brush, art) {
+function rosette({ species, height, width }, brush, art) {
     const loose = species === 'lettuce';
-    const { stamp, range } = brush;
-    const length = height * (loose ? 0.64 : 0.71);
+    const { stamp, range, pick } = brush;
     const head = art(species);
+    const length = Math.min(height * (loose ? 0.64 : 0.71), width * 0.96 * head.height / head.width);
     const angle = range(-0.2, 0.2);
-    for (let i = 0; i < 9; i++) {
-        const tilt = (i % 2 ? -1 : 1) * (1.47 - i * 0.17) + range(-0.12, 0.12);
-        const h = height * range(0.53, 0.76);
-        stamp(species + '-leaf', { x: 0, y: 0, at: 0.14 + i * 0.053 }, h,
+    const side = pick([-1, 1]);
+    const count = pick([8, 9, 10]);
+    // The first four wrapper leaves stay on the stalk. The upper whorl
+    // cups the developing heart, and comes away when the head is cut.
+    for (let i = 0; i < count; i++) {
+        if (i === 4) brush.pivot({ x: 0, y: 0 }, length);
+        const rank = i / (count - 1);
+        const tilt = (i % 2 ? -side : side) * (1.34 - rank * 1.25) + range(-0.12, 0.12);
+        const h = Math.min(height * range(0.53, 0.76), width * (0.58 + rank * 0.36));
+        stamp(species + '-leaf', { x: 0, y: -4 * rank, at: 0.14 + rank * 0.43 }, h,
             { angle: tilt, unfold: tilt * 0.84, width: h * 0.74, duration: 0.31, folded: true });
     }
+    const [heart] = brush.takeStems();
     return {
         harvest: { x: 0, y: 4 - length / 2, key: species, angle, height: length },
         paint(ctx, t, picked) {
             brush.paint(ctx, t);
-            if (t <= 0.48 || picked) return;
+            if (picked) {
+                ctx.fillStyle = species === 'purple' ? '#eed1df' : '#f6f3c3';
+                ctx.beginPath();
+                ctx.ellipse(0, -3, width * 0.098, 3.6, angle, 0, 2 * Math.PI);
+                ctx.fill();
+                return;
+            }
+            heart.paint(ctx, t);
+            if (t <= 0.48) return;
             const size = (t - 0.48) / 0.52;
             const h = length * size ** 0.74;
             const w = h * head.width / head.height;
@@ -196,7 +184,10 @@ export function makeCrop(plot, art) {
     if (species === 'potato') return potatoes(plot, brush, art);
     if (species !== 'cucumber') seedLeaves(brush, species, art);
     if (roots.includes(species)) return taproot(plot, brush, art);
-    if (greens.includes(species)) return rosette(plot, brush, art);
+    if (greens.includes(species)) {
+        brush.custom(rootSystem(plot));
+        return rosette(plot, brush, art);
+    }
     if (['pumpkin', 'cucumber', 'watermelon', 'courgette'].includes(species)) return cucurbit(plot, brush, art);
     return bush(plot, brush, art);
 }

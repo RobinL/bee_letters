@@ -1,39 +1,6 @@
-const stage = (t, start, end) => Math.min(1, Math.max(0, (t - start) / (end - start)));
+import { thread } from './roots.js';
 
-// Below the surface, shoots are pale and fleshy. Each thread can be
-// branched at the moment its growing tip reaches a particular node.
-function thread(lines, from, bend, end, width, until) {
-    function point(p) {
-        const u = 1 - p;
-        return {
-            x: u * u * from.x + 2 * u * p * bend.x + p * p * end.x,
-            y: u * u * from.y + 2 * u * p * bend.y + p * p * end.y,
-            at: u * from.at + p * until
-        };
-    }
-    lines.push((ctx, t) => {
-        if (t <= from.at) return;
-        const p = stage(t, from.at, until);
-        const { x, y } = point(p);
-        ctx.beginPath();
-        ctx.moveTo(from.x, from.y);
-        ctx.quadraticCurveTo(from.x + p * (bend.x - from.x), from.y + p * (bend.y - from.y), x, y);
-        if (width > 1.5) {
-            ctx.lineWidth = width + 1.2;
-            ctx.strokeStyle = '#5c381eb9';
-            ctx.stroke();
-        }
-        ctx.lineWidth = width;
-        ctx.strokeStyle = width > 1.5 ? '#cca475' : width > 0.8 ? '#ffe0a595' : '#ffe9b575';
-        ctx.stroke();
-        if (width > 1.5) {
-            ctx.lineWidth = width * 0.47;
-            ctx.strokeStyle = '#ffe5aa';
-            ctx.stroke();
-        }
-    });
-    return point;
-}
+const stage = (t, start, end) => Math.min(1, Math.max(0, (t - start) / (end - start)));
 
 // Adventitious roots run down from the underground nodes. Their fine
 // side roots stay visible in the cutaway as the tubers swell above them.

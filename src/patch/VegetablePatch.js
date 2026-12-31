@@ -64,7 +64,9 @@ export default class VegetablePatch extends Landscape {
         const { x, y, width, height, species, companion } = plot;
         const crop = makeCrop(plot, this.art);
         const uprooted = roots.includes(species) || alliums.includes(species);
-        const root = uprooted || species === 'potato';
+        // Every crop in the front row now has an underground portion.
+        // Keep their roots in the earth as the pot plants catch the wind.
+        const root = !!plot.row;
         const points = pickingPoints(crop, this.art);
         const half = Math.ceil(width * 0.73 + 30);
         const top = Math.ceil(height * (plot.border ? 2 : 1.27) + 20);

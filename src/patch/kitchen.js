@@ -1,3 +1,5 @@
+import { rootSystem } from './roots.js';
+
 export const alliums = ['onion', 'leek'];
 export const kitchenKinds = [...alliums, 'broccoli', 'cauliflower', 'chard'];
 
@@ -360,6 +362,7 @@ export function kitchen(plot, brush, art) {
     if (alliums.includes(species)) return allium(plot, brush, art);
     // First layer for cutCrop, behind the edible part.
     brush.pivot(0, 0);
+    brush.custom(rootSystem(plot));
     seedling(brush, species === 'chard', art);
     return species === 'chard' ? chard(plot, brush, art) : brassica(plot, brush, art(species));
 }

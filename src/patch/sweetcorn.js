@@ -35,7 +35,7 @@ function tassel(brush, tip, length) {
     }
 }
 
-function ear(brush, art, node, side, length, main) {
+function ear(brush, art, node, side, length, peelAt) {
     const angle = side * brush.range(0.29, 0.52);
     const joint = brush.shoot(node, { x: node.x + side * 4, y: node.y },
         { x: node.x + side * 7, y: node.y - 7 }, 4.7, 0.068)(1);
@@ -48,7 +48,7 @@ function ear(brush, art, node, side, length, main) {
         draw(ctx, t) {
             if (t <= joint.at) return;
             const h = length * stage(t, joint.at, 0.28) ** 0.71;
-            const peel = main ? stage(t, 0.83, 0.14) : 0;
+            const peel = stage(t, peelAt, 0.14);
             ctx.save();
             ctx.translate(joint.x, joint.y);
             ctx.rotate(angle);
@@ -74,6 +74,9 @@ export function sweetcorn({ height, width }, brush, art) {
     const { range, shoot, stamp, pick } = brush;
     const side = pick([-1, 1]);
     const ears = [];
+    // One of the shorter stems sometimes ripens just behind the leader.
+    // Choose the opposite side so both ears can be seen and picked.
+    const second = pick([0, 0, -side]);
     for (const i of [-1, 1, 0]) {
         const x = i * width * range(0.18, 0.24);
         const h = height * (i ? range(0.62, 0.78) : 0.83);
@@ -92,15 +95,16 @@ export function sweetcorn({ height, width }, brush, art) {
         }
         tassel(brush, stem(1), height * range(0.117, 0.155));
         const node = { ...stem(range(0.32, 0.4)), at: i ? range(0.489, 0.558) : 0.44 };
-        ears.push(ear(brush, art, node, i || side, h * (i ? 0.38 : 0.46), !i));
+        const peelAt = !i ? 0.83 : i === second ? 0.86 : 2;
+        ears.push(ear(brush, art, node, i || side, h * (i ? 0.38 : 0.46), peelAt));
     }
-    const harvest = ears.pop();
+    const harvest = ears.at(-1);
+    const picks = second ? [harvest, ears[second < 0 ? 0 : 1]] : [harvest];
     return {
-        harvest,
+        harvest, picks,
         paint(ctx, t, picked) {
             brush.paint(ctx, t);
-            for (const ear of ears) ear.draw(ctx, t);
-            if (!picked) harvest.draw(ctx, t);
+            for (const ear of ears) if (!picked?.has(ear)) ear.draw(ctx, t);
         }
     };
 }

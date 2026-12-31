@@ -73,7 +73,10 @@ export function bush({ species, cultivar = species, height, width, pickSide = 0 
         const sign = i % 2 ? side : -side;
         const node = trunk(0.14 + i * 0.136);
         const dx = sign * width * range(0.16, 0.27) * (i === 6 ? 0.55 : 1);
-        const tip = { x: node.x + dx, y: node.y - height * range(0.11, 0.17) };
+        // Train the lowest fruiting branches upwards so even their
+        // heaviest fruit hangs clear of the companion flowers.
+        const rise = i === 1 ? 0.086 : i === 2 ? 0.042 : 0;
+        const tip = { x: node.x + dx, y: node.y - height * (range(0.11, 0.17) + rise) };
         const branch = shoot(node, { x: tip.x - dx * 0.1, y: node.y - 1 }, tip, 2.5, 0.102);
         for (let j = 0; j < 3; j++) {
             const angle = j === 0 ? sign * 1.85 : j === 1 ? -sign * 0.41 : sign * range(0.41, 1.14);
@@ -85,21 +88,27 @@ export function bush({ species, cultivar = species, height, width, pickSide = 0 
         // can all be present on an indeterminate tomato at the same time.
         const at = 0.395 + i * 0.064 + range(-0.012, 0.014);
         const late = i > 4;
-        const count = tomato && !late ? (long ? 2 : 3) : 1;
+        const setting = !!green && i === 5;
+        const count = tomato && !late ? (long ? 2 : pick([2, 3, 3, 3])) : 1;
         const origin = { ...branch(0.65), at };
         // Keep trusses on the narrow corner plants inside their beds.
         // Bend the truss back in at the tip, retaining the space between
         // individual tomatoes instead of clamping them all to one point.
-        const reach = width * 0.315;
+        const reach = width * 0.29;
         const endX = Math.max(-reach, Math.min(reach, tip.x + sign * (tomato ? 21 : 7)));
         const axis = shoot(origin, { x: tip.x, y: tip.y - 7 },
-            { x: endX, y: tip.y + (tomato ? 14 : 5) }, 1.9, 0.049);
+            { x: endX, y: tip.y + (tomato ? 9 : 3) }, 1.9, 0.049);
         for (let j = 0; j < count; j++) {
             const base = axis((j + 1) / count);
-            const x = base.x + sign * (j === 1 ? 12 : -5);
-            const terminal = shoot(base, { x, y: base.y - 2 }, { x, y: base.y + 7 }, 1.6, 0.026)(1);
+            // Alternate the short stalks on either side of the truss.
+            // The last tomato hangs below the gap between the first pair.
+            const spread = j === 0 ? -10 : j === 1 ? 10 : -4;
+            const x = count === 1 ? base.x - sign * 4
+                : sign * Math.max(12, Math.min(width * 0.335, sign * base.x + spread * scale));
+            const y = base.y + (j === 2 ? 17 : 5) * scale + range(-3, 3);
+            const terminal = shoot(base, { x, y: base.y - 2 }, { x, y }, 1.6, 0.026)(1);
             const open = terminal.at + 0.047;
-            const close = late ? 2 : open + 0.072 + j * 0.018;
+            const close = late && !setting ? 2 : open + 0.072 + j * 0.018;
             const length = tomato ? (long ? 38 : 28) - j * 3 : aubergine ? 50 : long ? 53 : 45;
             const h = length * scale * range(0.91, 1.13);
             const angle = -sign * (j === 1 ? 0.33 : range(-0.31, 0.19));
@@ -111,8 +120,8 @@ export function bush({ species, cultivar = species, height, width, pickSide = 0 
                 draw(ctx, t) {
                     flower(ctx, t, terminal.at, close);
                     if (t <= close) return;
-                    const size = h * Math.sqrt(phase(t, close, Math.min(1, close + 0.128)));
-                    const colour = green ? phase(t, Math.min(0.95, close + 0.129), Math.min(1, close + 0.162)) : 1;
+                    const size = h * Math.sqrt(phase(t, close, setting ? close + 0.21 : Math.min(1, close + 0.128)));
+                    const colour = setting ? 0 : green ? phase(t, Math.min(0.95, close + 0.129), Math.min(1, close + 0.162)) : 1;
                     ctx.save();
                     ctx.translate(x, terminal.y);
                     ctx.rotate(angle);

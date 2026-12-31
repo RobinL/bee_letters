@@ -64,3 +64,29 @@ test('small hands can tap root leaves, but empty lawn and flower margins stay cl
         assert.equal(pickingTarget(plants, 380, 410), undefined);
     }
 });
+
+test('sweetcorn ripens one or two ears while at least one husk stays closed', () => {
+    const counts = new Set();
+    for (let seed = 0; seed < 24; seed++) {
+        const crop = makeCrop({ species: 'sweetcorn', width: 165, height: 188, seed }, art);
+        const { picks } = crop;
+        counts.add(picks.length);
+        const cobs = t => stamps(crop, t).filter(part => part.key === 'sweetcorn');
+        assert.equal(cobs(0.81).length, 0);
+        assert.equal(cobs(1).length, picks.length);
+        const rest = stamps(crop, 1, new Set(picks));
+        assert.ok(!rest.some(part => part.key === 'sweetcorn'));
+        assert.equal(rest.filter(part => part.key === 'corn-husk').length, 3 - picks.length);
+    }
+    assert.deepEqual(counts, new Set([1, 2]));
+});
+
+test('the top trusses keep flowers and developing fruit when the ripe crop is gone', () => {
+    for (const species of ['tomato', 'pepper']) {
+        const crop = makeCrop({ species, width: 150, height: 150, seed: 574 }, art);
+        const remaining = stamps(crop, 1, new Set(crop.picks)).map(p => p.key);
+        assert.equal(remaining.filter(key => key === species).length, 0);
+        assert.ok(remaining.includes('green-' + species));
+        assert.ok(remaining.includes(species + '-flower'));
+    }
+});
