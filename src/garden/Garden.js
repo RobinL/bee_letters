@@ -284,6 +284,10 @@ export default class Garden {
         group.add(image);
         const ctx = texture.context;
         ctx.translate(-left, -top);
+        const detail = this.scene.detail?.track(image, pen => {
+            pen.translate(-left, -top);
+            part.paint(pen, 1);
+        });
         return {
             image,
             render(t) {
@@ -293,6 +297,7 @@ export default class Garden {
                 part.paint(ctx, t);
                 ctx.restore();
                 texture.refresh();
+                detail?.(t === 1);
             }
         };
     }

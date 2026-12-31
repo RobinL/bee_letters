@@ -26,6 +26,11 @@ function prepareShore(scene, group, pond, habitat) {
         }
         scene.textures.addImage(key, canvas);
         pond.setTexture(key).setOrigin(0.5, 212 / 368);
+        scene.detail?.track(pond, pen => {
+            pen.translate(368, 212);
+            const steps = paintShore(pen, habitat, art);
+            while (!steps.next().done) { /* complete the bank in layer order */ }
+        })(true);
         ready = true;
         return true;
     };

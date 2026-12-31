@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { detailCache, detailSize } from './detail.js';
+import { closeSurface } from './display.js';
+
+test('inspection keeps a single bounded framebuffer on phones and high-density displays', () => {
+    for (const [w, h] of [[320, 523], [812, 335], [393, 793], [768, 976], [1920, 1080], [3840, 2160]]) {
+        for (const density of [1, 2, 3]) {
+            const result = closeSurface(w, h, density);
+            assert.ok(Math.abs(result.width - result.height * w / h) < 4);
+            assert.ok(result.width * result.height <= (Math.min(w, h) < 540 ? 1860000 : 3010000));
+            assert.ok(result.width <= w * density + 1);
+        }
+    }
+    assert.equal(detailSize(100, 110, 1.8).scale, 2);
+    assert.equal(detailSize(100, 110, 8).scale, 3);
+    assert.ok(detailSize(1008, 576, 4).pixels < 1754000);
+});
+
+test('detail follows visible plants, invalidates on picking and frees the extra canvases', t => {
+    const previous = globalThis.document;
+    t.after(() => {
+        if (previous) globalThis.document = previous;
+        else delete globalThis.document;
+    });
+    const canvases = new Map();
+    globalThis.document = {
+        createElement() {
+            return { getContext() { return { canvas: this, scale() {}, setTransform() {} }; } };
+        }
+    };
+    const scene = {
+        events: new EventEmitter(), garden: { paintScale: 0.75 },
+        textures: {
+            addImage(key, c) { canvases.set(key, c); return { source: [{ update() {} }] }; },
+            get(key) { return { getSourceImage: () => canvases.get(key) }; },
+            remove(key) { canvases.delete(key); }
+        }
+    };
+    const cache = detailCache(scene);
+    let count = 0;
+    function image(x) {
+        const target = Object.assign(new EventEmitter(), {
+            visible: true, texture: { key: 'ordinary' }, width: 75, height: 60, scaleX: 4/3, scaleY: 4/3,
+            getBounds() { return { x, y: 0, width: 100, height: 80 }; },
+            setTexture(key) { this.texture = { key }; return this; },
+            setOrigin() { return this; },
+            setDisplaySize(w, h) { assert.equal(w, 100); assert.equal(h, 80); }
+        });
+        target.changed = cache.track(target, () => count++);
+        target.changed(true);
+        return target;
+    }
+    const a = image(20), b = image(400);
+    const move = x => {
+        cache.focus({ x, y: 70, density: 2, width: 200, height: 140 });
+        scene.events.emit('postupdate');
+    };
+    move(80);
+    assert.notEqual(a.texture.key, 'ordinary');
+    assert.equal(b.texture.key, 'ordinary');
+    assert.equal(cache.pixels, 32000);
+    move(90);
+    assert.equal(count, 1);
+    a.changed(true);
+    assert.equal(a.texture.key, 'ordinary');
+    scene.events.emit('postupdate');
+    assert.equal(count, 2);
+    move(435);
+    assert.equal(a.texture.key, 'ordinary');
+    assert.equal(count, 3);
+    b.emit('destroy');
+    assert.equal(cache.pixels, 0);
+    move(80);
+    cache.focus(null);
+    assert.equal(canvases.size, 0);
+    move(80);
+    scene.events.emit('shutdown');
+    assert.equal(canvases.size, 0);
+    assert.equal(scene.events.listenerCount('postupdate'), 0);
+});

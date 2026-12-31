@@ -89,16 +89,24 @@ export default class VegetablePatch extends Landscape {
         const { image, texture, ctx } = this.canvas(half * 2, top + bottom, x, y, -5 + (plot.depthY ?? y) / 768);
         image.setDisplayOrigin(half * this.paintScale, top * this.paintScale);
         ctx.translate(half, top);
+        const draw = (pen, t, picked) => {
+            shade(pen, Math.max(plot.support ? 116 : 0, width * Math.sqrt(t) * 0.84));
+            if (picked && uprooted) dugHole(pen, plot, plant.points[0]);
+            plant.crop.paint(pen, t, picked);
+        };
+        const detail = this.scene.detail?.track(image, pen => {
+            pen.translate(half, top);
+            draw(pen, 1, plant.picked);
+        });
         const render = (t, picked) => {
             if (label?.alpha) label.setAlpha(Math.min(label.alpha, Math.max(0, (0.63 - t) * 4)));
             ctx.clearRect(-half, -top, 2 * half, top + bottom);
             ctx.save();
             ctx.imageSmoothingQuality = t === 1 ? 'high' : 'low';
-            shade(ctx, Math.max(plot.support ? 116 : 0, width * Math.sqrt(t) * 0.84));
-            if (picked && uprooted) dugHole(ctx, plot, plant.points[0]);
-            plant.crop.paint(ctx, t, picked);
+            draw(ctx, t, picked);
             ctx.restore();
             texture.refresh();
+            detail?.(t === 1);
         };
         const plant = { plot, crop, image, render, t: 0, goal: 0, points,
             leaf: { x, y: y - height * 0.55 }, flowers: crop.flowers?.map(() => ({ edible: !companion })) ?? [] };

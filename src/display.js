@@ -3,12 +3,26 @@
 export function surface(width, height, box, density = window.devicePixelRatio) {
     const fit = Math.min(box.width / width, box.height / height);
     const phone = Math.min(box.width, box.height) < 540;
-    const resolution = phone ? Math.min(1, fit * Math.min(2, Math.max(1.5, density))) : 1;
+    const resolution = phone ? Math.min(1, fit * Math.min(2, Math.max(1.5, density)))
+        : Math.max(1, fit * Math.min(2, density));
     const scale = Math.min(resolution, Math.sqrt(1850000 / (width * height)));
     return {
         width: Math.max(2, 2 * Math.round(width * scale / 2)),
         height: Math.max(2, 2 * Math.round(height * scale / 2)),
         paintScale: phone ? 0.75 : 1, fit
+    };
+}
+
+// Fill the available area in inspection mode, including the margins
+// normally reserved for the wide letter board. Resize only on entry and
+// rotation, never during a pinch. Keep the framebuffer within mobile limits.
+export function closeSurface(width, height, density = window.devicePixelRatio) {
+    const cap = Math.min(width, height) < 540 ? 1850000 : 3000000;
+    const scale = Math.min(Math.max(1, density), 2, 3072 / Math.max(width, height),
+        Math.sqrt(cap / (width * height)));
+    return {
+        width: Math.max(2, 2 * Math.round(width * scale / 2)),
+        height: Math.max(2, 2 * Math.round(height * scale / 2))
     };
 }
 

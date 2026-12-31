@@ -1,3 +1,4 @@
+import { detailCache } from '../detail.js';
 import Phaser from 'phaser';
 import { arrangePetals, BLOOM_STYLES } from '../flowerBloom.js';
 import { preparePictures, installPictures } from '../assets/packs.js';
@@ -125,6 +126,7 @@ class Tour extends Phaser.Scene {
             // WebKit composites this orientation.
             if (this.paused) this.game.loop.tick();
         });
+        this.detail = detailCache(this);
         this.garden = new Garden(this, 0, total, { seed, ending, paintScale: this.size.paintScale });
         this.events.once('shutdown', () => this.garden.destroy());
         const random = gardenRandom(seed ^ 0xe5ab1f16);
@@ -293,6 +295,7 @@ async function launch() {
         width: GARDEN_WIDTH,
         height: GARDEN_HEIGHT,
         audio: { noAudio: true },
+        input: { activePointers: 2 },
         backgroundColor: '#f6f1dc',
         scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
         callbacks: { preBoot: game => game.registry.set('pictures', images) },

@@ -81,7 +81,7 @@ export function createFernwood(landscape) {
         const trees = planFernwood(seed, ridge);
         const group = scene.add.container(offsetX, 0).setDepth(-5.904 + ridge * 0.001);
         const layer = landscape.layer(group, {
-            x: 0, y: 0, bounds: { left: 0, top: 57, width: 672, height: 285 },
+            x: 0, y: 0, diffuse: true, bounds: { left: 0, top: 57, width: 672, height: 285 },
             paint(ctx) {
                 ctx.scale(0.5, 0.5);
                 for (const fern of trees) tree(ctx, fern);

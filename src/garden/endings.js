@@ -109,7 +109,8 @@ export function revealEnding(garden, kind, seed, requested) {
     const texture = canvas(garden, 'garden-ending', 1008, 576, garden.paintScale);
     const ctx = texture.context;
     ctx.translate(-left, -top);
-    group.add(scene.add.image(left, top, texture.key).setScale(1 / garden.paintScale).setOrigin(0));
+    const image = scene.add.image(left, top, texture.key).setScale(1 / garden.paintScale).setOrigin(0);
+    group.add(image);
     const live = !garden.reducedMotion;
     const chicks = live && nest ? hatch(garden, group, nest) : null;
     const movable = live && !!(harvest || nest);
@@ -126,6 +127,12 @@ export function revealEnding(garden, kind, seed, requested) {
         ctx.restore();
         texture.refresh();
         if (t === 1) {
+            // Recreate the same seeded finale only on demand. Never replay
+            // the harvest, nest or visiting animals when the camera moves.
+            scene.detail?.track(image, pen => {
+                pen.translate(-left, -top);
+                designEnding(scene.textures, kind, seed, garden.place.light, variant).paint(pen, 1, movable);
+            })(true);
             // Keep the live parts and the finished image. The many little
             // source canvases for bark, flowers and grain can now be freed.
             paint = null;
