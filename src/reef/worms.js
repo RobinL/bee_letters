@@ -112,6 +112,10 @@ export function createInvertebrates(reef) {
     }
     function update(delta, pointer) {
         if (reef.reducedMotion) return;
+        // Let a mouse user aim at the animal before it retreats. The
+        // field guide records the target at the start of a press.
+        const mouse = reef.scene.input?.activePointer;
+        if (mouse && !mouse.wasTouch && !mouse.isDown) pointer = null;
         for (const animal of residents) animal.update(delta, pointer);
     }
     return { settle, update, residents };

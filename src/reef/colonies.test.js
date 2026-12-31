@@ -60,11 +60,11 @@ test('a mature branch fits its own canvas including its feather and polyp brushe
     }
 });
 
-function residents(reducedMotion) {
+function residents(reducedMotion, activePointer) {
     const reef = {
         reducedMotion, paintScale: 1, offsetX: 448,
         canvas: () => ({ texture: { add() {} } }),
-        scene: { add: { image: () => ({
+        scene: { input: { activePointer }, add: { image: () => ({
             setOrigin() { return this; }, setDepth() { return this; }, setFrame() { return this; },
             setVisible() { return this; }, setScale() { return this; }, setFlipX() { return this; },
             setPosition() { return this; }
@@ -115,4 +115,16 @@ test('reduced motion shows all three animals immediately and keeps them still', 
         a.update(1600, animal);
     }
     assert.deepEqual(snapshot(), start);
+});
+
+test('a mouse can point at an animal before clicking to open the guide', () => {
+    const mouse = { isDown: false, wasTouch: false };
+    const a = residents(false, mouse);
+    a.update(1600);
+    const worm = a.residents.find(r => r.species === 'worm');
+    a.update(180, worm);
+    assert.equal(worm.open, 1);
+    mouse.isDown = true;
+    a.update(180, worm);
+    assert.equal(worm.open, 0);
 });
