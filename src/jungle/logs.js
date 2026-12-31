@@ -39,37 +39,63 @@ export function floatAt(log, time) {
     };
 }
 
-// A few pictures have transparent margins below their feet. Measure at game
-// size once, without changing the sprite origin used for dragging and orbits.
-function footing(sprite) {
+// Spot the feet, wheels or tail of the drawing in the last few opaque
+// rows. Even very asymmetric pictures need the shadow on the right spot.
+export function footprint(pixels, w, h) {
+    let bottom = h, left = w, right = -1;
+    for (let y = h - 1; y >= 0; y--) {
+        if (right >= 0 && y < bottom - 8) break;
+        for (let x = 0; x < w; x++) {
+            if (pixels[4 * (y * w + x) + 3] <= 110) continue;
+            if (right < 0) bottom = y + 1;
+            left = Math.min(left, x);
+            right = Math.max(right, x);
+        }
+    }
+    const width = right < 0 ? Math.min(87, w * 0.69) : Math.min(96, Math.max(19, right - left + 10));
+    return { foot: bottom - h / 2, x: (left + right + 1 - w) / 2, width };
+}
+
+// Measure at game size once without changing the sprite origin used for
+// dragging and orbits. Hanging seats only need the height.
+export function footing(sprite, shadow) {
     const canvas = document.createElement('canvas');
     const w = canvas.width = Math.round(sprite.displayWidth);
     const h = canvas.height = Math.round(sprite.displayHeight);
     const ctx = canvas.getContext('2d');
     ctx.drawImage(sprite.texture.getSourceImage(), 0, 0, w, h);
-    const pixels = ctx.getImageData(0, 0, w, h).data;
-    for (let i = pixels.length - 1; i > 0; i -= 4) {
-        if (pixels[i] > 110) return Math.floor(i / (4 * w)) + 1 - h / 2;
-    }
-    return h / 2;
+    const { foot, x, width } = footprint(ctx.getImageData(0, 0, w, h).data, w, h);
+    shadow?.setX(x).setScale(width, 6);
+    return foot;
 }
 
-// Exact step of a damped spring about the current draft. Taking the
-// weight off a log makes it rise. A landing drives it down into the
-// water before it settles. The result is independent of the frame rate.
-export function bobAt(height, velocity, empty, dt) {
-    const equilibrium = empty ? -4.5 : 0;
-    const omega = 13;
-    const damping = 6.8;
-    const offset = height - equilibrium;
-    const sine = Math.sin(omega * dt) / omega;
-    const cosine = Math.cos(omega * dt);
+// Include the platform in the hit area, particularly helpful for thin
+// pictures. The child still picks up only the picture.
+export function platformHitArea(sprite, foot, width, below) {
+    const half = width / (2 * sprite.scaleX);
+    const top = Math.max(68, 122 - foot);
+    sprite.input.hitArea.setTo(sprite.width / 2 - half, sprite.height / 2 - top / sprite.scaleY,
+        half * 2, (top + foot + below) / sprite.scaleY);
+}
+
+// Exact step of a damped spring. Swinging vines and floating platforms
+// can settle at different speeds, independent of the frame rate.
+export function dampedStep(value, speed, centre, rate, damping, dt) {
+    const offset = value - centre;
+    const sine = Math.sin(rate * dt) / rate;
+    const cosine = Math.cos(rate * dt);
     const decay = Math.exp(-damping * dt);
-    const lifted = (velocity + damping * offset) * sine + offset * cosine;
+    const lifted = (speed + damping * offset) * sine + offset * cosine;
     return {
-        height: equilibrium + decay * lifted,
-        velocity: decay * (velocity * cosine - (damping * velocity + (omega ** 2 + damping ** 2) * offset) * sine)
+        height: centre + decay * lifted,
+        velocity: decay * (speed * cosine - (damping * speed + (rate ** 2 + damping ** 2) * offset) * sine)
     };
+}
+
+// Taking the weight off makes a platform rise. A landing drives it down
+// into the water before it settles.
+export function bobAt(height, velocity, empty, dt) {
+    return dampedStep(height, velocity, empty ? -4.5 : 0, 13, 6.8, dt);
 }
 
 // Curved, broken strokes catch the light only on the near edge of each wave.
@@ -127,7 +153,10 @@ function wake(ink, width, time, splash, departure) {
     }
 }
 
-export class FloatingLog {
+// A log and a lily pad carry the same pictures. They share the pickup,
+// return flight, weight transfer and reflected rider, but each draws its
+// own waterline and follows its own current.
+export class FloatingPlatform {
     constructor(scene, offsetX, plan, reducedMotion, river) {
         this.plan = plan;
         this.offsetX = offsetX;
@@ -138,34 +167,20 @@ export class FloatingLog {
         this.draft = 0;
         this.velocity = 0;
         this.departure = 0;
-        const { width, texture, flip } = plan;
+        this.touchWidth = 156;
+        this.touchBelow = 27;
         this.group = scene.add.container(offsetX + plan.x, plan.y).setDepth(-0.6);
-        // The painted top of each trunk is 26 px down in the source image.
-        this.trunk = scene.add.image(0, 0, texture).setFlipX(flip).setOrigin(0.5, 0.3);
-        this.trunk.setScale(width / this.trunk.width);
-        this.line = width * 0.117;
-        this.below = scene.add.image(0, 0, texture).setFlipX(flip).setOrigin(0.5, 0.3)
-            .setScale(this.trunk.scaleX).setTint(0x73dacf);
-        this.bark = new Reflection(scene, this.group, texture, 4);
         this.contact = scene.add.ellipse(0, 1, 1, 1, 0x48240e, 0.38);
-        this.foam = scene.add.graphics();
-        this.group.add([this.below, this.trunk, this.contact, this.foam]);
     }
 
     board(sprite) {
         this.rider = sprite;
         if (this.picture) this.picture.use(sprite.texture.key);
         else this.picture = new Reflection(sprite.scene, this.group, sprite.texture.key, 9);
-        this.foot = footing(sprite);
+        this.foot = footing(sprite, this.contact);
         this.held = false;
         this.returning = null;
-        this.contact.setScale(Math.min(87, sprite.displayWidth * 0.69), 6);
-        // Include the log in the hit area, particularly helpful for long, thin
-        // pictures. The child still picks up only the picture.
-        const half = 78 / sprite.scaleX;
-        const top = Math.max(68, 122 - this.foot);
-        sprite.input.hitArea.setTo(sprite.width / 2 - half, sprite.height / 2 - top / sprite.scaleY,
-            half * 2, (top + this.foot + 27) / sprite.scaleY);
+        platformHitArea(sprite, this.foot, this.touchWidth, this.touchBelow);
         this.update(0);
     }
 
@@ -206,11 +221,10 @@ export class FloatingLog {
         }
     }
 
-    place(t) {
-        const { rider, group, trunk, foot, returning } = this;
-        const angle = trunk.rotation;
+    place(t, angle, dy) {
+        const { rider, group, foot, returning } = this;
         let x = group.x + Math.sin(angle) * foot;
-        let y = group.y + trunk.y - Math.cos(angle) * foot;
+        let y = group.y + dy - Math.cos(angle) * foot;
         if (returning) {
             const p = t * t * (3 - 2 * t);
             x += (returning.x - x) * (1 - p);
@@ -221,25 +235,70 @@ export class FloatingLog {
         this.contact.setAlpha(t);
     }
 
-    update(dt) {
+    advance(dt, duration) {
         this.time += dt;
-        const { plan, group, trunk, time } = this;
-        const { x, y, angle } = this.reducedMotion ? { ...plan, angle: 0 } : floatAt(plan, time);
-        // A matched picture is replaced on the same log. When there are no
-        // pictures left in the pool, let the empty log slip under the water.
+        // The next rider boards immediately. If the pool ran out of
+        // pictures, allow this empty platform to leave the scene.
         if (!this.rider) {
-            this.departure = this.reducedMotion ? 1 : Math.min(1, this.departure + dt / 0.92);
+            this.departure = this.reducedMotion ? 1 : Math.min(1, this.departure + dt / duration);
             if (this.departure === 1) {
-                group.destroy();
-                return;
+                this.group.destroy();
+                return false;
             }
         }
-        const { line, departure } = this;
         const spring = bobAt(this.draft, this.velocity, this.held || !!this.returning, dt);
         this.draft = spring.height;
         this.velocity = spring.velocity;
         this.splash = Math.min(1, this.splash + dt / 0.82);
-        const impulse = (1 - this.splash) ** 2;
+        this.impulse = (1 - this.splash) ** 2;
+        this.contact.setVisible(!!this.rider && !this.held);
+        return true;
+    }
+
+    carry(dt, angle, dy) {
+        const { group, rider, line, time, impulse } = this;
+        if (!rider) return;
+        if (this.returning) {
+            this.returning.t = Math.min(1, this.returning.t + dt / 0.36);
+            this.place(this.returning.t, angle, dy);
+            if (this.returning.t === 1) {
+                const { travel } = this.returning;
+                this.returning = null;
+                this.velocity = 20 + 22 * travel;
+                if (travel > 0.2) {
+                    this.splash = 0;
+                    this.river.disturb(group.x - this.offsetX, group.y + line);
+                }
+            }
+        } else if (!this.held) this.place(1, angle, dy);
+        const away = Math.hypot(rider.x - group.x, rider.y + this.foot - group.y - dy);
+        this.picture.draw({
+            x: rider.x, y: rider.y, line: group.y + line, width: rider.displayWidth,
+            angle: rider.rotation, time, impulse,
+            alpha: 0.39 * Math.max(0, 1 - away / 54)
+        });
+    }
+}
+
+export class FloatingLog extends FloatingPlatform {
+    constructor(scene, offsetX, plan, reducedMotion, river) {
+        super(scene, offsetX, plan, reducedMotion, river);
+        const { width, texture, flip } = plan;
+        // The painted top of each trunk is 26 px down in the source image.
+        this.trunk = scene.add.image(0, 0, texture).setFlipX(flip).setOrigin(0.5, 0.3);
+        this.trunk.setScale(width / this.trunk.width);
+        this.line = width * 0.117;
+        this.below = scene.add.image(0, 0, texture).setFlipX(flip).setOrigin(0.5, 0.3)
+            .setScale(this.trunk.scaleX).setTint(0x73dacf);
+        this.bark = new Reflection(scene, this.group, texture, 4);
+        this.foam = scene.add.graphics();
+        this.group.add([this.below, this.trunk, this.contact, this.foam]);
+    }
+
+    update(dt) {
+        if (!this.advance(dt, 0.92)) return;
+        const { plan, group, trunk, time, impulse, line, departure } = this;
+        const { x, y, angle } = this.reducedMotion ? { ...plan, angle: 0 } : floatAt(plan, time);
         const dy = Math.max(350 - y, this.draft) + departure ** 2 * (line + 12);
         group.setPosition(this.offsetX + x, y).setAlpha(1 - departure ** 2);
         trunk.setPosition(0, dy).setRotation(angle);
@@ -258,28 +317,8 @@ export class FloatingLog {
             alpha: 0.38 * group.alpha
         });
         this.foam.setPosition(0, line).setRotation(angle * 0.69);
-        this.contact.setPosition(0, dy + 1).setRotation(angle).setVisible(!!this.rider && !this.held);
+        this.contact.setY(dy + 1 + this.contact.x * Math.sin(angle)).setRotation(angle);
         wake(this.foam, plan.width, time + plan.phase, this.splash, departure);
-        if (!this.rider) return;
-        if (this.returning) {
-            this.returning.t = Math.min(1, this.returning.t + dt / 0.36);
-            this.place(this.returning.t);
-            if (this.returning.t === 1) {
-                const { travel } = this.returning;
-                this.returning = null;
-                this.velocity = 20 + 22 * travel;
-                if (travel > 0.2) {
-                    this.splash = 0;
-                    this.river.disturb(x, y + line);
-                }
-            }
-        } else if (!this.held) this.place(1);
-        const rider = this.rider;
-        const away = Math.hypot(rider.x - group.x, rider.y + this.foot - y - dy);
-        this.picture.draw({
-            x: rider.x, y: rider.y, line: y + line, width: rider.displayWidth,
-            angle: rider.rotation, time, impulse,
-            alpha: 0.39 * Math.max(0, 1 - away / 54)
-        });
+        this.carry(dt, angle, dy);
     }
 }
