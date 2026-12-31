@@ -137,7 +137,7 @@ function ripples(ink, x, y, width, elapsed) {
 export function addVisitors(scene, group, patch, habitat, reducedMotion) {
     const { guest, kind, side, bed, family, width, height } = patch;
     const random = gardenRandom(patch.seed ^ 0x38ab5e);
-    const frog = kind === 'pool';
+    const frog = kind === 'pool' || kind === 'bracket' || kind === 'parasol';
     const perched = kind === 'branch';
     const wading = kind === 'wader';
     const bird = perched && !!feet[guest];
@@ -147,7 +147,7 @@ export function addVisitors(scene, group, patch, habitat, reducedMotion) {
     const ceiling = side === 1 ? 7 : 61;
     const rise = perched && bed === 'back' ? Math.min(height + 12, patch.y - ceiling - 9) : height;
     const rig = !reducedMotion && !frog ? articulate(scene, group, guest) : null;
-    const ink = frog && !reducedMotion ? scene.add.graphics() : null;
+    const ink = kind === 'pool' && !reducedMotion ? scene.add.graphics() : null;
     if (ink) group.add(ink);
 
     // A shared clock lets a parent answer its young. Other perches wait
@@ -174,7 +174,7 @@ export function addVisitors(scene, group, patch, habitat, reducedMotion) {
         const footprint = size * sprite.width;
         const start = child ? 0.75 : 0.54;
         group.add([shadow, actor]);
-        const mirror = frog && new Reflection(scene, actor, sprite.texture.key, 5);
+        const mirror = kind === 'pool' && new Reflection(scene, actor, sprite.texture.key, 5);
 
         return (t, time, reverse, greeting, seconds) => {
             const arrived = ease((t - start) / (1 - start));
@@ -192,7 +192,7 @@ export function addVisitors(scene, group, patch, habitat, reducedMotion) {
                 const blend = reverse ? 1 - jump : jump;
                 x += (habitat.far - habitat.near) * blend;
                 y -= 12 * blend;
-                line = habitat.rim.near + (habitat.rim.far - habitat.rim.near) * blend;
+                if (mirror) line = habitat.rim.near + (habitat.rim.far - habitat.rim.near) * blend;
                 const turn = clamp((time - 2.06) / 0.28);
                 if (reverse !== (turn > 0.5)) direction *= -1;
                 lift = arc(jump) * (patch.y > 580 ? 13 : 38 + 12 * reach) + arc(turn) * 8;
