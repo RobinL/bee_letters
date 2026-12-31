@@ -100,6 +100,15 @@ export default defineConfig({
                 // Map art is already encoded at its intended size and quality.
                 if (/\/images\/(garden|jungle)\//.test(url.pathname)) return new URLSearchParams();
 
+                // Both the game (130px) and catalogue (84px) draw small
+                // pictures. Keep a little over 2x resolution without
+                // decoding the full-size originals into the texture cache.
+                if (url.pathname.includes('/images/items/')) {
+                    return new URLSearchParams({
+                        format: 'webp', quality: '79', w: '280', h: '280', fit: 'inside', as: 'url'
+                    });
+                }
+
                 if (url.pathname.includes('/flower/bloom/')) {
                     return new URLSearchParams({ format: 'webp', quality: '74', as: 'url' });
                 }
@@ -107,7 +116,6 @@ export default defineConfig({
                 return new URLSearchParams({
                     format: 'webp',
                     quality: '60',
-                    width: '800',
                     as: 'url'
                 });
             },
