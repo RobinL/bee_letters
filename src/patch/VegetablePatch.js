@@ -11,7 +11,7 @@ import { sow, water } from './planting.js';
 import { createVisitors } from './visitors.js';
 import { createHarvest } from './harvest.js';
 import { patchArt } from './watercolours.js';
-import { liftPoint, pickingPoints, pickingTarget } from './picking.js';
+import { liftPoint, pickingPoints, pickingTarget, sweptFruit } from './picking.js';
 import { createBirds } from '../garden/birds.js';
 import { feederPath } from './feeders.js';
 import { rabbitGame } from './rabbit.js';
@@ -169,7 +169,10 @@ export default class VegetablePatch extends Landscape {
         this.can.setScale(118 / this.can.width);
         this.remaining = 0;
         for (const plant of this.plants.values()) this.remaining += plant.points.length;
-        this.ending = { tap: (x, y) => this.pickAt(x, y) };
+        this.ending = {
+            tap: (x, y) => this.pickAt(x, y),
+            sweep: (a, b, radius) => this.sweep(a, b, radius)
+        };
         // Show one example without requiring a child to read the prompt.
         const show = () => {
             const example = [...this.plants.values()].find(p => roots.includes(p.plot.species) && !p.picked);
@@ -266,6 +269,21 @@ export default class VegetablePatch extends Landscape {
         this.scene.showHint();
     }
 
+    sweep(a, b, radius) {
+        if (!this.remaining || this.gathering) return;
+        const start = { x: a.x - this.offsetX, y: a.y };
+        const end = { x: b.x - this.offsetX, y: b.y };
+        for (const plant of this.plants.values()) {
+            if (!plant.points.length || plant.t !== 1 || plant.picked?.size === plant.points.length) continue;
+            const items = sweptFruit(plant, start, end, radius);
+            if (!items.length) continue;
+            this.example = null;
+            this.packets.hide();
+            this.pickMany(plant, items);
+            this.rabbit.picked(items[0]);
+        }
+    }
+
     // One tap on the basket sweeps up the rest, even on a small phone.
     gather() {
         if (this.gathering) return;
@@ -283,8 +301,12 @@ export default class VegetablePatch extends Landscape {
     // Reserve taps during the final growth spurt. A whole truss can be
     // gathered together with one repaint, even if one fruit is in flight.
     pick(plant, fruit) {
-        for (const { item } of plant.points) {
-            if ((fruit && item !== fruit) || plant.picked?.has(item)) continue;
+        this.pickMany(plant, fruit ? [fruit] : plant.points.map(point => point.item));
+    }
+
+    pickMany(plant, items) {
+        for (const item of items) {
+            if (plant.picked?.has(item)) continue;
             (plant.picked ??= new Set()).add(item);
             (plant.pending ??= []).push(item);
         }
@@ -293,7 +315,7 @@ export default class VegetablePatch extends Landscape {
 
     lift(plant) {
         plant.render(1, plant.picked);
-        for (const fruit of plant.pending) this.harvest.pick(liftPoint(plant, fruit), plant.plot, !this.gathering);
+        for (const fruit of plant.pending) this.harvest.pick(liftPoint(plant, fruit), plant.plot, !this.gathering && plant.pending.length === 1);
         this.remaining -= plant.pending.length;
         plant.pending = null;
         if (!this.remaining) {

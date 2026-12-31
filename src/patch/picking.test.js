@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { makeCrop } from './crops.js';
 import { planPatch } from './layout.js';
-import { liftPoint, pickingPoints, pickingTarget } from './picking.js';
+import { liftPoint, pickingPoints, pickingTarget, sweptFruit } from './picking.js';
 import { stamps } from './recordPaint.js';
 
 const art = key => ({ key, width: key.endsWith('potato') ? 93 : 42, height: 60 });
@@ -110,4 +110,34 @@ test('neighbouring trusses and paired cucumber stems leave room for each pick', 
         }
     }
     assert.equal(seen.size, Object.keys(gaps).length);
+});
+
+test('a quick sweep collects crossed berries even when there are no intermediate touch events', () => {
+    const plant = {
+        plot: { x: 10, y: 45 }, image: { rotation: Math.PI / 2 },
+        points: [-77, -20, 38, 72].map(y => ({
+            width: 10, item: { x: 0, y, key: 'redcurrant', height: 14, angle: 0 }
+        }))
+    };
+    const a = { x: -100, y: 45 }, b = { x: 92, y: 45 };
+    const all = plant.points.map(p => p.item);
+    assert.deepEqual(sweptFruit(plant, a, b, 12), all);
+    plant.picked = new Set(all.slice(1, 3));
+    assert.deepEqual(sweptFruit(plant, b, a, 12), [all[0], all[3]]);
+    assert.deepEqual(sweptFruit(plant, a, a, 12), []);
+    assert.deepEqual(sweptFruit(plant, b, b, 12), [all[0]]);
+    assert.deepEqual(sweptFruit(plant, { x: -100, y: 64 }, { x: 92, y: 64 }, 12), []);
+});
+
+test('a swipe over a swaying crop reaches the same tilted fruit as a precise tap', () => {
+    for (let seed = 0; seed < 16; seed++) {
+        for (const plant of ediblePlots(seed)) {
+            const fruit = plant.crop.harvest;
+            const { x, y } = liftPoint(plant, fruit);
+            const taken = sweptFruit(plant, { x: x - 75, y: y + 28 }, { x: x + 75, y: y - 28 }, 12);
+            assert.ok(taken.includes(fruit));
+            plant.picked = new Set(taken);
+            assert.deepEqual(sweptFruit(plant, { x: x + 75, y: y - 28 }, { x: x - 75, y: y + 28 }, 12), []);
+        }
+    }
 });

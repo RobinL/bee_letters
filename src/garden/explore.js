@@ -65,9 +65,29 @@ export function explore(scene, button, restore, active = () => true, changed = (
     input.on('pointerdown', pointer => {
         if (!active() || held) return;
         held = { pointer, x: pointer.x, y: pointer.y, view };
+        const sweep = scene.garden.ending?.sweep;
+        if (!view && sweep) {
+            held.sweep = sweep;
+            const pixels = scene.game.canvas.getBoundingClientRect().width;
+            held.radius = Math.max(12, Math.min(36, 10 * camera.width / pixels));
+        }
     });
+    // A zoomed drag always pans. Only gardens with a sweep action can
+    // consume an unzoomed drag. Leave small finger movements as taps.
+    function sweepTo(pointer) {
+        if (!held.sweep || scene.paused || !active()) return;
+        const distance = Math.hypot(pointer.x - held.x, pointer.y - held.y);
+        if (distance < (held.moved ? 1 : held.radius * 1.35)) return;
+        const a = camera.getWorldPoint(held.x, held.y);
+        const b = camera.getWorldPoint(pointer.x, pointer.y);
+        held.sweep(a, b, held.radius);
+        held.x = pointer.x;
+        held.y = pointer.y;
+        held.moved = true;
+    }
     input.on('pointermove', pointer => {
-        if (pointer !== held?.pointer || !held.view) return;
+        if (pointer !== held?.pointer) return;
+        if (!held.view) return sweepTo(pointer);
         const dx = pointer.x - held.x, dy = pointer.y - held.y;
         if (Math.hypot(dx, dy) < 8) return;
         held.moved = true;
@@ -76,7 +96,9 @@ export function explore(scene, button, restore, active = () => true, changed = (
     });
     input.on('pointerup', pointer => {
         if (pointer !== held?.pointer) return;
-        const tap = !held.moved && pointer.event?.type !== 'touchcancel';
+        const cancelled = pointer.event?.type === 'touchcancel';
+        if (!cancelled && !held.view) sweepTo(pointer);
+        const tap = !held.moved && !cancelled;
         held = null;
         if (tap && active() && !scene.paused) {
             const { x, y } = camera.getWorldPoint(pointer.x, pointer.y);

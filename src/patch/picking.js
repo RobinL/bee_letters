@@ -45,3 +45,24 @@ export function pickingTarget(plants, x, y, review = false) {
     }
     return target;
 }
+
+// Test the entire finger path, not just the few points the touchscreen
+// delivers. Transform a segment into the ellipse of each tilted fruit,
+// then find the closest point to its centre in that space.
+export function sweptFruit(plant, from, to, radius) {
+    const hits = [];
+    for (const { item, width } of plant.points) {
+        if (plant.picked?.has(item)) continue;
+        const { angle, x, y } = liftPoint(plant, item);
+        const a = Math.cos(angle), b = Math.sin(angle);
+        const w = width / 2 + radius, h = item.height / 2 + radius;
+        const u = ((from.x - x) * a + (from.y - y) * b) / w;
+        const v = ((from.y - y) * a - (from.x - x) * b) / h;
+        const dx = ((to.x - from.x) * a + (to.y - from.y) * b) / w;
+        const dy = ((to.y - from.y) * a - (to.x - from.x) * b) / h;
+        const length2 = dx * dx + dy * dy;
+        const t = length2 ? Math.min(1, Math.max(0, -(u * dx + v * dy) / length2)) : 0;
+        if ((u + t * dx) ** 2 + (v + t * dy) ** 2 <= 1) hits.push(item);
+    }
+    return hits;
+}

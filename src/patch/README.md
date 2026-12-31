@@ -19,7 +19,7 @@
 
 Select **Veg patch**, choose three sounds and start. Drag a picture to a flower or tap the picture and its flower to sow or water a crop. An incorrect match sends the picture home.
 
-After the last answer, a root vegetable lifts out of the ground and lands in the basket. Tap individual fruits, pods or vegetables to pick them. A packet shows the name and picture of each variety. Tap the basket to gather the rest, then tap it again to browse the harvest. On a tall phone, three packets fit in the empty picture tray. Tap either neighbour to bring it to the centre.
+After the last answer, a root vegetable lifts out of the ground and lands in the basket. Tap individual fruits, pods or vegetables to pick them. At normal size, sweep a finger across the beds to gather several at once. When zoomed in, drag to look around instead. A packet shows the name and picture of each variety. Tap the basket to gather the rest, then tap it again to browse the harvest. On a tall phone, three packets fit in the empty picture tray. Tap either neighbour to bring it to the centre.
 
 ### After the last letter
 
