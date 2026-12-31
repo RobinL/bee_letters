@@ -4,6 +4,7 @@ import { planJungle } from './plan.js';
 import { freshSeed, seasonFor, seasons } from './seasons.js';
 import { planClimber } from './climbers.js';
 import { forestPlan } from './forest.js';
+import { planFernwood } from './fernwood.js';
 import { planAir, moteAt } from './glade.js';
 import { planRafts } from './rafts.js';
 import { planColony } from './backwater.js';
@@ -180,6 +181,21 @@ test('forest keeps every reward and frog but replaces all the aquatic patches', 
         assert.equal(new Set(guests).size, guests.length);
     }
     assert.equal(hues.size, 5);
+});
+
+test('the tree ferns recede along both slopes and leave a path to the light', () => {
+    for (const seed of seeds) {
+        for (const ridge of [0, 1]) {
+            const trees = planFernwood(seed, ridge);
+            assert.ok(trees.some(tree => tree.x < 540));
+            assert.ok(trees.some(tree => tree.x > 804));
+            for (const tree of trees) {
+                assert.ok(Math.abs(tree.x - 672) > 76);
+                assert.ok(tree.y > 582 && tree.y < 676);
+                assert.ok(tree.height > 0 && tree.span > 0);
+            }
+        }
+    }
 });
 
 test('forest pollen stays on the painting and a fallen petal comes to rest on land', () => {

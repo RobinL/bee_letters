@@ -27,7 +27,41 @@ export function planFlight(seed) {
         tilt: range(-0.17, 0.17),
         start: i % 2 ? -1 : 1
     }));
+    spaceFlights(butterflies, random);
     return { species, butterflies };
+}
+
+// Give each newcomer a route past the others in the first few seconds
+// after emergence. Evaluate the same swoops that will be drawn, including
+// the staggered take-offs. Avoid pushing them apart abruptly in mid-air.
+function spaceFlights(brood, random) {
+    const routes = [];
+    for (const [i, butterfly] of brood.entries()) {
+        let best = -Infinity;
+        const start = butterfly.phase;
+        for (let j = 0; j < (i ? 32 : 1); j++) {
+            const phase = start + j * TAU / 32;
+            const speed = j === 0 ? butterfly.speed : 0.51 + random() * 0.17;
+            const y = j === 0 ? butterfly.y : (i % 2 ? 282 : 480) + (random() - 0.5) * 40;
+            const trial = { ...butterfly, phase, speed, y };
+            const route = Array.from({ length: 37 }, (_, k) => circuit(trial, 2.67 + k * 0.21 - trial.delay, 1));
+            let room = 180, crowding = 0;
+            for (let b = 0; b < i; b++) {
+                const span = 80 * (butterfly.size + brood[b].size);
+                for (let k = 0; k < route.length; k++) {
+                    const p = route[k], q = routes[b][k];
+                    const d = Math.hypot(p.x - q.x, p.y - q.y) - span;
+                    room = Math.min(room, d);
+                    crowding += Math.max(0, 88 - d) ** 2;
+                }
+            }
+            const score = Math.min(88, room) - crowding / 3100 + 7 * Math.cos(phase);
+            if (score <= best) continue;
+            best = score;
+            routes[i] = route;
+            Object.assign(butterfly, { phase, speed, y });
+        }
+    }
 }
 
 // A swaying figure of eight between two groves. Use the local tangent to

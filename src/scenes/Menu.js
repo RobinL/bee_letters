@@ -47,7 +47,9 @@ export default class Menu extends Phaser.Scene {
             return;
         }
 
-        this.selectedLetters = [];
+        // Returning from a round should take only a new place and Start.
+        // Keep the choices in this tab, including those from a play link.
+        this.selectedLetters = [...(this.registry.get('activeLetters') ?? [])];
         this.letterButtons.clear();
 
         this.cameras.main.setBackgroundColor('#f6f1ea');
@@ -65,6 +67,21 @@ export default class Menu extends Phaser.Scene {
         this.drawHeader(815, 'Pick three sounds');
         this.pips = [0, 1, 2].map(i =>
             this.add.circle(1019 + i * 38, 80, 13, 0xfffcf0).setStrokeStyle(2, 0x839b78));
+        this.clearButton = this.add.container(1057, 80, [
+            this.add.graphics().fillStyle(0xfffdf2).fillRoundedRect(-62, -29, 124, 58, 29)
+                .lineStyle(2, 0x729773).strokeRoundedRect(-62, -29, 124, 58, 29),
+            this.add.text(0, -2, 'Clear', {
+                fontFamily: 'Andika, sans-serif', fontSize: '29px', color: '#214f39'
+            }).setOrigin(0.5)
+        ]).setSize(136, 84).setInteractive({ useHandCursor: true });
+        this.clearButton.on('pointerdown', () => {
+            this.preview = null;
+            this.voice.stop();
+            this.warningText.setAlpha(0);
+            this.selectedLetters = [];
+            this.updateLetterStyles();
+            this.updateStartButtonState();
+        });
         this.voice = createVoice(this);
         this.preview = null;
         const ready = key => {
@@ -171,7 +188,9 @@ export default class Menu extends Phaser.Scene {
             button.circle.setTexture(isSelected ? 'picker-flower' : 'picker-blank');
             button.container.setAlpha(isSelected || canAddMore ? 1 : 0.63);
         });
+        this.clearButton.setVisible(!canAddMore);
         this.pips.forEach((pip, i) => {
+            pip.setVisible(canAddMore);
             const filled = i < this.selectedLetters.length;
             pip.setFillStyle(filled ? 0xffc455 : 0xfffcf0);
             pip.setStrokeStyle(2, filled ? 0xac6b1b : 0x839b78);

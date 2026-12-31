@@ -1,5 +1,6 @@
 import { gardenRandom } from '../garden/planting.js';
 import { smooth } from './sky.js';
+import { createFernwood } from './fernwood.js';
 
 const GLOW = 'glade-glow';
 
@@ -47,6 +48,7 @@ export function moteAt(p, time) {
 export function createGlade(landscape) {
     const { scene, offsetX, seed, reducedMotion } = landscape;
     const random = gardenRandom(seed ^ 0xbc102035);
+    const ferns = createFernwood(landscape);
     glow(scene.textures);
     const motes = planAir(seed);
     const flecks = scene.add.graphics().setPosition(offsetX, 0).setDepth(-5.65);
@@ -88,6 +90,7 @@ export function createGlade(landscape) {
 
     function update(delta, dusk = 0) {
         time += delta / 1000;
+        ferns(time, dusk);
         for (const { x, sprite, phase } of bright) {
             const drift = Math.sin(time * 0.84 + phase);
             sprite.setX(offsetX + x + 9 * drift).setAlpha((1 - dusk) * (0.42 + 0.25 * drift));
