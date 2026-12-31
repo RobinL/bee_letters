@@ -1,4 +1,5 @@
 import { makeJoint } from './joint.js';
+import { Reflection } from './reflections.js';
 import { gardenRandom } from '../garden/planting.js';
 import { makeBrush } from '../garden/botany.js';
 
@@ -12,6 +13,7 @@ function pads({ width, guest, side, y: bank }, brush) {
     const far = side * width * (bank < 580 ? 0.25 : 0.49);
     const near = -side * width * (bank < 580 ? 0.43 : 0.19);
     const size = width * range(0.64, 0.74);
+    const rim = {};
     const rafts = [[far, -12, size * range(0.58, 0.79)], [near, 0, size]];
     if (width > 119) rafts.unshift([-far, -16, size * 0.44]);
     if (bank > 580 && !guest && brush.random() < 0.64) {
@@ -33,13 +35,16 @@ function pads({ width, guest, side, y: bank }, brush) {
             ctx.fill();
             ctx.stroke();
         });
-        stamp('pad', { x, y, at }, w * range(0.32, 0.44), { width: w, anchorY: 0.5, angle: range(-0.063, 0.063) });
+        const h = w * range(0.32, 0.44);
+        stamp('pad', { x, y, at }, h, { width: w, anchorY: 0.5, angle: range(-0.063, 0.063) });
+        if (x === near) rim.near = y + h * 0.45;
+        if (x === far) rim.far = y + h * 0.45;
     }
     if (!guest) {
         stamp('lily', { x: near, y: 3, at: 0.39 }, size * 0.45, { anchorY: 0.87 });
         if (width > 135) stamp('lily', { x: far, y: -9, at: 0.58 }, size * 0.29);
     }
-    return { paint: brush.paint, near, far };
+    return { paint: brush.paint, near, far, rim };
 }
 
 export function makeHabitat(patch, art) {
@@ -169,8 +174,9 @@ export function addVisitors(scene, group, patch, habitat, reducedMotion) {
         const footprint = size * sprite.width;
         const start = child ? 0.75 : 0.54;
         group.add([shadow, actor]);
+        const mirror = frog && new Reflection(scene, actor, sprite.texture.key, 5);
 
-        return (t, time, reverse, greeting) => {
+        return (t, time, reverse, greeting, seconds) => {
             const arrived = ease((t - start) / (1 - start));
             const entry = 1 - arrived;
             let direction = child ? -side : side;
@@ -179,12 +185,14 @@ export function addVisitors(scene, group, patch, habitat, reducedMotion) {
             let lift = 0;
             let tilt = 0;
             let nod = 0;
+            let line;
 
             if (frog) {
                 const jump = clamp((time - 0.35) / 0.48);
                 const blend = reverse ? 1 - jump : jump;
                 x += (habitat.far - habitat.near) * blend;
                 y -= 12 * blend;
+                line = habitat.rim.near + (habitat.rim.far - habitat.rim.near) * blend;
                 const turn = clamp((time - 2.06) / 0.28);
                 if (reverse !== (turn > 0.5)) direction *= -1;
                 lift = arc(jump) * (patch.y > 580 ? 13 : 38 + 12 * reach) + arc(turn) * 8;
@@ -258,6 +266,17 @@ export function addVisitors(scene, group, patch, habitat, reducedMotion) {
             if (head) head.rotation = nod * reach - entry * 0.21;
             actor.setScale(direction * size, size).setPosition(x, y - lift).setAlpha(arrived);
             actor.rotation = direction * tilt;
+            if (mirror) {
+                // The nearer pad has a higher rim. Keep the waterline on
+                // the pad even at the top of the frog's leap.
+                const foot = size * sprite.height * (sole - 0.5);
+                mirror.draw({
+                    x: group.x + x + foot * Math.sin(actor.rotation),
+                    y: group.y + actor.y - foot * Math.cos(actor.rotation),
+                    line: group.y + line, width: direction * footprint, angle: actor.rotation,
+                    alpha: arrived * 0.34, time: seconds
+                });
+            }
             shadow.setPosition(x, y).setAlpha(arrived * clamp(1 - lift / 46));
             shadow.setScale(footprint * (perched ? 0.54 : 0.84), footprint * 0.094);
         };
@@ -268,7 +287,7 @@ export function addVisitors(scene, group, patch, habitat, reducedMotion) {
     return (t, seconds, greeting = Infinity) => {
         const time = reducedMotion ? 0 : Math.max(0, (seconds - pause) * speed);
         const reverse = Math.floor(time / cycle) % 2 === 1;
-        adult(t, time % cycle, reverse, greeting);
-        young?.(t, time % cycle, reverse, greeting);
+        adult(t, time % cycle, reverse, greeting, seconds);
+        young?.(t, time % cycle, reverse, greeting, seconds);
     };
 }

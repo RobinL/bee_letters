@@ -1,3 +1,4 @@
+import { Reflection } from './reflections.js';
 import { gardenRandom } from '../garden/planting.js';
 
 // Alternate two depths of water. Give each log its own current, but reserve
@@ -53,6 +54,24 @@ function footing(sprite) {
     return h / 2;
 }
 
+// Exact step of a damped spring about the current draft. Taking the
+// weight off a log makes it rise. A landing drives it down into the
+// water before it settles. The result is independent of the frame rate.
+export function bobAt(height, velocity, empty, dt) {
+    const equilibrium = empty ? -4.5 : 0;
+    const omega = 13;
+    const damping = 6.8;
+    const offset = height - equilibrium;
+    const sine = Math.sin(omega * dt) / omega;
+    const cosine = Math.cos(omega * dt);
+    const decay = Math.exp(-damping * dt);
+    const lifted = (velocity + damping * offset) * sine + offset * cosine;
+    return {
+        height: equilibrium + decay * lifted,
+        velocity: decay * (velocity * cosine - (damping * velocity + (omega ** 2 + damping ** 2) * offset) * sine)
+    };
+}
+
 // Curved, broken strokes catch the light only on the near edge of each wave.
 function ripple(ink, rx, ry, y, a, b, alpha, thickness) {
     ink.lineStyle(thickness, 0xfffdea, alpha);
@@ -67,19 +86,34 @@ function ripple(ink, rx, ry, y, a, b, alpha, thickness) {
     ink.strokePath();
 }
 
-function wake(ink, width, time, splash) {
+function wake(ink, width, time, splash, departure) {
     const pulse = Math.cos(time * 2.4);
     const r = width * 0.5;
+    const rim = r + 8 + departure ** 2 * 21;
+    const spread = 6 + departure ** 2 * 13;
     ink.clear();
     ink.fillStyle(0x166e64, 0.19).fillEllipse(0, 0, width + 13, 15, 28);
     ink.fillStyle(0x164a46, 0.26).fillEllipse(0, -1, width * 0.94, 9, 28);
-    ripple(ink, r + 8, 6, -1, -0.38, 1.55 + pulse * 0.35, 0.91, 2.3);
-    ripple(ink, r + 9, 6, -1, 1.82 + pulse * 0.35, 3.47, 0.91, 2.1);
+    ripple(ink, rim, spread, -1, -0.38, 1.55 + pulse * 0.35, 0.91, 2.3);
+    ripple(ink, rim + 1, spread, -1, 1.82 + pulse * 0.35, 3.47, 0.91, 2.1);
     ripple(ink, r + 15 + 4 * pulse, 11, 1, 0.21, 1.17, 0.58 + pulse * 0.22, 1.5);
     ripple(ink, r + 19 - 5 * pulse, 10, 1, 2.13, 3.29, 0.55 - pulse * 0.21, 1.7);
     const glint = 0.5 + Math.sin(time * 1.85) * 0.5;
     ink.fillStyle(0xfffeed, glint * 0.72).fillEllipse(-width * 0.1 + 8 * pulse, 11, 25, 1.8, 12);
     ink.fillStyle(0xfffeed, (1 - glint) * 0.78).fillEllipse(width * 0.23, 16, 15, 2, 12);
+    ink.fillStyle(0xfaffee, 0.41 * glint).fillEllipse(13 * pulse, 26, 30 + pulse * 17, 1.7, 10);
+    if (departure) {
+        for (let i = 0; i < 9; i++) {
+            const age = (departure - i * 0.055) * 2.15;
+            if (age <= 0 || age >= 1) continue;
+            const x = r * Math.cos(i * 8.3) * (0.64 + age * 0.44);
+            const y = 8 - age * 33;
+            const size = 3 + 6 * age + i % 3;
+            ink.lineStyle(1.5, 0xf7fff4, 1 - age);
+            ink.strokeEllipse(x, y, size, size, 10);
+            ink.fillStyle(0xfdffff, 1 - age).fillEllipse(x - size * 0.18, y - size * 0.19, 2, 2, 6);
+        }
+    }
     if (splash >= 1) return;
     ripple(ink, r + 9 + 40 * splash, 5 + 18 * splash, 0, 0, Math.PI * 2, 0.92 * (1 - splash), 2);
     for (const side of [-1, 1]) {
@@ -101,22 +135,27 @@ export class FloatingLog {
         this.river = river;
         this.splash = 1;
         this.time = 0;
-        this.unloaded = 0;
+        this.draft = 0;
+        this.velocity = 0;
         this.departure = 0;
         const { width, texture, flip } = plan;
         this.group = scene.add.container(offsetX + plan.x, plan.y).setDepth(-0.6);
         // The painted top of each trunk is 26 px down in the source image.
         this.trunk = scene.add.image(0, 0, texture).setFlipX(flip).setOrigin(0.5, 0.3);
         this.trunk.setScale(width / this.trunk.width);
-        this.reflection = scene.add.image(0, 0, texture).setFlip(flip, true)
-            .setDisplaySize(width * 0.97, 15).setTint(0x8ddacb).setAlpha(0.26);
+        this.line = width * 0.117;
+        this.below = scene.add.image(0, 0, texture).setFlipX(flip).setOrigin(0.5, 0.3)
+            .setScale(this.trunk.scaleX).setTint(0x73dacf);
+        this.bark = new Reflection(scene, this.group, texture, 4);
         this.contact = scene.add.ellipse(0, 1, 1, 1, 0x48240e, 0.38);
         this.foam = scene.add.graphics();
-        this.group.add([this.reflection, this.trunk, this.contact, this.foam]);
+        this.group.add([this.below, this.trunk, this.contact, this.foam]);
     }
 
     board(sprite) {
         this.rider = sprite;
+        if (this.picture) this.picture.use(sprite.texture.key);
+        else this.picture = new Reflection(sprite.scene, this.group, sprite.texture.key, 9);
         this.foot = footing(sprite);
         this.held = false;
         this.returning = null;
@@ -135,23 +174,36 @@ export class FloatingLog {
         this.returning = null;
         this.contact.setVisible(false);
         this.rider.rotation = 0;
-        if (!this.reducedMotion) {
+        if (this.reducedMotion) {
+            this.picture.plane.setAlpha(0);
+        } else {
             this.splash = 0;
-            this.river.disturb(this.group.x - this.offsetX, this.group.y);
+            this.velocity = -26;
+            this.river.disturb(this.group.x - this.offsetX, this.group.y + this.line);
         }
     }
 
     land() {
         this.held = false;
         if (this.reducedMotion) this.update(0);
-        else this.returning = { x: this.rider.x, y: this.rider.y, t: 0 };
+        else {
+            // A tap selects a picture in place. Reserve the high arc and
+            // second splash for one that has travelled some distance.
+            const { x, y } = this.rider;
+            const distance = Math.hypot(x - this.group.x, y + this.foot - this.group.y);
+            this.returning = { x, y, t: 0, travel: Math.min(1, distance / 120) };
+        }
     }
 
     release() {
         this.rider = null;
         this.held = false;
         this.returning = null;
-        if (!this.reducedMotion) this.splash = 0;
+        this.picture.plane.setAlpha(0);
+        if (!this.reducedMotion) {
+            this.splash = 0;
+            this.velocity = 42;
+        }
     }
 
     place(t) {
@@ -162,7 +214,7 @@ export class FloatingLog {
         if (returning) {
             const p = t * t * (3 - 2 * t);
             x += (returning.x - x) * (1 - p);
-            y += (returning.y - y) * (1 - p) - Math.sin(t * Math.PI) * 30;
+            y += (returning.y - y) * (1 - p) - Math.sin(t * Math.PI) * (7 + 23 * returning.travel);
         }
         rider.setRotation(angle * t).setPosition(x, y);
         rider.glowEffect?.setPosition(x, y);
@@ -182,28 +234,52 @@ export class FloatingLog {
                 return;
             }
         }
-        const rise = this.held || this.returning || !this.rider ? 1 : 0;
-        this.unloaded += (rise - this.unloaded) * Math.min(1, dt * 11);
+        const { line, departure } = this;
+        const spring = bobAt(this.draft, this.velocity, this.held || !!this.returning, dt);
+        this.draft = spring.height;
+        this.velocity = spring.velocity;
         this.splash = Math.min(1, this.splash + dt / 0.82);
-        const bounce = 4 * Math.sin(this.splash * Math.PI * 4) * (1 - this.splash) ** 2;
-        const line = plan.width * 0.117;
-        const dy = -this.unloaded * 5 - bounce + this.departure ** 2 * (line + 10);
-        group.setPosition(this.offsetX + x, y).setAlpha(1 - this.departure ** 2);
+        const impulse = (1 - this.splash) ** 2;
+        const dy = Math.max(350 - y, this.draft) + departure ** 2 * (line + 12);
+        group.setPosition(this.offsetX + x, y).setAlpha(1 - departure ** 2);
         trunk.setPosition(0, dy).setRotation(angle);
-        const waterline = trunk.displayOriginY + (line - dy) / trunk.scaleY;
-        trunk.setCrop(0, 0, trunk.width, Math.max(0, Math.min(trunk.height, waterline)));
-        this.reflection.setPosition(0, line + 7).setRotation(-angle).setAlpha(0.26 + 0.05 * Math.sin(time * 2));
-        this.foam.y = line;
+        const waterline = Math.max(0, Math.min(trunk.height, trunk.displayOriginY + (line - dy) / trunk.scaleY));
+        if (this.cut !== waterline) {
+            trunk.setCrop(0, 0, trunk.width, waterline);
+            this.below.setCrop(0, waterline, trunk.width, trunk.height - waterline);
+            this.cut = waterline;
+        }
+        // Below the waterline the same bark is dulled and refracted by the wave.
+        this.below.setPosition(Math.sin(time * 2.4 + plan.phase) * 1.8, dy)
+            .setRotation(angle).setAlpha(0.29 - 0.15 * departure);
+        this.bark.draw({
+            x: group.x, y: y + dy + (trunk.height / 2 - trunk.displayOriginY) * trunk.scaleY,
+            line: y + line, width: plan.flip ? -plan.width : plan.width, angle, time, impulse,
+            alpha: 0.38 * group.alpha
+        });
+        this.foam.setPosition(0, line).setRotation(angle * 0.69);
         this.contact.setPosition(0, dy + 1).setRotation(angle).setVisible(!!this.rider && !this.held);
-        wake(this.foam, plan.width, time + plan.phase, this.splash);
-        if (!this.rider || this.held) return;
+        wake(this.foam, plan.width, time + plan.phase, this.splash, departure);
+        if (!this.rider) return;
         if (this.returning) {
             this.returning.t = Math.min(1, this.returning.t + dt / 0.36);
             this.place(this.returning.t);
             if (this.returning.t === 1) {
+                const { travel } = this.returning;
                 this.returning = null;
-                this.splash = 0;
+                this.velocity = 20 + 22 * travel;
+                if (travel > 0.2) {
+                    this.splash = 0;
+                    this.river.disturb(x, y + line);
+                }
             }
-        } else this.place(1);
+        } else if (!this.held) this.place(1);
+        const rider = this.rider;
+        const away = Math.hypot(rider.x - group.x, rider.y + this.foot - y - dy);
+        this.picture.draw({
+            x: rider.x, y: rider.y, line: y + line, width: rider.displayWidth,
+            angle: rider.rotation, time, impulse,
+            alpha: 0.39 * Math.max(0, 1 - away / 54)
+        });
     }
 }

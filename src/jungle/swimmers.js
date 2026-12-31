@@ -1,4 +1,5 @@
 import { makeJoint } from './joint.js';
+import { Reflection } from './reflections.js';
 
 const clamp = value => Math.max(0, Math.min(1, value));
 const reach = 368;
@@ -15,6 +16,32 @@ const joints = {
     caiman: [87, 58, 'M75 -20 L101 100 H-20 V-20 Z'],
     turtle: [150, 86, 'M118 91 Q161 80 175 68 V157 H94 Z']
 };
+
+// An ellipse fitted to each body, in units of its painted width.
+// The dolphins in particular enter and leave the water almost upright.
+const shapes = {
+    dolphin: { half: 0.46, radius: 0.133, angle: -0.38, lift: 0.074 },
+    manatee: { half: 0.46, radius: 0.19, angle: -0.27, lift: 0.061 },
+    turtle: { half: 0.47, radius: 0.185, angle: -0.16, lift: 0.046 },
+    caiman: { half: 0.48, radius: 0.092, angle: -0.18, lift: 0.018 }
+};
+
+export function waterContact({ species, width, line }, { x, y, dir, pitch }) {
+    const { half, radius, angle, lift } = shapes[species];
+    const sin = Math.sin(pitch + dir * angle);
+    const cos = Math.cos(pitch + dir * angle);
+    // Intersect the tilted body with the horizontal waterline. A glint
+    // travels from tail to nose as the animal pitches through the surface.
+    const dy = (line - y) / width + lift * Math.cos(pitch);
+    const height2 = (half * sin) ** 2 + (radius * cos) ** 2;
+    const z = 1 - dy ** 2 / height2;
+    if (z <= 0) return { x, span: 0 };
+    const shift = dy * (half ** 2 - radius ** 2) * cos * sin / height2;
+    return {
+        x: x + width * (lift * Math.sin(pitch) + shift),
+        span: width * 2 * half * radius * Math.sqrt(z / height2)
+    };
+}
 
 // Let a calf follow the same current a body length behind. Hatchlings
 // paddle in a looser V, with a different stroke speed for each turtle.
@@ -91,9 +118,29 @@ export function swimAt(animal, seconds) {
     return {
         x: 672 + dir * track(progress / Math.PI),
         y: line + width * (depth + 0.27 * (1 - alpha)),
-        pitch: dir * pitch, dir, stroke, along, arc, alpha,
+        pitch: dir * pitch, dir, stroke, lap, along, arc, alpha,
         wake: alpha * visible * (1 - arc)
     };
+}
+
+// Locate the last contact before takeoff and the first on return. Cache
+// both for this crossing, so even a skipped frame leaves the spray centred
+// on the tail or nose instead of following the swimmer across the river.
+export function crossings(animal, lap) {
+    const apex = (lap + 0.38 + animal.lag) * animal.period;
+    return [-1, 1].map(side => {
+        let air = 0;
+        let water = animal.jump;
+        for (let i = 0; i < 8; i++) {
+            const mid = (air + water) / 2;
+            const pose = swimAt(animal, apex + side * mid);
+            if (waterContact(animal, pose).span) water = mid;
+            else air = mid;
+        }
+        const time = apex + side * water;
+        const { x } = waterContact(animal, swimAt(animal, time));
+        return { x, time, size: animal.width * (side < 0 ? 0.72 : 1) };
+    });
 }
 
 // A short crown breaks into droplets. Each bead has its own flight time
@@ -123,32 +170,43 @@ function splash(foam, x, y, age, size) {
     }
 }
 
-function wake(ink, foam, animal, now, seconds) {
-    const { line, width, jump, period } = animal;
-    const { x, dir, alpha, along, arc } = now;
-    ink.fillStyle(0x1c6e76, alpha * (0.2 - 0.09 * arc));
-    ink.fillEllipse(x, line + 6, width * (0.98 - 0.24 * arc), width * 0.13, 24);
+function wake(ink, foam, actor, now, seconds) {
+    const { animal } = actor;
+    const { line, width, jump } = animal;
+    const { x, dir, alpha, arc } = now;
+    const shade = alpha * (0.067 - 0.039 * arc);
+    for (let i = 0; i < 3; i++) {
+        ink.fillStyle(0x1c6e76, shade);
+        ink.fillEllipse(x, line + 6, width * (1.04 - 0.18 * i), width * (0.16 - 0.042 * i), 24);
+    }
     // Each ripple expands where it was made, even when the swimmer dives.
     for (let age = seconds % 0.53; age < 1.59; age += 0.53) {
         const past = swimAt(animal, seconds - age);
+        if (!past.wake) continue;
+        const contact = waterContact(animal, past);
+        if (!contact.span) continue;
         const t = age / 1.59;
-        const span = width * (0.86 + t * 0.66);
+        const span = contact.span + width * (0.1 + t * 0.66);
         const rise = width * (0.06 + t * 0.15);
         // The far rim passes behind the swimmer. Only a few flecks of
         // reflected sky on the near rim cross in front of the body.
         ink.lineStyle(1.8, 0xfffdec, past.wake * (1 - t) * 0.82);
-        ink.strokeEllipse(past.x, line, span, rise, 32);
+        ink.strokeEllipse(contact.x, line, span, rise, 32);
         foam.fillStyle(0xffffed, past.wake * (1 - t) * 0.75);
-        foam.fillEllipse(past.x - dir * span * 0.15, line + rise * 0.47, span * 0.14, 2.4, 10);
+        foam.fillEllipse(contact.x - past.dir * span * 0.15, line + rise * 0.47, span * 0.14, 2.4, 10);
     }
-    foam.fillStyle(0xffffec, 0.84 * now.wake);
-    foam.fillEllipse(x + dir * width * 0.34, line + 1, width * 0.29, 3, 12);
-    foam.fillEllipse(x + dir * width * 0.12, line + 1, width * 0.08, 2, 8);
-    if (jump) {
-        const travel = dir * track(0.5 + jump / period);
-        splash(foam, 672 - travel, line, along + jump * 0.76, width * 0.72);
-        splash(foam, 672 + travel, line, along - jump * 0.55, width);
+    const contact = waterContact(animal, now);
+    if (contact.span) {
+        foam.fillStyle(0xffffec, 0.84 * now.wake);
+        foam.fillEllipse(contact.x + dir * contact.span * 0.34, line + 1, contact.span * 0.38, 3, 12);
+        foam.fillEllipse(contact.x + dir * contact.span * 0.06, line + 1, contact.span * 0.11, 2, 8);
     }
+    if (!jump) return;
+    if (actor.lap !== now.lap) {
+        actor.lap = now.lap;
+        actor.hits = crossings(animal, now.lap);
+    }
+    for (const hit of actor.hits) splash(foam, hit.x, line, seconds - hit.time, hit.size);
 }
 
 export function addSwimmers(scene, offsetX, ink, foam, family) {
@@ -156,7 +214,7 @@ export function addSwimmers(scene, offsetX, ink, foam, family) {
     const [px, py, path] = joints[species];
     const key = makeJoint(scene.textures, species, path, 8);
 
-    function puppet(depth, under) {
+    function puppet(under) {
         const body = scene.add.image(0, 0, key, 'body');
         const { width, height } = body;
         const limb = scene.add.image(px - width / 2, py - height / 2, key, 'joint')
@@ -165,18 +223,33 @@ export function addSwimmers(scene, offsetX, ink, foam, family) {
             body.setTint(0x9de9e0);
             limb.setTint(0x9de9e0);
         }
-        return { group: scene.add.container(0, 0, [limb, body]).setDepth(depth), limb, width };
+        return { group: scene.add.container(0, 0, [limb, body]), limb, width };
+    }
+
+    // Clip in river coordinates so the water stays level through a leap.
+    // Keep the two stencil areas small, just the size of this swimmer.
+    function clip(layer, span, below) {
+        const guide = scene.make.graphics({ add: false });
+        guide.fillRect(-span, below ? 0 : -span, 2 * span, span);
+        layer.setMask(guide.createGeometryMask());
+        layer.once('destroy', () => {
+            layer.clearMask(true);
+            guide.destroy();
+        });
+        return guide;
     }
 
     const actors = family.map(animal => {
-        // Keep the clip level while the two identical poses pitch together.
         const depth = -5.58 + (animal.line - 340) / 500;
-        const under = puppet(depth, true);
-        const above = puppet(depth + 0.01, false);
-        const clip = scene.make.graphics({ add: false });
-        clip.fillRect(offsetX, 0, 1344, animal.line);
-        above.group.setMask(clip.createGeometryMask());
-        return { animal, above, under, clip, size: animal.width / above.width };
+        const under = puppet(true);
+        const above = puppet(false);
+        under.group.setAlpha(0.51);
+        above.group.setDepth(depth + 0.01);
+        const mirror = new Reflection(scene, above.group, 'jungle-' + species, animal.width > 100 ? 11 : 6);
+        const water = scene.add.container(0, animal.line, [under.group, mirror.plane]).setDepth(depth);
+        const top = clip(above.group, animal.width, false);
+        const bottom = clip(water, animal.width, true);
+        return { animal, above, under, water, top, bottom, mirror, size: animal.width / above.width };
     });
 
     let leader;
@@ -188,24 +261,35 @@ export function addSwimmers(scene, offsetX, ink, foam, family) {
     }
 
     function update(seconds) {
-        for (const { animal, under, above, size } of actors) {
+        for (const actor of actors) {
+            const { animal, under, above, water, top, bottom, mirror, size } = actor;
             const pose = swimAt(animal, seconds);
             if (animal === family[0]) leader = pose;
-            for (const { group, limb } of [under, above]) {
-                group.setPosition(offsetX + pose.x, pose.y).setScale(pose.dir * size, size).setRotation(pose.pitch);
-                limb.rotation = pose.stroke;
-            }
-            under.group.setAlpha(pose.alpha * 0.54);
+            const x = offsetX + pose.x;
+            const depth = pose.y - animal.line;
+            top.setPosition(x, animal.line);
+            bottom.setPosition(x, animal.line);
+            above.group.setPosition(x, pose.y).setScale(pose.dir * size, size).setRotation(pose.pitch);
+            under.group.setPosition(x, depth).setScale(pose.dir * size, size).setRotation(pose.pitch);
+            above.limb.rotation = under.limb.rotation = pose.stroke;
+            // Bend just the submerged silhouette as a crest goes by.
+            const wave = seconds * 3.7 + animal.phase;
+            water.x = 1.9 * Math.sin(wave);
+            water.scaleY = 0.88 + 0.045 * Math.cos(wave);
             above.group.setAlpha(pose.alpha);
-            wake(ink, foam, animal, pose, seconds);
+            water.setAlpha(pose.alpha);
+            mirror.draw({
+                x, y: depth, line: 0, angle: pose.pitch, width: pose.dir * animal.width,
+                time: seconds, alpha: 0.19 + 0.19 * pose.arc, impulse: pose.wake * 0.48
+            });
+            wake(ink, foam, actor, pose, seconds);
         }
     }
 
     function destroy() {
-        for (const { under, above, clip } of actors) {
-            above.group.clearMask(true).destroy();
-            under.group.destroy();
-            clip.destroy();
+        for (const { above, water } of actors) {
+            above.group.destroy();
+            water.destroy();
         }
         scene.textures.remove(key);
     }

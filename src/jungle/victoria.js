@@ -1,3 +1,5 @@
+import { Reflection } from './reflections.js';
+
 // Victoria amazonica opens in the evening. Broad pink guard petals spread
 // low over the water while the inner petals stay cupped around the stamens.
 const clamp = t => Math.max(0, Math.min(1, t));
@@ -95,21 +97,28 @@ function paintFlower(textures, { spin, blush }) {
     };
 }
 
-export function addVictoria(scene, offsetX, ink, random) {
+export function addVictoria(scene, offsetX, ink, random, swell = () => 0) {
     const plan = planVictoria(random);
     const paint = paintFlower(scene.textures, plan);
     const leaves = plan.pads.map(({ x, y }) =>
         scene.add.image(offsetX + x, y, 'jungle-pad').setDepth(-4.9 + y / 10000));
     const flower = scene.add.image(0, 0, 'jungle-victoria').setDepth(-4.6).setOrigin(0.5, 73 / 112);
+    const pad = new Reflection(scene, leaves[0], 'jungle-pad', 7);
+    const petals = new Reflection(scene, flower, 'jungle-victoria', 10);
 
     function update(seconds) {
         for (const [i, { x, y, width, delay }] of plan.pads.entries()) {
             const t = ease((seconds - delay) / 1.67);
             const wave = plan.spin + seconds * 1.54 + i * 0.83;
             const px = x + 3 * Math.sin(wave * 0.53);
-            const py = y + 1.6 * Math.sin(wave);
             const size = width * t;
-            leaves[i].setPosition(offsetX + px, py).setScale(size / leaves[i].width);
+            // Sample both rims so a ripple from one side rolls the leaf
+            // before it reaches the flower, then passes on to its neighbour.
+            const left = swell(px - size * 0.36, y);
+            const right = swell(px + size * 0.36, y);
+            const roll = (left - right) * 0.043;
+            const py = y + 1.6 * Math.sin(wave) - left - right - 2.6 * swell(px, y);
+            leaves[i].setPosition(offsetX + px, py).setScale(size / leaves[i].width).setRotation(roll);
             if (size) {
                 ink.fillStyle(0x126f67, 0.28);
                 ink.fillEllipse(px + 4, py + size * 0.09, size * 1.08, size * 0.3, 36);
@@ -117,9 +126,20 @@ export function addVictoria(scene, offsetX, ink, random) {
                 ink.strokeEllipse(px, py + size * 0.06, size * 1.15, size * 0.39, 36);
             }
             if (!i) {
-                flower.setPosition(offsetX + px + plan.side * 13, py - 5);
-                flower.rotation = 0.035 * Math.sin(wave + 0.6);
+                const dx = plan.side * 13;
+                flower.setPosition(offsetX + px + dx, py - 5 + roll * dx);
+                flower.rotation = 0.035 * Math.sin(wave + 0.6) + roll;
                 paint(clamp((seconds - 1.27) / 3.47));
+                const line = py + size * 0.18;
+                const impulse = Math.min(1, Math.abs(left) + Math.abs(right));
+                pad.draw({
+                    x: offsetX + px, y: py, line, width: size, angle: roll,
+                    time: seconds, alpha: 0.22 * t, impulse
+                });
+                petals.draw({
+                    x: flower.x, y: flower.y - 17, line, width: flower.width, angle: flower.rotation,
+                    time: seconds, alpha: 0.34 * t, impulse
+                });
             }
         }
     }

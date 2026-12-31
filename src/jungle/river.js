@@ -25,6 +25,20 @@ function fallingWater(ink, glints, time) {
 }
 
 const clamp = t => Math.max(0, Math.min(1, t));
+const radiusAt = t => 7 + 92.5 * t;
+const aspect = 0.32;
+const duration = 1.35;
+const echo = 0.25;
+
+// The front of each ring lifts a floating leaf, followed by a small
+// trough. Measure the distance along the ellipse drawn on the river.
+export function rippleAt(dx, dy, age) {
+    const t = age / duration;
+    if (t <= 0 || t >= 1) return 0;
+    const q = (Math.hypot(dx, dy / aspect) - radiusAt(t)) / 23;
+    if (Math.abs(q) >= 1) return 0;
+    return Math.cos(q * Math.PI * 0.5) * Math.sin(Math.PI * (q + 0.4)) * (1 - t) * clamp(12 * t);
+}
 
 // Tiny neon tetras follow the same winding current a fraction of a second
 // apart. Their two ranks fan out on the bends and close up on the straights.
@@ -158,9 +172,22 @@ export function createRiver(scene, offsetX, random, reducedMotion) {
     const tetras = reducedMotion ? null : createTetras(scene, offsetX, ink, start);
 
     const rings = [];
+    function swell(x, y) {
+        let height = 0;
+        for (const ring of rings) {
+            const age = time - ring.start;
+            const dx = x - ring.x;
+            const dy = y - ring.y;
+            height += rippleAt(dx, dy, age) + rippleAt(dx, dy, age - echo);
+        }
+        return Math.max(-1, Math.min(1, height));
+    }
+
     function disturb(x, y) {
         if (reducedMotion) return;
-        if (rings.length >= 4) rings.shift();
+        // Keep the whole trail while a moving finger makes a ring every
+        // fifth of a second, including the last echo under the lily.
+        if (rings.length >= 8) rings.shift();
         rings.push({ x, y, start: time });
         if (victoria) tetras.visit(x, y, victoria.pad);
         else tetras.disturb(x, y);
@@ -243,7 +270,7 @@ export function createRiver(scene, offsetX, random, reducedMotion) {
         } else {
             shoal(visitor, 5 + Math.floor(random() * 3), 45, 521, side);
         }
-        victoria = addVictoria(scene, offsetX, ink, random);
+        victoria = addVictoria(scene, offsetX, ink, random, swell);
         animations.push(victoria.update);
         // A complete, still scene with the family in midstream.
         elapsed = reducedMotion ? period * 0.38 : 0;
@@ -257,16 +284,16 @@ export function createRiver(scene, offsetX, random, reducedMotion) {
         if (animations.length) elapsed += delta / 1000;
         tetras.update(time, delta / 1000, clamp(1 - elapsed / 0.6));
         foam.clear();
-        while (rings.length && time - rings[0].start > 1.6) rings.shift();
+        while (rings.length && time - rings[0].start > duration + echo) rings.shift();
         for (const ring of rings) {
-            for (const delay of [0, 0.25]) {
-                const t = clamp((time - ring.start - delay) / 1.35);
+            for (const delay of [0, echo]) {
+                const t = clamp((time - ring.start - delay) / duration);
                 if (!t || t === 1) continue;
-                const w = 14 + 185 * t;
+                const w = 2 * radiusAt(t);
                 foam.lineStyle(2.2 - t, 0xffffed, (1 - t) * 0.88);
-                foam.strokeEllipse(ring.x, ring.y, w, w * 0.32, 36);
+                foam.strokeEllipse(ring.x, ring.y, w, w * aspect, 36);
                 ink.fillStyle(0x168f87, (1 - t) * 0.09);
-                ink.fillEllipse(ring.x, ring.y + 1, w, w * 0.32, 36);
+                ink.fillEllipse(ring.x, ring.y + 1, w, w * aspect, 36);
             }
         }
         for (const animate of animations) animate(elapsed);
@@ -277,7 +304,7 @@ export function createRiver(scene, offsetX, random, reducedMotion) {
         swimmers?.destroy();
         victoria?.destroy();
         for (const object of objects) object.destroy();
-        animations.length = objects.length = 0;
+        rings.length = animations.length = objects.length = 0;
     }
 
     return { disturb, finish, update, destroy };
