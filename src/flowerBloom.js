@@ -77,14 +77,14 @@ export function chooseOpeningBlooms() {
     return Phaser.Utils.Array.Shuffle([singleFamily, patterned, Phaser.Utils.Array.GetRandom(otherStyles)]);
 }
 
-export function createBloom(scene, x, y, diameter, style) {
+export function createBloom(scene, x, y, diameter, style, random) {
     // One local coordinate system lets a half-open flower move from the
     // column to the row when the phone turns, even during a petal swap.
     const sprite = scene.add.image(0, 0, centreTexture(style));
     const head = scene.add.container(x, y, [sprite]);
     const flower = { sprite, head, x, y, diameter, radius: diameter / 2, style, petals: [], bloom: null };
     setCentre(flower, style);
-    for (const slot of arrangePetals(style)) {
+    for (const slot of arrangePetals(style, random)) {
         addPetal(scene, flower, slot, false);
     }
     return flower;
@@ -99,11 +99,11 @@ export function centreTexture(style) {
     return `bloom-${style.centreFamily ?? style.name}-centre`;
 }
 
-export function startBloom(flower, startAngle, flowers) {
+export function startBloom(flower, startAngle, flowers, random) {
     const occupiedStyles = flowers.flatMap(other => [other.style, other.bloom?.style]);
     const styles = BLOOM_STYLES.filter(style => !occupiedStyles.includes(style));
     const style = Phaser.Utils.Array.GetRandom(styles);
-    const upcoming = arrangePetals(style).map(slot => ({
+    const upcoming = arrangePetals(style, random).map(slot => ({
         ...slot,
         afterAngle: Phaser.Math.Wrap(slot.angle - startAngle, 0, FULL_TURN),
         outgoing: []

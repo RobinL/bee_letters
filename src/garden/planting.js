@@ -6,8 +6,8 @@ export const ENDINGS = ['blossom', 'orchard', 'pond', 'windmill'];
 
 // Deal each of the four once. Across the shuffle, keep the last scene
 // from becoming the very next one the child grows.
-export function endingDeck(random) {
-    let remaining = [], last;
+export function endingDeck(random, resumedEnding) {
+    let remaining = ENDINGS.filter(name => name !== resumedEnding), last = resumedEnding;
     return () => {
         if (!remaining.length) remaining = [...ENDINGS];
         const choices = remaining.filter(ending => ending !== last);

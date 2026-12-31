@@ -30,6 +30,13 @@ function resume() {
     if (song.paused) song.play().catch(() => {});
 }
 
+// A media element stays in its error state after a failed first request.
+// Try again only on an explicit play or unmute gesture.
+function playMusic() {
+    if (song.error && !song.muted) song.load();
+    resume();
+}
+
 export function startMusic() {
     if (!song.src) {
         song.src = 'assets/music/music.mp3';
@@ -47,7 +54,7 @@ export function startMusic() {
         level(MUSIC_DEFAULT_VOLUME);
     }
     playing = true;
-    resume();
+    playMusic();
 }
 
 export function stopMusic() {
@@ -57,12 +64,14 @@ export function stopMusic() {
 
 level(MUSIC_DEFAULT_VOLUME);
 volume.oninput = () => {
+    const muted = song.muted;
     level(volume.valueAsNumber / 100);
-    resume();
+    if (muted) playMusic();
+    else resume();
 };
 toggle.onclick = () => {
     level(song.muted ? previous : 0);
-    resume();
+    playMusic();
 };
 document.addEventListener('visibilitychange', resume);
 window.addEventListener('pageshow', resume);

@@ -14,13 +14,13 @@ function prepareGame() {
     return engine ??= import('./play.js').catch(() => { engine = null; });
 }
 
-const showMenu = soundPicker(async letters => {
+const showMenu = soundPicker(async (letters, saved) => {
     loading.hidden = false;
     loading.textContent = 'Growing your garden…';
     startMusic();
     const player = await prepareGame();
     if (player) {
-        player.startRound(letters, showMenu);
+        player.startRound(letters, showMenu, saved);
     } else {
         stopMusic();
         loading.textContent = 'Couldn’t load the game. Check your connection and try again.';

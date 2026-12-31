@@ -1,5 +1,6 @@
 import { AVAILABLE_SOUNDS } from '../config.js';
 import { gridSize } from '../playLayout.js';
+import { roundMemory } from '../roundMemory.js';
 
 // Native buttons are sharp at any density, keyboard accessible and ready
 // for the first choice while the Phaser code is still arriving.
@@ -10,15 +11,20 @@ export function soundPicker(onStart) {
     const slots = document.querySelectorAll('#choices span');
     const status = document.getElementById('selection-status');
     const selected = new Set();
+    let saved = roundMemory();
 
     function update() {
-        const choices = [...selected];
+        const resume = !selected.size && saved;
+        const choices = resume ? saved.round.letters : [...selected];
         for (const button of grid.children) {
             button.setAttribute('aria-pressed', selected.has(button.textContent));
         }
         slots.forEach((slot, i) => slot.textContent = choices[i] ?? '');
         start.disabled = choices.length !== 3;
-        status.textContent = choices.length + ' of 3 sounds selected. ' + choices.join(', ');
+        start.classList.toggle('resume', !!resume);
+        start.querySelector('span').textContent = resume
+            ? 'Continue ' + saved.round.matches.length + '/' + saved.total : 'Start game';
+        status.textContent = (resume ? 'Continue with ' : choices.length + ' of 3 sounds selected. ') + choices.join(', ');
     }
 
     for (const sound of AVAILABLE_SOUNDS) {
@@ -49,13 +55,15 @@ export function soundPicker(onStart) {
     }).observe(grid, { box: 'border-box' });
 
     start.onclick = () => {
-        if (selected.size !== 3 || menu.hidden) return;
+        if (start.disabled || menu.hidden) return;
         menu.hidden = true;
-        onStart([...selected]);
+        if (!selected.size) onStart(saved.round.letters, saved.round);
+        else onStart([...selected]);
     };
     update();
 
     return () => {
+        saved = roundMemory();
         selected.clear();
         update();
         menu.hidden = false;

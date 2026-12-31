@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
 import { BEE_FLIGHT_DURATION, ORBIT_PERIOD, VOICE_DEFAULT_VOLUME } from '../config.js';
-import { getRoundPictures } from '../phonicsRound.js';
+import { pictureTray, roundMemory } from '../roundMemory.js';
 import { fitCamera, surface, watchSize } from '../display.js';
-import { SIDEBAR, lawnPosition, playLayout } from '../playLayout.js';
+import { SIDEBAR, playLayout } from '../playLayout.js';
 import Garden from '../garden/Garden.js';
-import { GARDEN_HEIGHT, GARDEN_WIDTH, endingDeck } from '../garden/planting.js';
-import { chooseOpeningBlooms, createBloom, paintBloomPetals, startBloom } from '../flowerBloom.js';
+import { GARDEN_HEIGHT, GARDEN_WIDTH, endingDeck, gardenRandom } from '../garden/planting.js';
+import { arrangePetals, BLOOM_STYLES, chooseOpeningBlooms, createBloom, paintBloomPetals, startBloom } from '../flowerBloom.js';
+import { copyBloom } from '../garden/plants.js';
 import { stopMusic } from '../music.js';
 import { attachPictureInput } from './pictureInput.js';
 import { explore, prompts } from '../garden/explore.js';
@@ -20,6 +21,8 @@ const look = document.getElementById('look');
 const count = document.getElementById('count');
 const tip = document.getElementById('tip');
 const leave = document.getElementById('leave');
+const styleByName = name => BLOOM_STYLES.find(style => style.name === name) ?? BLOOM_STYLES[0];
+const petalRandom = (seed, turn) => gardenRandom(seed ^ Math.imul(0x9e3779b9, turn + 4));
 
 // Draw each halo once. All five toys share it, including the glow pulse.
 // No graphics paths or geometry allocation are needed on animation frames.
@@ -52,29 +55,34 @@ function prepareHalos(textures) {
 export default class Game extends Phaser.Scene {
     constructor() {
         super('Game');
-        this.nextEnding = endingDeck(Math.random);
     }
 
     create() {
         this.activeLetters = this.registry.get('activeLetters');
+        const saved = this.registry.get('resumeRound');
+        this.registry.remove('resumeRound');
         this.activeOrbiters = [];
         this.items = [];
         this.selected = null;
         this.gameComplete = false;
+        this.waitingForEnding = false;
         this.leaving = false;
         controls.hidden = false;
         again.hidden = look.hidden = true;
         this.explorer = null;
         this.sidebarWidth = SIDEBAR;
-        const pictures = getRoundPictures(this.activeLetters);
-        this.remainingItemPool = Phaser.Utils.Array.Shuffle(pictures);
-
         // An abandoned round keeps its place in the rotation.
-        this.ending ??= this.nextEnding();
+        this.nextEnding ??= endingDeck(Math.random, saved?.ending);
+        this.ending ??= saved?.ending ?? this.nextEnding();
+        this.round = saved ?? {
+            letters: this.activeLetters, seed: Math.floor(Math.random() * 2 ** 32),
+            ending: this.ending, opening: chooseOpeningBlooms().map(s => s.name), matches: []
+        };
+        this.tray = pictureTray(this.round);
         const box = { width: board.clientWidth, height: board.clientHeight };
         const { width, height } = playLayout(box);
-        this.garden = new Garden(this, SIDEBAR, pictures.length, {
-            ending: this.ending, paintScale: surface(width, height, box).paintScale
+        this.garden = new Garden(this, SIDEBAR, this.tray.total, {
+            seed: this.round.seed, ending: this.ending, paintScale: surface(width, height, box).paintScale
         });
         prepareHalos(this.textures);
         this.paper = this.add.image(0, 0, 'flower_bg').setOrigin(0).setDepth(-1);
@@ -82,13 +90,15 @@ export default class Game extends Phaser.Scene {
         this.halo = this.add.image(0, 0, 'outline').setVisible(false).setDepth(-0.7);
         this.createFlowers();
         this.createCaption();
-        this.garland = garland(this, pictures.length, this.garden.seed, this.garden.paintScale);
+        this.garland = garland(this, this.tray.total, this.garden.seed, this.garden.paintScale);
+        if (saved) this.restorePlants();
+        else roundMemory(null);
         this.resetInput = attachPictureInput(this);
         this.explorer = explore(this, look,
             () => this.resizeBoard({ width: board.clientWidth, height: board.clientHeight }),
             () => this.gameComplete && !this.leaving);
         watchSize(this, board, bounds => this.resizeBoard(bounds));
-        for (let slot = 0; slot < 5; slot++) this.spawnItemFromPool(slot);
+        for (const picture of this.tray.slots.values()) this.spawnItem(picture);
         this.setupControls();
         this.showHint();
         this.events.once('shutdown', () => this.cleanupScene());
@@ -128,10 +138,24 @@ export default class Game extends Phaser.Scene {
         this.showHint();
     }
 
+    restorePlants() {
+        this.garden.instant = true;
+        this.round.matches.forEach((match, i) => {
+            const style = styleByName(match.style);
+            const upcoming = arrangePetals(style, petalRandom(this.round.seed, i));
+            const bloom = copyBloom(this.textures, { style, upcoming });
+            this.garden.growBorder(bloom);
+            this.garland.append(bloom);
+        });
+        this.garden.instant = false;
+    }
+
     createFlowers() {
-        const styles = chooseOpeningBlooms();
+        const { seed, matches, opening } = this.round;
         this.flowers = this.activeLetters.map((letter, i) => {
-            const bloom = createBloom(this, 0, 0, 300, styles[i]);
+            const turn = matches.map(match => match.letter).lastIndexOf(letter);
+            const style = styleByName(turn < 0 ? opening[i] : matches[turn].style);
+            const bloom = createBloom(this, 0, 0, 300, style, petalRandom(seed, turn < 0 ? -i - 1 : turn));
             const letterText = this.add.text(0, 0, letter, {
                 fontSize: letter.length === 3 ? '74px' : letter.length === 2 ? '88px' : '105px',
                 fontFamily: 'Andika, Arial, sans-serif', color: '#ffffff',
@@ -160,7 +184,8 @@ export default class Game extends Phaser.Scene {
 
     showHint() {
         const { layout, garden } = this;
-        const action = garden.reducedMotion ? 'Look closer at your garden' : prompts[this.finishedWith];
+        const action = this.waitingForEnding ? 'Watch your garden grow' :
+            garden.reducedMotion ? 'Look closer at your garden' : prompts[this.finishedWith];
         const message = this.gameComplete ? action :
             this.selected ? 'Tap the matching flower' :
             garden.answered ? '' : 'Match each picture to a sound';
@@ -195,7 +220,11 @@ export default class Game extends Phaser.Scene {
     }
 
     update(time, delta) {
-        this.garden.update(delta);
+        this.garden.update(delta, Math.min(125, this.game.loop.rawDelta || delta));
+        if (this.waitingForEnding && !this.garden.growing.length) {
+            this.waitingForEnding = false;
+            this.showHint();
+        }
         for (const item of this.items) {
             if (!this.garden.reducedMotion) {
                 const pulse = Math.cos((time - item.born) * Math.PI / 1800);
@@ -217,7 +246,7 @@ export default class Game extends Phaser.Scene {
 
     startItemOrbit(sprite, flower) {
         const startAngle = Math.atan2(sprite.y - flower.y, sprite.x - flower.x);
-        const bloom = startBloom(flower, startAngle, this.flowers);
+        const bloom = startBloom(flower, startAngle, this.flowers, petalRandom(this.round.seed, this.garden.answered));
         this.garland.append(this.garden.grow(flower));
         if (this.garden.reducedMotion) {
             paintBloomPetals(this, flower, bloom, Math.PI * 2, false);
@@ -249,9 +278,13 @@ export default class Game extends Phaser.Scene {
         this.flash(flower, 0xa3dd51);
         this.playLetterPulse(flower.letterText);
         this.startItemOrbit(sprite, flower);
-        this.spawnItemFromPool(item.slot);
+        this.round.matches.push({ slot: item.slot, key: item.key, letter: flower.letter, style: flower.bloom.style.name });
+        const next = this.tray.deal(item.slot);
+        if (next) this.spawnItem(next);
+        roundMemory(this.items.length ? this.round : null);
         if (!this.items.length) {
             this.gameComplete = true;
+            this.waitingForEnding = !!this.garden.growing.length;
             this.finishedWith = this.ending;
             this.ending = null;
             this.showCompletionMessage();
@@ -307,13 +340,9 @@ export default class Game extends Phaser.Scene {
         else this.speak('voice_letter_' + letter, word);
     }
 
-    spawnItemFromPool(slot) {
-        if (!this.remainingItemPool.length) return;
-        const nextItem = this.remainingItemPool.pop();
+    spawnItem(nextItem) {
         const item = {
-            ...nextItem, slot, born: this.time.now,
-            lawn: lawnPosition(this.items.map(it => it.lawn), 146),
-            angle: Phaser.Math.Between(-12, 12),
+            ...nextItem, born: this.time.now,
             sprite: this.add.image(0, 0, nextItem.key),
             glow: this.add.image(0, 0, 'item-glow').setDepth(1),
             ring: this.add.image(0, 0, 'outline').setDepth(2).setVisible(false)
@@ -345,6 +374,7 @@ export default class Game extends Phaser.Scene {
     }
 
     returnToMenu() {
+        roundMemory(null);
         this.leaving = true;
         stopMusic();
         this.events.once('shutdown', () => this.game.events.emit('picker'));

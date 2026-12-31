@@ -6,9 +6,10 @@ import Game from './scenes/Game.js';
 // not run a render loop while the family is choosing sounds.
 let game;
 
-export function startRound(letters, showMenu) {
+export function startRound(letters, showMenu, saved) {
     if (game) {
         game.registry.set('activeLetters', letters);
+        game.registry.set('resumeRound', saved);
         game.scene.start('Preloader');
         game.loop.wake();
         return;
@@ -29,6 +30,7 @@ export function startRound(letters, showMenu) {
         callbacks: {
             preBoot(app) {
                 app.registry.set('activeLetters', letters);
+                app.registry.set('resumeRound', saved);
                 app.events.on('picker', () => {
                     app.loop.sleep();
                     showMenu();
