@@ -7,7 +7,7 @@ Drag a picture onto a matching flower or shell. You can also tap a picture and t
 | Place | Where to find the pictures | What to watch for |
 | --- | --- | --- |
 | Garden | On the lawn | Creepers and flowers followed by a pond, a blossom tree, an orchard or a windmill |
-| Coral reef | Inside bubbles | Fish scatter around a shark, a shrimp cleans a visitor and an octopus, ray, whale shark or turtle explores the finished reef |
+| Coral reef | Inside bubbles | Watch clownfish duck into an anemone, meet a visiting cuttlefish or light up the reef at night |
 | Veg patch | Between the beds | Pick fruit and vegetables, gather the rest in the basket and browse the illustrated packets |
 | Jungle · Amazon river | Drifting logs | Eggs hatch in a woven nest above the water |
 | Jungle · Forest creek | Flowering lily pads | Tadpoles grow legs and hop between leaves |
@@ -22,7 +22,7 @@ Drag a picture onto a matching flower or shell. You can also tap a picture and t
 
 ## Explore between matches
 
-Tap the magnifier to see what just grew. Pinch or scroll the wheel over a particular spot to zoom there. Drag to explore and use the minus and plus buttons to change the scale. **Done** restores the picture tray and score. The same controls work after the final match and in the Garden tour.
+Tap the magnifier to see what just grew. Pinch on the screen or trackpad, or scroll the wheel over a particular spot to zoom there. Drag to explore and use the minus and plus buttons to change the scale. **Done** restores the picture tray and score. The same controls work after the final match and in the Garden tour.
 
 When the round is over, the magnifier finds the reef visitor or an unpicked crop. In the jungle, use it to find the nest, a butterfly or the little frogs on the creek. The zoom buttons keep that spot in view until you move away.
 
@@ -31,6 +31,10 @@ With the board focused, use **←** and **→** to choose a picture. Use **↑**
 ## Discover the reef
 
 Play again to visit the lagoon, mangroves and blue passage. Watch a school part around a shark and gather again. Look for two tiny spirals on a mound, or a shrimp waving long white feelers. Tap a swimmer or a coral in a close-up or on the finished reef to open its illustrated card. Tap the portrait for a closer look. On the finished reef, tap open water to feed the fish.
+
+After the last match, tap the **moon** or press **N** to visit at night. Draw a trail through the open water and see which fish follow. The flashlight fish have a glowing patch under each eye. Watch what happens when a shark approaches. Tap the sun to bring back daylight.
+
+Try touching the giant clam or moving a finger close to the clownfish. The smallest one may be the first to peek back out. If a cuttlefish visits, tap it to see a wave of colour cross its skin.
 
 The book button on wider screens opens the reef guide. **G** opens or closes it from the keyboard. While the guide is open, the left and right arrows browse discoveries and **Escape** closes the card.
 
