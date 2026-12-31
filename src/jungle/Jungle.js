@@ -9,6 +9,7 @@ import { addVisitors, makeHabitat } from './visitors.js';
 import { addLeafcutters } from './leafcutters.js';
 import { createPollinators } from './pollinators.js';
 import { planLogs, FloatingLog } from './logs.js';
+import { createSky } from './sky.js';
 import { makeLight } from './light.js';
 import { createPetalFall } from './petals.js';
 import { createRiver } from './river.js';
@@ -44,7 +45,8 @@ export default class Jungle extends Landscape {
         super(scene, offsetX);
         this.message = 'You grew a jungle!';
         this.messageY = 209; // Clear the shoals and the dolphin's leap, even in the still scene.
-        const { answers, opening, skylight } = planJungle(total, this.seed);
+        const plan = planJungle(total, this.seed);
+        const { answers, opening, skylight } = plan;
         this.plan = answers;
         this.residents = [];
         this.time = 0;
@@ -53,12 +55,13 @@ export default class Jungle extends Landscape {
         const light = this.layer(scene.add.container(offsetX, 0).setDepth(-5.95), makeLight(this.seed, skylight));
         light.image.setScale(2);
         light.render(1);
+        this.sky = createSky(this, plan);
         this.river = createRiver(scene, offsetX, gardenRandom(this.seed ^ 0x94514f34), this.reducedMotion);
         if (!this.reducedMotion) {
             this.petals = createPetalFall(scene, offsetX, this.seed, this.river);
-            this.touch = p => this.explore(p.x - this.offsetX, p.y);
-            scene.input.on('pointerdown', this.touch);
         }
+        this.touch = p => this.explore(p.x - this.offsetX, p.y);
+        scene.input.on('pointerdown', this.touch);
         this.platforms = planLogs(this.seed ^ 0x45728abc).slice(0, total)
             .map(plan => new FloatingLog(scene, offsetX, plan, this.reducedMotion, this.river));
         const clearings = [...opening, ...answers.flat()].filter(p => p.guest).map(p => ({
@@ -73,6 +76,7 @@ export default class Jungle extends Landscape {
     // Use the scene pointer so scenery never intercepts a picture drag.
     explore(x, y) {
         if (this.answered !== this.plan.length || x < 0 || (x > 1010 && y < 71)) return;
+        if (this.sky.touch(x, y) || this.reducedMotion) return;
         for (const resident of this.residents) {
             if (!resident.visitors) continue;
             const { group, perch, patch } = resident;
@@ -89,6 +93,7 @@ export default class Jungle extends Landscape {
     grow(flower) {
         this.lastMatch = this.time;
         const patches = this.plan[this.answered++];
+        this.sky.grow(this.answered);
         const first = patches[0];
         if (!this.reducedMotion) {
             const limb = first.kind === 'branch' || first.kind === 'crown';
@@ -181,6 +186,7 @@ export default class Jungle extends Landscape {
         this.pollinators.update(delta);
         this.petals.update(dt);
         this.river.update(delta);
+        this.sky.update(delta);
     }
 
     destroy() {
