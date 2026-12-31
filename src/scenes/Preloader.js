@@ -80,24 +80,11 @@ export default class Preloader extends Phaser.Scene {
         // Load flower column background
         this.load.image('flower_bg', STATIC_IMAGE_URLS.flower_bg);
 
-        // Load Google WebFont loader to ensure Andika is available before we render text
-        this.load.script('webfont', 'https://ajax.googleapis.com/ajax/libs/webfont/1.6.26/webfont.js');
-
         // Load background music
         this.load.audio('music', 'assets/music/music.mp3');
     }
 
     create() {
-        // Ensure the Andika font is fully loaded before starting the game scene
-        if (window.WebFont) {
-            window.WebFont.load({
-                google: { families: ['Andika'] },
-                active: () => this.scene.start('Game'),
-                inactive: () => this.scene.start('Game')
-            });
-        } else {
-            // Fallback: proceed immediately if WebFont failed to load
-            this.scene.start('Game');
-        }
+        this.scene.start('Game');
     }
 }

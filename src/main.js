@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import '@fontsource/andika/latin-400.css';
 import Preloader from './scenes/Preloader.js';
 import Game from './scenes/Game.js';
 import Menu from './scenes/Menu.js';
@@ -39,5 +40,7 @@ const config = {
     scene: [Menu, Preloader, Game]
 };
 
+// Phaser rasterises text once. Load the same letter shapes for the picker and the game.
+await document.fonts?.load('44px Andika').catch(() => {});
 const game = new Phaser.Game(config);
 setupMobileFullscreen();
