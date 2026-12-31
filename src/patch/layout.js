@@ -132,7 +132,8 @@ function borders(add, palette, rows, { choose, range }, setting) {
         for (const centre of [73, 206, 345, right ? 435 : 488]) {
             drift(x(centre), centre < 90 ? 256 : 229, range(118, 157), range(23, 33), choose(palette.herbs));
         }
-        drift(x(42), 353, 119, 54, choose(palette.herbs));
+        // Keep the return border below the last tomato on each truss.
+        drift(x(42), 353, 119, 38, choose(palette.herbs));
         drift(x(151), 552, 92, 35, choose(palette.herbs));
         drift(x(44), 568, 124, 52, 'nasturtium');
         drift(x(84), 660, 144, 45, choose(palette.herbs));

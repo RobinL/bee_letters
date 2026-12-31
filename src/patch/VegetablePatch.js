@@ -280,9 +280,10 @@ export default class VegetablePatch extends Landscape {
     }
 
     sweep(a, b, radius) {
-        if (!this.remaining || this.gathering) return;
         const start = { x: a.x - this.offsetX, y: a.y };
         const end = { x: b.x - this.offsetX, y: b.y };
+        if (!this.remaining) return this.packets.slide(start, end);
+        if (this.gathering) return;
         for (const plant of this.plants.values()) {
             if (!plant.points.length || plant.t !== 1 || plant.picked?.size === plant.points.length) continue;
             const items = sweptFruit(plant, start, end, radius);

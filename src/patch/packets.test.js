@@ -4,7 +4,7 @@ import { playLayout } from '../playLayout.js';
 import { planPatch } from './layout.js';
 import { makeCrop } from './crops.js';
 import { packetLayout, packetName, packetsFor } from './packets.js';
-import { lensView } from './lens.js';
+import { lensView, lensStage } from './lens.js';
 import { pickingPoints, pickingTarget, liftPoint } from './picking.js';
 import { stamps } from './recordPaint.js';
 
@@ -76,4 +76,15 @@ test('the glass keeps every variety in view and replays picked plants without re
         }
     }
     assert.equal(keys.size, 48);
+});
+
+test('sliding through the glass rewinds the same stages and reaches ripe fruit before the rim', () => {
+    for (const reduced of [false, true]) {
+        const ages = Array.from({ length: 301 }, (_, i) => lensStage(i - 150, reduced));
+        assert.deepEqual(ages, [...ages].sort((a, b) => a - b));
+        assert.equal(ages[260], 1);
+        assert.equal(ages[0], reduced ? 0.24 : 0.15);
+        if (reduced) assert.deepEqual([...new Set(ages)], [0.24, 0.6, 0.8, 1]);
+        else assert.ok(new Set(ages).size > 200);
+    }
 });

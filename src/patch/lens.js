@@ -65,18 +65,37 @@ function landscape(patch, { plot }, ground) {
     return paper;
 }
 
+// Let a child rewind to a flower or stop halfway through ripening.
+// Leave a margin within the glass for reaching either end with a thumb.
+const stills = [0.24, 0.6, 0.8, 1];
+export function lensStage(dx, reducedMotion) {
+    const fraction = Math.max(0, Math.min(1, (dx + 106) / 212));
+    return reducedMotion ? stills[Math.round(fraction * 3)] : 0.15 + 0.85 * fraction;
+}
+
 export function createLens(patch, side) {
     const x = 672 - side * 348, y = 393;
     const { ctx, texture, image } = patch.canvas(492, 330, x - 246, y - 165, -0.52);
     ctx.translate(246, 165);
-    ctx.save();
-    ctx.shadowColor = '#59412770';
-    ctx.shadowBlur = 9;
-    ctx.shadowOffsetY = 6;
-    frame(ctx, side);
-    ctx.restore();
-    let plant, view, paper, time, next, step;
+    // Cache the frame at device scale and start each painting on a
+    // clean surface. Otherwise the antialiased rim darkens on each pass.
+    const base = document.createElement('canvas');
+    base.width = ctx.canvas.width;
+    base.height = ctx.canvas.height;
+    const brass = base.getContext('2d');
+    brass.setTransform(ctx.getTransform());
+    brass.shadowColor = '#59412770';
+    brass.shadowBlur = 9;
+    brass.shadowOffsetY = 6;
+    frame(brass, side);
+    let plant, view, paper, time, next, step, last;
     function paint(t) {
+        last = t;
+        ctx.save();
+        ctx.resetTransform();
+        ctx.clearRect(0, 0, base.width, base.height);
+        ctx.drawImage(base, 0, 0);
+        ctx.restore();
         ctx.save();
         circle(ctx, 139);
         ctx.clip();
@@ -98,7 +117,7 @@ export function createLens(patch, side) {
     function start() {
         time = 0;
         next = 50;
-        step = 0;
+        step = stills.length - 1;
         paint(patch.reducedMotion ? 1 : 0.15);
     }
     return {
@@ -114,10 +133,17 @@ export function createLens(patch, side) {
             if (!image.visible || Math.abs(px - 672) <= 130 || (Math.hypot(px - x, py - y) > 152 &&
                 Math.hypot(px - x - side * 144, py - y - 146) > 46)) return false;
             if (patch.reducedMotion) {
-                step = (step + 1) % 4;
-                paint([1, 0.24, 0.6, 0.8][step]);
+                step = (step + 1) % stills.length;
+                paint(stills[step]);
             } else start();
             return true;
+        },
+        slide(from, to) {
+            if (!image.visible || Math.hypot(from.x - x, from.y - y) > 150) return;
+            time = 4400;
+            const age = lensStage(to.x - x, patch.reducedMotion);
+            if (patch.reducedMotion) step = stills.indexOf(age);
+            if (age !== last) paint(age);
         },
         update(delta) {
             if (!image.visible || time >= 4400) return;

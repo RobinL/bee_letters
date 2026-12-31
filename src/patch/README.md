@@ -25,7 +25,7 @@ After the last answer, a root vegetable lifts out of the ground and lands in the
 
 - The rabbit shows up to five different foods. Tap the rabbit or the picture above its head for a gold ring around one example. Picking any ripe example of that variety counts. Children can ignore the clues and pick freely.
 - Tap the little seed tray on the window after the last letter to send a perched bird off or call another visitor. Thirteen garden birds take turns.
-- With the basket full, tap it, a packet or a harvested plant. The magnifying glass shows that plant's own growth, including the roots in the front bed. Tap the glass to replay it. With reduced motion, successive taps show four still stages.
+- With the basket full, tap it, a packet or a harvested plant. The magnifying glass shows that plant's own growth, including the roots in the front bed. Slide left or right across the glass to rewind or advance the plant and leave it at any stage. Tap the glass to replay it. With reduced motion, successive taps show four still stages.
 - Tap the blue watering can beside the full basket to sow the same beds again. It follows the planted rows, reversing direction next time. The water lands where each drop left the can. The plants grow in that order. Annuals get fresh branching and leaf arrangements and some varieties change. The permanent trees and berry bushes retain their shape.
 - The extra harvests are free play. They keep the completed letter count and do not create a new saved game. **Play again** starts a fresh letter round.
 

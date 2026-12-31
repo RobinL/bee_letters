@@ -133,7 +133,7 @@ export function createPackets(patch) {
             patch.scene.explorer?.reset();
             lens ??= createLens(patch, side);
             lens.show(plant ?? [...patch.plants.values()].find(p => p.crop.harvest === entries[index]));
-            patch.hint = 'Tap the glass to watch it grow';
+            patch.hint = 'Tap or slide across the glass';
             patch.scene.showHint();
         }
         open = true;
@@ -149,6 +149,7 @@ export function createPackets(patch) {
             lens?.hide();
             render(false);
         },
+        slide(from, to) { lens?.slide(from, to); },
         update(delta) { lens?.update(delta); },
         hide() {
             if (!open) return;
