@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { EventEmitter } from 'node:events';
 import assert from 'node:assert/strict';
 import { richDisplay, surface, closeSurface, watchSize } from './display.js';
 
@@ -41,7 +42,7 @@ test('lighter paths for phones and limited hardware stay within their memory bud
 });
 
 test('changing displays at fixed window size refreshes once and releases the resolution listener', t => {
-    let resize, shutdown;
+    let resize;
     const before = [globalThis.window, globalThis.ResizeObserver];
     t.after(() => {
         for (const [i, key] of ['window', 'ResizeObserver'].entries()) {
@@ -57,15 +58,20 @@ test('changing displays at fixed window size refreshes once and releases the res
         disconnect() {}
     };
     const calls = [];
-    watchSize({ events: { once(name, fn) { shutdown = fn; } } },
-        { clientWidth: 1512, clientHeight: 940 }, () => calls.push(window.devicePixelRatio));
+    const events = new EventEmitter();
+    watchSize({ events }, { clientWidth: 1512, clientHeight: 940 }, () => calls.push(window.devicePixelRatio));
     resize();
     window.devicePixelRatio = 2;
     media.dispatchEvent(new Event('change'));
     resize();
-    shutdown();
     window.devicePixelRatio = 1;
+    events.emit('preupdate', 800);
+    events.emit('preupdate', 1600);
+    events.emit('shutdown');
+    window.devicePixelRatio = 2;
     media.dispatchEvent(new Event('change'));
-    assert.deepEqual(calls, [1, 2]);
+    events.emit('preupdate', 3000);
+    assert.equal(events.listenerCount('preupdate'), 0);
+    assert.deepEqual(calls, [1, 2, 1]);
 });
 

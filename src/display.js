@@ -89,9 +89,20 @@ export function watchSize(scene, element, layout) {
         layout({ width, height });
     };
     resize();
+    // Some Chromium display changes update devicePixelRatio without
+    // resizing the window or firing a media-query event. A playing scene
+    // can catch these too, without polling the layout or starting a timer.
+    let nextCheck = 0;
+    function checkDisplay(time) {
+        if (time < nextCheck) return;
+        nextCheck = time + 500;
+        if (ratio !== window.devicePixelRatio) resize();
+    }
+    scene.events.on('preupdate', checkDisplay);
     const observer = new ResizeObserver(resize);
     observer.observe(element);
     scene.events.once('shutdown', () => {
+        scene.events.off('preupdate', checkDisplay);
         observer.disconnect();
         monitor?.removeEventListener('change', resize);
     });
