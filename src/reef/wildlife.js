@@ -1,3 +1,4 @@
+import { octopus } from './octopus.js';
 import { artKey } from './art.js';
 import { makeRig, swimmer } from './fish.js';
 import { WIDTH, HEIGHT } from './layout.js';
@@ -151,13 +152,12 @@ export function createWildlife(scene, offsetX, seed, reducedMotion, plan) {
         residents.push(swim);
     }
 
-    function finish(kind, instant) {
-        plan.finale.forEach(shelter);
-        const journey = passage(kind, plan.channel, random() < 0.5 ? 1 : -1);
+    function swimmingGuest(kind, instant, direction) {
+        const journey = passage(kind, plan.channel, direction);
         const size = kind === 'turtle' ? 310 : 370;
         const pose = create(kind, -2);
         let age = instant && !reducedMotion ? 1 : 0;
-        guest = { width: size, height: kind === 'manta' ? 234 : 196, swim(dt) {
+        return { width: size, height: kind === 'manta' ? 234 : 196, swim(dt) {
             age += dt;
             const { x, y, turn, pitch, beat } = journey(age);
             this.x = x;
@@ -165,6 +165,18 @@ export function createWildlife(scene, offsetX, seed, reducedMotion, plan) {
             this.width = size * (0.53 + 0.47 * Math.abs(turn));
             pose(x, y, size, turn, pitch, beat, reducedMotion ? 1 : Math.min(1, age * 1.6));
         }};
+    }
+
+    function finish(kind, instant) {
+        plan.finale.forEach(shelter);
+        const direction = random() < 0.5 ? 1 : -1;
+        if (kind === 'octopus') {
+            guest = octopus(scene, offsetX, seed, plan.channel, direction, reducedMotion);
+            animals.push(guest);
+            if (close) guest.detail(true);
+        } else {
+            guest = swimmingGuest(kind, instant, direction);
+        }
         guest.swim(0);
         shoals.finish(guest);
         if (reducedMotion) drawBackground();
@@ -173,7 +185,7 @@ export function createWildlife(scene, offsetX, seed, reducedMotion, plan) {
     function update(delta, pointer) {
         if (reducedMotion) return;
         const dt = Math.min(150, delta) / 1000;
-        guest?.swim(dt);
+        guest?.swim(dt, pointer);
         const wake = shoals.update(delta, pointer, guest);
         for (const swim of residents) swim(dt, wake);
         drawBackground();
@@ -198,6 +210,7 @@ export function createWildlife(scene, offsetX, seed, reducedMotion, plan) {
 
     function detail(scale) {
         close = scale > 1;
+        guest?.detail?.(close);
         for (const { details } of rigs.values()) for (const show of details) show(close);
     }
 
@@ -205,6 +218,7 @@ export function createWildlife(scene, offsetX, seed, reducedMotion, plan) {
         poses.clear();
         for (const animal of animals) animal.alpha = 0;
         residents.length = animals.length = 0;
+        guest?.destroy?.();
         guest = null;
         for (const { key, thumbnail } of rigs.values()) {
             if (key) releasePainting(scene.textures, key);

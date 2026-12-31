@@ -95,7 +95,7 @@ test('only the finale grows into the channel, with room above for the controls',
         }
     }
     assert.deepEqual(designs, new Set(['arch', 'pinnacle', 'twins', 'crescent']));
-    assert.deepEqual(animals, new Set(['turtle', 'manta', 'whaleShark']));
+    assert.deepEqual(animals, new Set(['turtle', 'manta', 'whaleShark', 'octopus']));
     assert.deepEqual(species, new Set(['staghorn', 'fan', 'table', 'plate', 'brain', 'sponge', 'anemone',
         'finger', 'kelp', 'ribbons', 'star', 'clam', 'crab', 'urchin',
         'antler', 'candelabra', 'carnation', 'harp', 'porites']));

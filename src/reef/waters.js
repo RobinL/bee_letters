@@ -17,11 +17,11 @@ export function reefDeck(random, saved) {
         const available = waters.filter(w => !recent.slice(0, 2).some(p => p.water === w));
         const water = waters.indexOf(available[Math.floor(random() * available.length)]);
         let best;
-        for (let i = 0; i < 16; i++) {
+        for (let i = 0; i < 20; i++) {
             const seed = Math.floor(random() * Math.floor(2 ** 32 / 3)) * 3 + water;
             const plan = planReef(9, seed);
             const score = recent.reduce((cost, p, j) => cost + (p.design === plan.design ? 3 - j : 0)
-                + (p.guest === plan.guest ? [8, 4, 0][j] : 0), 0);
+                + (p.guest === plan.guest ? [12, 7, 3][j] : 0), 0);
             if (!best || score < best.score) best = { plan, seed, score };
             if (score === 0) break;
         }

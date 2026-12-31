@@ -9,6 +9,7 @@ export const fieldNotes = {
     eagleRay: ['eagle ray', 'Find the long thin tail trailing behind its wings.'],
     manta: ['manta ray', 'A manta filters tiny animals from the water.'],
     turtle: ['sea turtle', 'Watch the front flippers. They work like wings.'],
+    octopus: ['octopus', 'Can you spot the suckers on its eight arms?'],
     whaleShark: ['whale shark', 'The biggest fish in the sea eats tiny plankton.'],
     jelly: ['jellyfish', 'Its bell squeezes water out to push it along.'],
     clown: ['clownfish', 'Count the pale bands on the clownfish.'],

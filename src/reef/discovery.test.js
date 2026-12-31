@@ -26,7 +26,7 @@ test('reef replays and resumed games visit each water and vary the guest', () =>
             formations.add(design);
         }
     }
-    assert.equal(guests.size, 3);
+    assert.equal(guests.size, 4);
     assert.equal(formations.size, 4);
 });
 
@@ -37,7 +37,7 @@ test('the field guide cycles through the animals present, once per species', () 
     assert.equal(neighbours(animals, turtle.key, 1), big);
     assert.equal(neighbours(animals, big.key, -1), turtle);
     assert.equal(neighbours([], small.key, 1), undefined);
-    assert.equal(Object.keys(fieldNotes).length, 25);
+    assert.equal(Object.keys(fieldNotes).length, 26);
 });
 
 test('a drifting cloud stays within feeding depth and a bite removes only the nearest speck', () => {

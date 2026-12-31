@@ -202,7 +202,7 @@ export function planReef(total, seed) {
         order.push(patch);
         last = patch;
     }
-    const guest = pick(['turtle', 'manta', 'whaleShark']);
+    const guest = pick(['turtle', 'manta', 'whaleShark', 'octopus']);
     const jellies = random() < 0.53 ? {
         x: high ? 191 : WIDTH - 187,
         arrival: Math.ceil(total * range(0.29, 0.64))
