@@ -3,7 +3,7 @@
 // coat, and sweetcorn starts with a single golden kernel.
 function seedDrawing(scene, species) {
     const seed = scene.add.graphics();
-    const small = ['radish', 'cabbage', 'purple', 'broccoli', 'cauliflower'].includes(species);
+    const small = ['radish', 'turnip', 'cabbage', 'purple', 'broccoli', 'cauliflower'].includes(species);
     const dark = species === 'leek' || species === 'onion' || species === 'watermelon';
     const long = ['pumpkin', 'courgette', 'cucumber', 'lettuce', 'watermelon', 'carrot'].includes(species);
     const pea = species === 'pea', bean = species === 'bean', corn = species === 'sweetcorn';
@@ -34,7 +34,7 @@ function plantingMaterial(scene, { species, cultivar }) {
         const plant = scene.add.image(0, 0, 'patch-plug');
         return { sprite: plant, size: 60 / plant.height, turns: 0 };
     }
-    if (species === 'raspberry' || species === 'blueberry') {
+    if (species === 'raspberry' || species === 'blueberry' || species === 'redcurrant') {
         const plug = scene.add.image(0, 0, 'patch-plug');
         plug.setCrop(0, plug.height * 0.57, plug.width, plug.height * 0.43);
         const plant = scene.add.container(0, 0, [plug]);

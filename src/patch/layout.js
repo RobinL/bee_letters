@@ -64,7 +64,7 @@ function backBeds(add, palette, { choose, shuffle, range }) {
     places[other.pop()] = trees[1] ?? vines.pop();
     if (palette.corn) places[left.pop()] = 'sweetcorn';
     places[choose([left, right]).pop()] = vines.pop();
-    const extras = shuffle(['tomato', 'aubergine', 'pepper', 'raspberry', 'blueberry']
+    const extras = shuffle(['tomato', 'aubergine', 'pepper', 'raspberry', 'blueberry', 'redcurrant']
         .filter(key => !palette.favourites.includes(key)));
     const berries = choose(['strawberry', 'strawberry', 'blueberry']);
     const pots = shuffle([berries, choose(['tomato', 'pepper', 'aubergine'])]);
@@ -148,7 +148,8 @@ function beds(seed) {
     const runners = shuffle(palette.trailers);
     for (const x of [range(128, 139), range(1205, 1216)]) {
         const species = runners.pop();
-        const cultivar = species === 'courgette' ? choose(['green-courgette', 'courgette']) : species;
+        const cultivar = species === 'pumpkin' ? choose(['pumpkin', 'pumpkin', 'butternut'])
+            : species === 'courgette' ? choose(['green-courgette', 'courgette']) : species;
         add(species, x, range(690, 704), 282, range(122, 154), { cultivar, depthY: 662 });
     }
     const front = choices(seed ^ 0x782df24a);

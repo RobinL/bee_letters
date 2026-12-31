@@ -1,4 +1,4 @@
-export const berryKinds = ['strawberry', 'raspberry', 'blueberry'];
+export const berryKinds = ['strawberry', 'raspberry', 'blueberry', 'redcurrant'];
 
 const stage = (t, start, duration) => Math.min(1, Math.max(0, (t - start) / duration));
 const timeToRipen = 0.25;
@@ -47,7 +47,7 @@ function receptacle(ctx, height) {
 // also the start of the flight to the trug, even on a tilted stalk.
 function hang(crop, node, x, y, size, opens, late = false) {
     const { brush, species, flowers, fruit, flower, ripe, width } = crop;
-    const blue = species === 'blueberry';
+    const blue = species === 'blueberry' || species === 'redcurrant';
     const cane = species === 'raspberry';
     const angle = brush.range(-0.33, 0.33);
     const h = size * brush.range(0.95, 1.04);
@@ -309,6 +309,46 @@ function blueberry(crop) {
     }
 }
 
+// Currants fruit in dangling strings on short spurs. Each strig flowers
+// from the top down, with the berries near its tip ripening last.
+function currant(crop) {
+    const { brush, height, width, side } = crop;
+    const { shoot, stamp, range, pick } = brush;
+    const size = Math.min(1, height / 149);
+    const stems = width >= 166 ? pick([3, 4]) : 3;
+    for (let i = 0; i < stems; i++) {
+        const lane = side * (i / (stems - 1) - 0.5);
+        const x = lane * width * 0.65;
+        const h = height * (range(0.92, 0.985) - Math.abs(lane) * 0.12);
+        const cane = shoot({ x: x * 0.13, y: 0, at: 0.025 },
+            { x: x * 0.7, y: -h * 0.26 }, { x, y: -h }, 4, 0.395, true);
+        for (let j = 0; j < 7; j++) {
+            const dir = (i + j) % 2 ? -1 : 1;
+            const node = cane(0.17 + j * 0.135);
+            const tip = shoot(node, { x: node.x + dir * 7, y: node.y },
+                { x: node.x + dir * range(6, 14), y: node.y - 7 }, 1.8, 0.04)(1);
+            const angle = dir * range(0.32, 1.56);
+            stamp('redcurrant-leaf', tip, size * range(25, 36), {
+                angle, unfold: 0.9 * angle, folded: true, duration: 0.21
+            });
+        }
+        const base = cane(Math.min(range(0.86, 0.92), (height - 32) / h));
+        // Short canes bear shorter strings so berries clear the flowers below.
+        const count = Math.min(pick([5, 6, 7]), Math.max(4, Math.floor((-base.y / size - 63) / 7.5)));
+        const lean = range(-5, 5);
+        const length = size * (count * 7.5 + 9);
+        const string = shoot(base, { x: x + lean * 2, y: base.y + 3 },
+            { x: x + lean, y: base.y + length }, 1.55, 0.124);
+        for (let j = 0; j < count; j++) {
+            const node = string((j + 1) / count);
+            const dx = (j % 2 ? -1 : 1) * size * (j === count - 1 ? 3 : 8);
+            const opens = 0.484 + j * 0.029 + range(0, 0.016);
+            hang(crop, node, node.x + dx, node.y + size * 8,
+                (16 - 0.66 * j) * size, opens, j === count - 1 && i === 0);
+        }
+    }
+}
+
 export function berries(plot, brush, art) {
     const { species, width, height } = plot;
     const flowers = [], fruit = [];
@@ -319,6 +359,7 @@ export function berries(plot, brush, art) {
         side: plot.pickSide || side, scale: Math.min(width / 160, height / 138)
     };
     if (species === 'strawberry') strawberry(crop);
+    else if (species === 'redcurrant') currant(crop);
     else if (species === 'raspberry') raspberry(crop);
     else blueberry(crop);
     // Lead with a high, prominent fruit above the borders. At the back

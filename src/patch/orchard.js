@@ -4,10 +4,12 @@ import { makeBrush } from '../garden/botany.js';
 const forms = {
     apple: { leaf: 0.46, stem: 0.56, length: 35 },
     pear: { leaf: 0.48, stem: 0.59, length: 41 },
+    cherry: { leaf: 0.25, stem: 0.91, length: 38 },
     plum: { leaf: 0.5, stem: 0.6, length: 30 }
 };
 export const orchardKinds = Object.keys(forms);
 
+const stoneFruit = species => species === 'plum' || species === 'cherry';
 const phase = (t, start, duration) => Math.max(0, Math.min(1, (t - start) / duration));
 const sides = [-1, 1];
 
@@ -153,7 +155,7 @@ export function limb({ custom, range }, a, b, c, base, end, plum) {
 
 function framework({ species, width, height }, brush) {
     const { range, pick, custom } = brush;
-    const apple = species === 'apple', plum = species === 'plum';
+    const apple = species === 'apple', plum = stoneFruit(species);
     const top = range(0.775, 0.807);
     const rows = apple && height < range(151, 190) ? [range(0.454, 0.509), top]
         : [range(0.324, 0.36) + (apple ? 0.055 : 0), range(0.55, 0.6) + (apple ? 0.024 : 0), top];
@@ -251,7 +253,7 @@ function framework({ species, width, height }, brush) {
 function leaves({ species, width, height }, { range, pick, shoot, stamp }, spur, scale) {
     const side = pick(sides);
     // Plums flower on bare wood. Apple leaves unfold around each mixed bud.
-    const start = (species === 'plum' ? 0.29 : species === 'apple' ? 0.035 : 0.074) + range(0, 0.092);
+    const start = (stoneFruit(species) ? 0.29 : species === 'apple' ? 0.035 : 0.074) + range(0, 0.092);
     function leaf(p, angle) {
         const length = Math.min(range(23, 34) * scale, (height + p.y + 4) * 0.91,
             (width * 0.5 - Math.abs(p.x)) * 0.91);
@@ -280,10 +282,10 @@ function bud(ctx, x, y, angle, size, pink) {
 }
 
 function cluster({ species, width }, { range, custom, pick }, spur, bloom, scale, flowers) {
-    const plum = species === 'plum', pear = species === 'pear';
+    const plum = stoneFruit(species), pear = species === 'pear';
     const first = (plum ? 0.208 : pear ? 0.356 : 0.41) + range(0, 0.095);
     const set = plum ? range(0.628, 0.696) : pear ? range(0.641, 0.72) : range(0.658, 0.736);
-    const count = plum ? pick([1, 2, 2]) : pear ? pick([3, 4]) : 3;
+    const count = species === 'cherry' ? pick([2, 3]) : plum ? pick([1, 2, 2]) : pear ? pick([3, 4]) : 3;
     const side = pick(sides);
     for (let i = count - 1; i >= 0; i--) {
         // Apple opens its central king bloom first. Pear opens the
@@ -376,6 +378,20 @@ function thin({ species, width, height, pickSide = 0 }, { range }, spurs, ripe, 
         if (!next) break;
         fruit.push(next);
     }
+    // Two cherry stalks can share a spur. Swing the second one into
+    // an open gap, keeping the berries clear of wood and other picks.
+    if (species === 'cherry') {
+        for (const f of [...fruit]) {
+            const angle = f.angle - 1.23;
+            const h = f.height * range(0.89, 1.04);
+            const w = h * aspect;
+            const x = f.spur.x + Math.cos(angle) * (0.5 - stem) * w - Math.sin(angle) * 0.47 * h;
+            const y = f.spur.y + Math.sin(angle) * (0.5 - stem) * w + Math.cos(angle) * 0.47 * h;
+            if (Math.abs(x) + Math.hypot(w, h) / 2 > width / 2 || y < 43 - height || y > -55) continue;
+            if (fruit.some(p => Math.hypot((p.x - x) / (w + p.width), (p.y - y) / (h + p.height)) < 0.51)) continue;
+            fruit.push({ spur: f.spur, x, y, angle, width: w, height: h });
+        }
+    }
     return fruit;
 }
 
@@ -408,10 +424,10 @@ export function orchard(plot, brush, art) {
     const fruit = thin(plot, brush, spurs, images.ripe, scale);
     for (const spur of spurs) leaves(plot, brush, spur, scale);
     for (const spur of spurs) {
-        const f = fruit.find(p => p.spur === spur);
-        if (!f && brush.range(0, 1) < 0.63) continue;
+        const clusterFruit = fruit.filter(p => p.spur === spur);
+        if (!clusterFruit.length && brush.range(0, 1) < 0.63) continue;
         const set = cluster(plot, brush, spur, bloom, scale, flowers);
-        if (f) {
+        for (const f of clusterFruit) {
             f.set = set;
             f.blush = 0.794 + (set - 0.64) * 0.56 + brush.range(0, 0.016);
         }

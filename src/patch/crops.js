@@ -25,7 +25,7 @@ function seedLeaves({ custom, range }, species, art) {
         ctx.save();
         ctx.rotate(angle);
         ctx.scale(size, size);
-        if (!narrow && !['radish', 'cabbage', 'purple'].includes(species)) {
+        if (!narrow && !['radish', 'turnip', 'cabbage', 'purple'].includes(species)) {
             ctx.drawImage(pair, -length, -length * 1.58, length * 2, length * 1.58);
         } else {
             ctx.beginPath();

@@ -3,7 +3,7 @@ import { gardenRandom } from '../garden/planting.js';
 // These are the foods in the child's basket, including the colour
 // varieties. Use the same UK names and lower case as the sound pictures.
 const labels = {
-    beet: 'beetroot', purple: 'red cabbage', 'purple-carrot': 'purple carrot',
+    butternut: 'butternut squash', beet: 'beetroot', purple: 'red cabbage', 'purple-carrot': 'purple carrot',
     'pea-pod': 'peas', 'bean-pod': 'runner bean', chard: 'rainbow chard',
     pepper: 'red pepper', 'gold-pepper': 'yellow pepper', 'orange-pepper': 'orange pepper',
     'gold-tomato': 'golden tomato', 'roma-tomato': 'plum tomato', 'red-onion': 'red onion',

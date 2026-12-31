@@ -84,7 +84,7 @@ function packBasket(random) {
             'aubergine', 'courgette', 'cucumber'].includes(species);
         const angle = x * (long ? 0.006 : 0.003) + (random() - 0.5) * (long ? 1.05 : 0.56);
         const height = long ? 58 : ({ pumpkin: 54, watermelon: 57, radish: 39, tomato: 34,
-            strawberry: 29, raspberry: 24, blueberry: 19, plum: 35, potato: 24 })[species] ?? 44;
+            strawberry: 29, raspberry: 24, blueberry: 19, redcurrant: 16, cherry: 35, plum: 35, potato: 24 })[species] ?? 44;
         return { x, y, angle, height: height * (i ? 0.87 : 1) + random() * 4 - 2 };
     };
 }

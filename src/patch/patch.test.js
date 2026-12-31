@@ -97,7 +97,7 @@ test('seeds reproduce both the beds and timing while varying the layout between 
     }
     assert.ok(mixes.size > 28);
     assert.equal(schemes.size, 4);
-    assert.equal(species.size, 30);
+    assert.equal(species.size, 33);
     for (const key of ['purple-carrot', 'green-courgette', 'red-onion', 'orange-pepper', 'roma-tomato']) {
         assert.ok(varieties.has(key), key);
     }
@@ -181,7 +181,7 @@ test('flowers precede fruit, storage roots grow without flowering, and picking r
                 const flower = plot.species + '-flower';
                 assert.ok(painted(crop, 0.62).includes(flower));
                 assert.equal(count(painted(crop, 0.62)), 0);
-                if (['roma-tomato', 'orange-pepper'].includes(key)) {
+                if (['roma-tomato', 'orange-pepper', 'butternut'].includes(key)) {
                     assert.ok(painted(crop, 0.8).includes('young-' + key));
                 } else if (['tomato', 'pepper', 'pumpkin'].includes(plot.species)) {
                     assert.ok(painted(crop, 0.8).includes('green-' + plot.species));
