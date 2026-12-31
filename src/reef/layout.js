@@ -1,0 +1,209 @@
+import { randomStream } from './random.js';
+
+export const WIDTH = 1344;
+export const HEIGHT = 768;
+
+// Keep a spot for each picture, including while a child is moving it.
+// The five centres can vary vertically across the whole clear channel.
+// Horizontal jitter is bounded so even the widest pulses cannot touch.
+export const BUBBLE_RADIUS = 76;
+
+export function bubblePosition({ minX, maxX, minY, maxY }, items, random = Math.random) {
+    const step = (maxX - minX) / 4;
+    const jitter = (step - 2 * BUBBLE_RADIUS * 1.05) / 2;
+    const free = [0, 1, 2, 3, 4].filter(index =>
+        items.every(item => Math.round((item.originalX - minX) / step) !== index));
+    const slot = free[Math.floor(random() * free.length)];
+    const left = Math.max(minX, minX + step * slot - jitter);
+    const right = Math.min(maxX, minX + step * slot + jitter);
+    return { x: left + random() * (right - left), y: minY + random() * (maxY - minY) };
+}
+
+// The drifting pearl picks up an accent from this reef's palette.
+const paints = {
+    salmon: 0xf1a083, honey: 0xeac16c, rose: 0xde8d93, plum: 0xb78db2,
+    lilac: 0xa8a5cd, opal: 0x73bdb8, lime: 0xb0c773, peach: 0xf0c09a,
+    pink: 0xe4a9b6, sky: 0x8fc2ce
+};
+
+// Large framework corals, their smaller neighbours and the associated colours.
+const habitats = [
+    ['staghorn fan table', 'anemone brain sponge', 'salmon honey plum opal peach'],
+    ['fan sponge staghorn', 'finger anemone plate', 'plum rose peach honey sky'],
+    ['table finger staghorn', 'brain plate sponge', 'honey salmon lilac lime opal'],
+    ['fan plate table', 'sponge anemone brain', 'rose peach sky salmon opal'],
+    ['sponge staghorn fan', 'anemone finger brain', 'peach plum opal honey pink'],
+    ['finger table fan', 'plate brain anemone', 'lilac pink lime peach salmon'],
+    ['staghorn finger plate', 'sponge brain table', 'salmon opal honey rose lilac'],
+    ['fan table sponge', 'anemone finger plate', 'honey rose lilac opal peach']
+];
+const squat = new Set(['brain', 'anemone', 'table', 'plate']);
+const animals = ['clam', 'star', 'urchin', 'crab'];
+
+export function planReef(total, seed) {
+    const random = randomStream(seed);
+    const pick = list => list[Math.floor(random() * list.length)];
+    const range = (a, b) => a + (b - a) * random();
+    const [crowns, low, palette] = pick(habitats).map(group => group.split(' '));
+    const shelves = [];
+    const opening = [];
+    const rewards = [];
+    const fringe = [];
+    const finale = [];
+    const rocks = [];
+
+    // Prefer a different silhouette and colour where two neighbours touch.
+    function place(list, species, x, y, width, height) {
+        const neighbours = [...rewards, ...opening, ...finale].filter(p => Math.hypot(x - p.x, y - p.y) < (width + p.width) * 0.68);
+        const different = (choices, key) => choices.filter(value => neighbours.every(p => p[key] !== value));
+        const type = Array.isArray(species) ? pick(different(species, 'species')) ?? pick(species) : species;
+        const choices = [...palette.slice(0, 2), ...palette];
+        const shade = pick(different(choices, 'shade')) ?? pick(palette);
+        const patch = {
+            x, y, width, height: squat.has(type) ? Math.min(height, width * range(0.57, 0.83)) : height,
+            species: type, shade, colour: paints[shade], seed: Math.floor(random() * 4294967296)
+        };
+        list.push(patch);
+        return patch;
+    }
+
+    // Each side is a different stack of ledges. A tall wall on one side
+    // looks out across the channel to a lower, more widely stepped reef.
+    const high = pick([0, 1]);
+    for (const side of [0, 1]) {
+        const at = d => side ? WIDTH - d : d;
+        const start = (high === side ? 224 : 304) + range(-22, 36);
+        const count = high === side ? 5 : 4;
+        for (let i = 0; i < count; i++) {
+            const y = start + (638 - start) * i / (count - 1) + range(-13, 13);
+            const reach = range(73, 111) + (i % 2 ? 29 : 0);
+            const width = Math.min(range(115, 170), 2 * reach);
+            const x = at(reach - width * 0.43);
+            shelves.push({ x: at(10), y, width: reach * 2, height: range(124, 175) });
+            const height = i ? range(94, 138) : Math.min(y - 80, range(149, 207));
+            place(rewards, i % 2 ? low : crowns, x, y, width, height);
+            place(i % 2 ? opening : fringe, pick(['ribbons', 'kelp']), at(reach - 24), y + 12, 58, range(63, 97));
+        }
+    }
+
+    // The foreground ridge falls away around the channel. Vary its profile
+    // and divide the available space before choosing the mature silhouettes.
+    const channel = range(425, 920);
+    const spread = range(200, 345);
+    const rim = x => 681 + 59 * Math.exp(-(((x - channel) / spread) ** 2)) + 9 * Math.sin(x / 53);
+    const bays = pick([8, 9, 10]);
+    let edge = 0;
+    for (let i = 0; i < bays; i++) {
+        const end = (i + 1) * WIDTH / bays + (i === bays - 1 ? 0 : range(-23, 23));
+        const x = (edge + end) / 2;
+        const width = (end - edge) * range(1.02, 1.18);
+        const y = rim(x);
+        const bank = Math.min(x, WIDTH - x) + width / 2 < 156;
+        const height = bank ? range(146, 210) : Math.min(y - 570, range(118, 178));
+        place(rewards, crowns, x, y, width, height);
+        shelves.push({ x, y, width: width * 1.22, height: 130 });
+        // Lower corals and fronds root between the big colonies.
+        if (i) {
+            const base = Math.min(749, rim(edge) + 46);
+            place(rewards, low, edge, base, range(91, 131), range(79, 110));
+            place(i % 3 ? fringe : opening, pick(['kelp', 'ribbons']), edge - 44, base - 4, 76, range(72, 104));
+        }
+        edge = end;
+    }
+
+    // Stagger one of each small animal between the nearest coral heads.
+    const stride = WIDTH / 12;
+    const offset = Math.floor(random() * 3);
+    for (let i = 0; i < 12; i++) {
+        const x = (i + range(0.34, 0.66)) * stride;
+        if (i % 3 === offset) {
+            const species = animals[(Math.floor(i / 3) + offset) % animals.length];
+            const wide = species === 'clam' || species === 'crab';
+            place(rewards, species, x, 755, wide ? 114 : 77, wide ? 75 : 69);
+        } else {
+            place(i % 2 ? fringe : opening, i % 2 ? low : ['finger', 'plate', 'anemone'],
+                x, 778, range(98, 143), range(68, 90));
+        }
+    }
+    // Move a few mature colonies into the opening view, including one
+    // on either side, so it's recognisably a reef even before the first drag.
+    for (const x of [0, WIDTH, channel]) {
+        const index = rewards.findIndex(p => Math.abs(p.x - x) < 125 && p.y > 335 && p.y < 750);
+        if (index >= 0) opening.push(...rewards.splice(index, 1));
+    }
+
+    // Long rounds get extra small corals in the widest remaining gaps.
+    // Score their visible tips, accounting for taller neighbours in front.
+    while (rewards.length < total) {
+        const gaps = Array.from({ length: 24 }, () => {
+            const x = range(35, WIDTH - 35);
+            const y = range(Math.max(650, rim(x) - 18), 757);
+            const space = Math.min(...[...rewards, ...opening, ...fringe].map(p => {
+                const dx = Math.abs(x - p.x) - p.width * 0.28;
+                const dy = Math.abs(y - p.y);
+                return p.y >= y && p.y - p.height < y - 34 ? dx : Math.hypot(dx, dy);
+            }));
+            return { x, y, space };
+        });
+        const { x, y } = gaps.sort((a, b) => b.space - a.space)[0];
+        place(rewards, ['sponge', 'finger', 'kelp', 'ribbons'], x, y, 71, 74);
+    }
+
+    // When the last picture leaves, grow out into the open channel. A
+    // single pinnacle, double bommies, an arch or a broad crescent frames the guest.
+    const design = pick(['pinnacle', 'twins', 'crescent', 'arch']);
+    function placeArch() {
+        const x = pick([range(411, 510), range(834, 933)]);
+        const width = range(482, 587);
+        const y = range(383, 424);
+        rocks.push({ arch: true, x, y, width, height: 735 - y, seed });
+        for (let i = -3; i <= 3; i++) {
+            const foot = x + i * width * 0.138;
+            const base = y + i * i * 13;
+            place(finale, i % 2 ? crowns : low, foot, base, range(112, 147), range(83, 161));
+            if (Math.abs(i) === 3) place(finale, low, foot, base + 95, 150, 118);
+        }
+    }
+    if (design === 'arch') placeArch();
+    const centres = design === 'arch' ? [] : design === 'twins' ? [range(268, 359), range(956, 1080)]
+        : [design === 'crescent' ? channel : pick([range(325, 484), range(860, 1006)])];
+    for (const x of centres) {
+        const wide = design === 'crescent';
+        const n = wide ? 5 : 3;
+        for (let i = 0; i < n; i++) {
+            const d = i - (n - 1) / 2;
+            const foot = x + d * (wide ? 130 : 90);
+            const y = wide ? 616 - d * d * 12 : 536 + Math.abs(d) * 51;
+            const main = place(finale, d ? [...low, ...crowns] : ['fan', 'staghorn'], foot, y,
+                d || wide ? 161 : 216, wide ? range(98, 141) : d ? 145 : range(182, 235));
+            rocks.push({ x: foot, y, seed: main.seed, width: main.width * 1.24, height: 213 });
+            place(finale, i % 2 ? 'kelp' : low, foot + 42, y + 58, 121, 96);
+        }
+    }
+
+    // Choose an obvious first reward, then move around the scene. Keep
+    // small discoveries with nearby colonies, even on short rounds.
+    const answers = Array.from({ length: total }, () => []);
+    const count = rewards.length;
+    let last;
+    for (let i = 0; i < count && total; i++) {
+        const scores = rewards.map(p => last
+            ? Math.min(610, Math.hypot(last.x - p.x, last.y - p.y)) + range(0, 494)
+            : p.width * p.height * range(0.63, 1));
+        const [patch] = rewards.splice(scores.indexOf(Math.max(...scores)), 1);
+        answers[Math.floor(i * total / count)].push(patch);
+        last = patch;
+    }
+    for (const patch of fringe) {
+        if (!total) break;
+        const cost = answers.map(group => Math.min(...group.map(p => Math.hypot(p.x - patch.x, p.y - patch.y)))
+            + group.length * 68);
+        answers[cost.indexOf(Math.min(...cost))].push(patch);
+    }
+    const guest = pick(['turtle', 'manta', 'whaleShark']);
+    const jellies = random() < 0.53 ? {
+        x: high ? 191 : WIDTH - 187,
+        arrival: Math.ceil(total * range(0.29, 0.64))
+    } : null;
+    return { seed, channel, shelves, opening, answers, finale, design, rocks, guest, jellies };
+}
