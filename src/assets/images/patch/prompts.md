@@ -49,3 +49,35 @@ Use case: illustration-story. Image 1 is a painting STYLE guide to match. Make a
 ```text
 Use case: illustration-story. Image 1 is ONLY a painting style reference for new transparent game assets. Make a square sprite sheet exactly THREE columns by THREE rows. Each of the nine objects is separate in its own same size square on a truly transparent background. Each object alone, upright, centered, at most 80 percent its cell, generous gutters. NO shadows, no gridlines, words, outlines of stickers, soil or scenery. Beautiful, authentically botanical single plant parts to assemble into vegetables for a children's picture book. Match the reference garden's luminous textured dry watercolour, subtle hatching, softly dappled light and rich colour, fine slightly uneven dark sepia and coloured pencil edges. Highly legible silhouettes, meticulous detail, cheerful colours. Top row left to right: one beautiful wide terracotta plant pot filled to the brim with dark earth and no plants, straight on with visible soil and subtly chalky rim. One blue glazed ceramic plant pot with simple ivory daisy pattern filled to the top with soil NO PLANTS. One big rounded terracotta planter full of dark soil with a carved line round the rim, NO PLANTS. Middle row: small well-used hand trowel with wood handle, broad flat metal blade pointing down, single terracotta pot with flowering lavender stalks, a small rustic red wooden wheelbarrow facing to the left with a single black wheel and an EMPTY tray. Bottom row: Charming single small off-white paper packet of seeds with a painting of radishes on its front, zero writing or letters. A single small straw gardening hat in 3/4 view with salmon-pink ribbon. Small spotted garden snail looking left. Absolutely no text.
 ```
+
+## Fruit and kitchen garden
+
+Use the garden painting above as the sole reference. Start each transparent sheet with this prompt, followed by the corresponding row descriptions. Trim and export each cell separately at up to 192 pixels on its longest side.
+
+```text
+Use case: illustration-story. Image 1 is ONLY a painting style reference for new transparent game assets. Make a square sprite sheet exactly THREE columns by THREE rows. Each of the nine objects is separate in its own same size square on a truly transparent background. Each object alone, upright, centered, at most 80 percent its cell, generous gutters. NO shadows, no gridlines, words, outlines of stickers, soil or scenery. Beautiful, authentically botanical single plant parts to assemble into fruits and vegetables for a children's picture book. Match the reference garden's luminous textured dry watercolour, subtle hatching, softly dappled light and rich colour, fine slightly uneven dark sepia and coloured pencil edges. Highly legible silhouettes, meticulous detail, cheerful colours.
+```
+
+### berries
+
+```text
+Top row, left to right, three single hanging ripe fruits with the very short stalks at the very TOP centre: one sweet heart-shaped bright red strawberry with tiny golden pips and a green cap, one rosy crimson raspberry composed of many round tiny drupelets with small green calyx, one single round bloomy deep indigo blueberry with the little dark crown visible towards bottom. Middle row, each ONE single upright leaflet with short stalk at BOTTOM: one bright fresh strawberry leaflet broad oval with deeply scalloped toothed edge, one pointed sawtoothed mid-green lightly wrinkled raspberry leaflet, one single smooth edged oval blue-green blueberry leaf. Bottom row: one open white strawberry blossom with five wide petals and rich yellow disc of tiny stamens viewed face on, one raspberry flower with five thinner white petals and lots of little wiry anthers round a green central dome, one single white blush urn-shaped hanging blueberry blossom viewed from side with the green calyx on TOP and a tiny flared lip opening downwards. Nine separate items.
+```
+
+### orchard
+
+```text
+Top row, left to right, three single ripe fruits with a short brown stalk at TOP centre, no leaves: one round apple flushed crimson with yellow streaks and a rosy cheek, one yellow green pear with a gentle warm blush on one side and a russet fleck or two, one oval dark damson-purple plum, a dusky bloom and a faint vertical seam. Middle row: a single upright oval matte green apple leaf with softly serrated edges, a single upright glossy green teardrop pear leaf, a single upright softly serrated plum leaf, all leaf stalks at BOTTOM centre and points at TOP. Bottom row, three separate open flowers seen face on: one exquisitely rosy pink and white apple blossom with five petals, one white pear blossom with five petals and dark pink-purple pollen anthers, one pure white plum blossom with five rounded petals and dainty golden stamens. Nine separate items.
+```
+
+### kitchen
+
+```text
+Top row, left to right: one golden onion BULB alone, papery amber skin a very short brownish twisted neck on TOP no foliage or roots. One whole upright leek with a plump creamy white clean stalk at BOTTOM and long splayed blue-green flat strap leaves at top. One head of broccoli, intricate dense dark green florets in rounded clusters, a very short thick pale green stalk at BOTTOM. Middle row: one round creamy white cauliflower curd, very minimal small green leaf at base only. One upright bunch of rainbow Swiss chard with tall crinkled green leaves and thick bright red and yellow and pink ribs merging at base. One individual upright green chard leaf with bright red stalk at BOTTOM and vivid red midrib. Bottom row: single upright long slightly lobed dusty blue-green broccoli leaf with a central thick pale vein, stem at BOTTOM. One single upright broad pale blue-green cauliflower wrapper leaf cupped inwards slightly to the left, wavy with a white midrib, short stalk at BOTTOM. One long ivory parsnip root alone with broad shoulder, the narrow root tapering DOWN, only a stub at top and no leaves. Nine separate items.
+```
+
+### squash
+
+```text
+Top row, left to right: a single slender and slightly curving dark green bumpy cucumber with small stalk at TOP end and tiny remains of wilted blossom at BOTTOM hanging vertically, a single glossy yellow courgette (zucchini) with faint cream speckling on its sunny yellow skin, plump and slightly club-shaped with short ridged green stalk at TOP and tip at BOTTOM, one round ripe watermelon with beautiful wavy stripes of dark green and lime green on its skin and a tiny curved stem above. Middle row, three INDIVIDUAL green leaves each in upright view with the short stem at BOTTOM, tip upwards: one roughly triangular pointed five-lobed cucumber leaf, one large deeply cut five-pointed serrated courgette leaf with lovely silver markings, one very deeply lobed pale grey-green almost oak-shaped dissected watermelon leaf. Bottom row: one open simple star-shaped golden yellow cucumber flower with five pointed petals viewed face on, one large open slightly crinkled deep orange courgette trumpet flower in 3/4 view with the bottom base of the flower at BOTTOM, one open five-petal pale lemon yellow watermelon flower viewed face on. Nine separate items.
+```
