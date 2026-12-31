@@ -18,10 +18,16 @@ To reproduce a layout, call `planReef(numberOfDistinctPictures, seed)` in `layou
 
 The watercolour lagoon and individual paintings in `src/assets/images/reef` were generated using the original garden illustration as the style reference. The scene assembles the lagoon and rock shelves once per round. The painters in `coral.js` and `tidepool.js` build a small drawing function for each reward. Passing it a growth fraction between zero and one reveals the colony in stages. Once it reaches full size, the game only moves the cached texture. Nearby fronds bend in the same current and react to the player's finger.
 
-`fish.js` separates the tails, wings and flippers from the watercolours at the joints. Each fish has its own tail beat, which speeds up when the fish darts. `wildlife.js` keeps the territorial fish close to the colonies that attracted them. In some rounds a group of jellyfish joins them. Only the last match opens the channel to a turtle, manta ray or whale shark. It also adds an arch, a pinnacle, twin coral outcrops or a low crescent. Reduced motion shows the finished rewards immediately.
+`wildlife.js` keeps territorial fish close to the colonies that attracted them. In some rounds a group of jellyfish joins them. The final match adds an arch, a pinnacle, twin coral outcrops or a low crescent and brings a turtle, manta ray or whale shark into the foreground. Reduced motion shows the rewards immediately as still paintings.
 
 ## Shoals
 
-`shoals.js` runs at a fixed 60 simulation steps per second. Each fish looks ahead for collisions, follows the heading of nearby fish, and closes gaps between neighbours. Fish in front have more influence. Schools divide along their current shape and then come back together. The leader on one turn may be at the back on the next.
+Each round starts with six fish. The round seed determines which five of nine species will arrive and in what order. Every correct match adds fish, up to 54 at the end of the round. New species arrive together at 14%, 34%, 56% and 76% of the picture set. Each shoal keeps its own depth and rhythm. Fusiliers, wrasse and snapper travel in long ribbons. Anthias, chromis and cardinalfish wheel in tight groups as the current slows. Individual bannerfish, sweetlips and sergeants dip out of formation to forage.
 
-Move a finger or the mouse through the shoal. Each fish checks the whole path since the last frame. The nearest fish dart first, spreading the alarm to their neighbours before settling down. When the channel opens, the fish use the approaching visitor's size and position to choose how to swim around it.
+`shoals.js` runs at 60 simulation steps per second. Each fish anticipates collisions, follows the heading of its neighbours and closes gaps. Fish in front have more influence. Schools turn, split along their current shape and gather again. They steer around other schools and passing animals. Once the pool of new pictures runs out they explore the gaps, leaving space for each remaining picture to return to its original spot.
+
+Sweep a finger or the mouse through the shoal. Each fish checks the whole path since the last frame. The nearest fish dart first, spreading alarm to their neighbours before settling down.
+
+`migrations.js` brings a reef shark through the background at 20% and a spotted eagle ray from 36%. Later visitors include a leopard shark, manta and dolphin in a different order each round. Newly unlocked visitors take priority over repeats. The background animals fade away briefly for the final guest, then resume their passes.
+
+`fish.js` uses the same watercolour painting for all fish of one species. The small fish share a set of swimming and turning poses generated from that image. Large animals use a flexible mesh in WebGL and shared poses in Canvas. Each animal has its own swimming rhythm, from the fast tail beat of a startled fish to the long wing strokes of an eagle ray.

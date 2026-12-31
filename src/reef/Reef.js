@@ -67,6 +67,12 @@ export default class Reef {
         const progress = this.answered / answers.length;
         const first = group[0];
         target.change(first.seed);
+        // A slot stays reserved while the pool still has a replacement.
+        const remaining = answers.length - this.answered;
+        const pictures = remaining > 0 && remaining < 5
+            ? this.scene.items.map(item => ({ x: item.originalX - this.offsetX, y: item.originalY }))
+            : [];
+        this.wildlife.grow(progress, pictures);
         if (!this.reducedMotion) this.sendPearl(target, first);
         group.forEach((patch, i) => {
             this.settle(patch, 540 + 128 * i, i === 0 ? () => this.wildlife.visit(patch, progress) : null);

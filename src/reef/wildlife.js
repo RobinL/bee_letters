@@ -2,6 +2,7 @@ import { artKey } from './art.js';
 import { makeRig, swimmer } from './fish.js';
 import { WIDTH } from './layout.js';
 import { randomStream } from './random.js';
+import { createMigrations } from './migrations.js';
 import { createShoals } from './shoals.js';
 
 const arrivals = [0.06, 0.22, 0.37, 0.52, 0.68, 0.8, 0.92];
@@ -11,7 +12,8 @@ export function createWildlife(scene, offsetX, seed, reducedMotion) {
     const range = (a, b) => a + random() * (b - a);
     const rigs = new Map();
     const residents = [];
-    const shoals = createShoals(seed ^ 0x2b34);
+    const shoals = createShoals(seed ^ 0x2b34, reducedMotion);
+    const migrations = createMigrations(seed ^ 0x9ac2, reducedMotion);
     let guest;
 
     function create(species, depth) {
@@ -19,15 +21,31 @@ export function createWildlife(scene, offsetX, seed, reducedMotion) {
         return swimmer(scene, rigs.get(species), offsetX, depth);
     }
 
-    const species = ['anthias', 'fusilier', 'chromis', 'sergeant'];
-    const primary = Math.floor(range(0, species.length));
-    const secondary = (primary + Math.floor(range(1, species.length))) % species.length;
-    const school = shoals.fish.map(fish => {
-        const kind = species[fish.group ? secondary : primary];
-        const pose = create(kind, -3.9 + fish.depth * 0.8);
-        return () => pose(fish.x, fish.y, fish.width, fish.turn, fish.pitch, fish.beat, 0.58 + fish.depth * 0.42);
-    });
-    school.forEach(draw => draw());
+    // Allocate a swimmer once, only when its painting is first needed.
+    // Large visitors pass behind both the schools and the rock shelves.
+    const poses = new Map();
+    function draw(fish, z, alpha) {
+        if (!poses.has(fish)) {
+            if (alpha <= 0) return;
+            poses.set(fish, create(fish.species, z));
+        }
+        poses.get(fish)(fish.x, fish.y, fish.width, fish.turn, fish.pitch, fish.beat, alpha);
+    }
+
+    function drawBackground() {
+        for (const v of migrations.visitors) draw(v, -5.93, v.alpha);
+        for (const f of shoals.fish) {
+            const opacity = (0.39 + f.depth * 0.54) * Math.max(0, f.arrival) * f.visibility;
+            draw(f, -3.9 + f.layer * 0.8, opacity);
+        }
+    }
+    drawBackground();
+
+    function grow(progress, pictures) {
+        shoals.grow(progress, pictures);
+        migrations.grow(progress);
+        if (reducedMotion) drawBackground();
+    }
 
     // Individual territorial fish settle near their coral. Reserve a short
     // stretch of reef for each and keep away from the picture bubbles.
@@ -102,16 +120,18 @@ export function createWildlife(scene, offsetX, seed, reducedMotion) {
         const dt = delta / 1000;
         guest?.swim(dt);
         for (const p of residents) p.swim(dt);
-        shoals.update(delta, pointer, guest);
-        school.forEach(draw => draw());
+        migrations.update(delta);
+        shoals.update(delta, pointer, guest, migrations.visitors);
+        drawBackground();
     }
 
     function destroy() {
-        school.length = residents.length = 0;
+        poses.clear();
+        residents.length = 0;
         guest = null;
         for (const { key } of rigs.values()) scene.textures.remove(key);
         rigs.clear();
     }
 
-    return { visit, finish, update, destroy };
+    return { grow, visit, finish, update, destroy };
 }
