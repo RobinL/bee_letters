@@ -23,7 +23,7 @@ export function skyPosition(seed, { x }) {
     const random = gardenRandom(seed ^ 0x67ecdf3);
     return {
         x: Math.max(618, Math.min(723, 672 + (x - 672) * 0.65 + random() * 38 - 19)),
-        y: 28 + 6 * random(),
+        y: 23 + 4 * random(),
         radius: 16 + 4 * random()
     };
 }
@@ -76,8 +76,17 @@ function moonlight(ctx, sky, seed, painting) {
     ctx.globalCompositeOperation = 'source-over';
     haze(ctx, x, 97, 373, 96, '#ffa98752');
     haze(ctx, x, 186, 302, 46, '#addbf553');
+    haze(ctx, x, 152, 67, 83, '#ecedff3e');
     haze(ctx, x, 200, 117, 467, '#cef5ff3c');
     for (const edge of [0, WIDTH]) haze(ctx, edge, 351, 513, 651, '#0d153582');
+    // Broken bands of light mark the little wavelets closest to the falls.
+    for (let i = 0; i < 131; i++) {
+        const reach = random() ** 2;
+        const dx = (random() + random() - 1) * (64 + 284 * reach);
+        const alpha = Math.round((0.08 + 0.36 * random()) * (1 - reach) * 255);
+        haze(ctx, x + dx, 185 + 433 * reach, 3 + random() * 37, 0.6 + random() * 2,
+            '#c8ffff' + alpha.toString(16).padStart(2, '0'));
+    }
     for (let i = 0; i < 56; i++) {
         const sx = 389 + random() * 540;
         const sy = random() * 43;
@@ -108,27 +117,54 @@ function moonlight(ctx, sky, seed, painting) {
 
 // The animal paintings and the foliage catch a cooler, much lighter wash
 // than the water. A little warm light stays around the roots.
-function shadeBanks(ctx) {
-    ctx.scale(2, 2);
+function shadeBanks(ctx, sky) {
+    ctx.scale(0.5, 0.5);
     grade(ctx, [[0, '#2611507a'], [94, '#25235a53'], [305, '#09254b20'],
         [505, '#23155215'], [672, '#24215c47'], [768, '#110f5367']]);
     for (const edge of [0, WIDTH]) haze(ctx, edge, 307, 259, 754, '#27155135');
+    // Leave a window through the blue glaze for the moon and the falls.
+    ctx.globalCompositeOperation = 'destination-out';
+    haze(ctx, sky.x, sky.y, 252, 244, '#000000');
+    ctx.globalCompositeOperation = 'source-over';
     for (const root of [184, 781, 1168]) haze(ctx, root, 707, 139, 78, '#ffbf4925');
+}
+
+// Preserve the hand-painted paper grain underneath the three flowers.
+function nightPaper(ctx, scene, width, seed) {
+    const random = gardenRandom(seed ^ 0x7ab137c);
+    ctx.drawImage(scene.textures.get('flower_bg').getSourceImage(), 0, 0, width, HEIGHT);
+    ctx.globalCompositeOperation = 'multiply';
+    grade(ctx, [[0, '#19225c'], [358, '#354a83'], [690, '#2e3166'], [768, '#211950']]);
+    ctx.globalCompositeOperation = 'screen';
+    haze(ctx, 0, 623, 238, 192, '#98396c46');
+    haze(ctx, width, 193, 167, 408, '#468aa451');
+    for (let i = 0; i < 117; i++) {
+        const x = random() * width;
+        const y = random() * HEIGHT;
+        const size = 0.65 + random() ** 4 * 1.6;
+        if (size > 1.7) haze(ctx, x, y, size * 5, size * 5, '#ffce7b38');
+        ctx.fillStyle = size > 1.65 ? '#fffacd8f' : '#c8edff66';
+        ctx.beginPath();
+        ctx.arc(x, y, size, 0, Math.PI * 2);
+        ctx.fill();
+    }
 }
 
 export function createSky(landscape, { skylight, answers }) {
     const { scene, seed, offsetX, reducedMotion } = landscape;
     const sky = skyPosition(seed, skylight);
-    function place(depth, paint, scale = 1) {
-        const group = scene.add.container(offsetX, 0).setDepth(depth);
+    function place(depth, paint, scale = 1, left = offsetX, width = WIDTH) {
+        const group = scene.add.container(left, 0).setDepth(depth);
         const sheet = landscape.layer(group, {
             x: 0, y: 0, paint,
-            bounds: { left: 0, top: 0, width: WIDTH / scale, height: HEIGHT / scale }
+            bounds: { left: 0, top: 0, width: width / scale, height: HEIGHT / scale }
         });
         sheet.render(1);
         return sheet.image.setScale(scale).setVisible(false);
     }
     const random = gardenRandom(seed ^ 0x5de741);
+    const dayStar = scene.add.circle(offsetX + sky.x, sky.y, sky.radius, 0xfff9c8)
+        .setDepth(-5.89).setAlpha(0);
     const shimmer = scene.add.graphics().setPosition(offsetX, 0).setDepth(-5.88);
     const ripples = Array.from({ length: 77 }, () => {
         const reach = random() ** 2;
@@ -137,7 +173,7 @@ export function createSky(landscape, { skylight, answers }) {
             width: 7 + random() * 36, speed: 1.3 + random() * 2.7,
             phase: random() * 6.28, opacity: (1 - reach * 0.67) * (0.27 + random() * 0.46) };
     });
-    let gold, blue, banks, choice;
+    let gold, blue, banks, paper, choice;
     let light = 0, time = 0, finishedFor = 0, progress = 0;
     function update(delta, cloud = 0) {
         if (progress < 0.58) return;
@@ -149,13 +185,16 @@ export function createSky(landscape, { skylight, answers }) {
         light = reducedMotion ? target : Math.max(light - step, Math.min(target, light + step));
         const sun = Math.min(1, light);
         const moon = Math.max(0, light - 1);
-        const strength = (1 - 0.9 * cloud);
+        const strength = 1 - 0.9 * cloud;
+        dayStar.setAlpha(progress === 1 ? (1 - sun) * 0.89 * strength : 0);
         // Defer each upload until its painting is first needed.
         gold ??= place(-5.93, ctx => sunset(ctx, sky));
         gold.setVisible(light > 0 && moon < 1).setAlpha(strength * sun);
         if (moon || blue) {
             blue ??= place(-5.92, ctx => moonlight(ctx, sky, seed, scene.textures.get('jungle-river').getSourceImage()));
-            banks ??= place(-2.4, shadeBanks, 2);
+            banks ??= place(-2.4, ctx => shadeBanks(ctx, sky), 2);
+            paper ??= place(-0.95, ctx => nightPaper(ctx, scene, offsetX, seed), 1, 0, offsetX);
+            paper.setVisible(moon > 0).setAlpha(moon);
             blue.setVisible(moon > 0).setAlpha(moon);
             banks.setVisible(moon > 0).setAlpha(moon);
         }
