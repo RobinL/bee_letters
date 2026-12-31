@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { border, chooseFlower, contact, flight, pollinatorDeck } from './foraging.js';
+import { border, chooseFlower, contact, flight, flowerAt, pollinatorDeck, pollinators } from './foraging.js';
 import { gardenRandom } from './planting.js';
 
 test('the feeding point follows both the stem hinge and movement of the whole patch', () => {
@@ -11,6 +11,18 @@ test('the feeding point follows both the stem hinge and movement of the whole pa
     group.rotation = -Math.PI / 2;
     assert.deepEqual(contact(p), { x: 490, y: 642 });
     assert.deepEqual(contact({ x: 0, y: 0, group }), { x: 530, y: 700 });
+});
+
+test('a tap follows a moving flower even when the garden has a sidebar and hidden beds', () => {
+    const anchor = { x: 22, y: -98, group: { x: 820, y: 705, rotation: 0, visible: true } };
+    const a = { side: 'bottom', anchor };
+    const b = { side: 'bottom', anchor: { ...anchor, x: 41 } };
+    const hidden = { side: 'bottom', anchor: { ...anchor, group: { ...anchor.group, visible: false } } };
+    assert.equal(flowerAt([a, b], 858, 604, 42), b);
+    assert.equal(flowerAt([a, b], 912, 604, 42), undefined);
+    assert.equal(flowerAt([hidden, { ...a, side: 'bank' }, { ...a, side: 'finale' }], 842, 607, 42), undefined);
+    anchor.group.rotation = Math.PI / 2;
+    assert.equal(flowerAt([a], 917, 728, 16), a);
 });
 
 test('flower choice favours fresh blooms, avoids occupied sites and stays off the play area', () => {
@@ -46,11 +58,24 @@ test('one rotation visits every pollinator, and a species never arrives twice at
 
 test('each flight lifts off and lands exactly on its moving target', () => {
     const start = { x: 120, y: 87 }, end = { x: 265, y: 110 };
-    for (const kind of ['bee', 'butterfly', 'hoverfly', 'dragonfly', 'hawkmoth', 'peacock', 'bumblebee']) {
+    for (const kind of ['dragonfly', ...pollinators('gold'), ...pollinators('mist'), ...pollinators('dusk')]) {
         assert.deepEqual(flight(kind, start, end, 0, 1, 'top'), { ...start, air: 0 });
         const mid = flight(kind, start, end, 0.5, 1, 'top');
         assert.ok(mid.air === 1 && mid.y < start.y);
         end.x += 2;
         assert.deepEqual(flight(kind, start, end, 1, 1, 'top'), { ...end, air: 0 });
+    }
+});
+
+test('the late visitors are moths, with a full set of four available for the finale', () => {
+    const night = pollinators('dusk');
+    const next = pollinatorDeck(gardenRandom(9083), night);
+    const active = [];
+    for (let i = 0; i < 4; i++) active.push({ kind: next(active) });
+    assert.deepEqual(new Set(active.map(v => v.kind)), new Set(['gardenTiger', 'silverY', 'hawkmoth', 'elephantMoth']));
+    for (let i = 0; i < 60; i++) {
+        const { kind } = active.shift();
+        assert.equal(next(active), kind);
+        active.push({ kind });
     }
 });

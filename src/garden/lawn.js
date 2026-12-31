@@ -49,7 +49,7 @@ export function gardenPath(ending, random) {
 
 // Smooth the corners of a ring of uneven points, with a second lip just
 // below the sunlit face. Little flecks break up the wash like the pond rocks.
-function flagstone(ctx, { x, y, radius }, random) {
+function flagstone(ctx, { x, y, radius }, random, paving) {
     const corners = 7 + Math.floor(random() * 4);
     const rim = Array.from({ length: corners }, (_, i) => {
         const a = (i + random() * 0.46) * 2 * Math.PI / corners;
@@ -71,15 +71,22 @@ function flagstone(ctx, { x, y, radius }, random) {
     ctx.ellipse(1, 4, radius, radius * 0.48, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.translate(0, 3);
-    ctx.strokeStyle = '#796040';
+    const timber = paving === 'log';
+    const slate = paving === 'slate';
+    ctx.strokeStyle = slate ? '#4d5562' : '#796040';
     ctx.lineWidth = 1.1;
-    ctx.fillStyle = '#ab8861';
+    ctx.fillStyle = slate ? '#566471' : timber ? '#825332' : '#ab8861';
     ctx.fill(tile);
     ctx.stroke(tile);
     ctx.translate(0, -3);
     const colour = ctx.createLinearGradient(0, -12, 5, 11);
-    colour.addColorStop(0, '#ffebc8');
-    colour.addColorStop(1, random() < 0.55 ? '#c29e77' : '#afa389');
+    colour.addColorStop(0, slate ? '#d9e5e6' : '#ffebc8');
+    const pale = random() < 0.55;
+    const shade = {
+        slate: pale ? '#8c939f' : '#647681', chalk: pale ? '#d3be9d' : '#a5b2ab',
+        log: pale ? '#c89558' : '#ad7244', clay: pale ? '#d99163' : '#b8784f'
+    }[paving];
+    colour.addColorStop(1, shade ?? (pale ? '#c29e77' : '#afa389'));
     ctx.fillStyle = colour;
     ctx.fill(tile);
     ctx.stroke(tile);
@@ -87,6 +94,22 @@ function flagstone(ctx, { x, y, radius }, random) {
     ctx.strokeStyle = '#fff8d7b3';
     ctx.lineWidth = 3.5;
     ctx.stroke(tile);
+    if (timber) {
+        // Follow the cut surface with uneven growth rings.
+        ctx.fillStyle = '#a9704369';
+        ctx.strokeStyle = '#8a562e9c';
+        ctx.lineWidth = 1.3;
+        for (let i = 1; i <= 4; i++) {
+            ctx.beginPath();
+            ctx.ellipse(-2, 0, radius * i * 0.19, radius * i * 0.09, 0, 0, Math.PI * 2);
+            if (i === 1) ctx.fill();
+            ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.moveTo(radius * 0.49, -2);
+        ctx.lineTo(radius, -radius * 0.36);
+        ctx.stroke();
+    }
     for (let j = 0; j < 115; j++) {
         ctx.fillStyle = j % 3 ? '#fffacf59' : '#74574244';
         ctx.fillRect((random() * 2 - 1) * radius, (random() - 0.5) * radius, 0.6 + 2 * random(), 1.4);
@@ -96,9 +119,14 @@ function flagstone(ctx, { x, y, radius }, random) {
 
 // Low colonies radiate out from a few parent plants. Each finds its own
 // patch of grass by the path or pond, with fewer flowers at the margins.
-export function finishLawn(scene, offsetX, pool, seed, reducedMotion, ending, scale = 1) {
+export function finishLawn(scene, offsetX, pool, seed, reducedMotion, ending, scale = 1, light = 'day') {
     const random = gardenRandom(seed ^ 0x4acc7e1);
     const stones = pool ? steppingStones(pool, random) : gardenPath(ending, random);
+    const paving = { sea: 'chalk', shade: 'log', gold: 'clay', mist: 'slate', dusk: 'slate' }[light];
+    const accents = {
+        shade: ['#8d88cf', '#fff5d4'], dusk: ['#eee9ff', '#fee09d'], mist: ['#728ad3', '#ee7392'],
+        gold: ['#9971bd', '#ffcd48'], day: ['#f7ba24', '#f98262'], sea: ['#889ede', '#fc9c9c']
+    }[light];
     const key = 'garden-lawn';
     const texture = painting(scene.textures, key, 1220, 480, scale);
     const ctx = texture.context;
@@ -108,7 +136,7 @@ export function finishLawn(scene, offsetX, pool, seed, reducedMotion, ending, sc
     const tufts = [];
     function colony(x, y, spread, count) {
         const flower = random() < 0.5 ? daisy : null;
-        const colour = random() < 0.5 ? '#889ede' : '#ffcb33';
+        const colour = accents[random() < 0.5 ? 0 : 1];
         const slope = random() - 0.5;
         for (let i = 0; i < count; i++) {
             const r = random(), angle = random() * 2 * Math.PI;
@@ -124,7 +152,7 @@ export function finishLawn(scene, offsetX, pool, seed, reducedMotion, ending, sc
     for (const stone of stones) {
         const sign = random() < 0.5 ? 1 : -1;
         colony(stone.x + sign * stone.radius, stone.y + 6, 27, 5);
-        flagstone(ctx, stone, random);
+        flagstone(ctx, stone, random, paving);
     }
     if (pool) {
         const { x, y, size } = pool;

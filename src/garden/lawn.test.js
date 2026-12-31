@@ -20,7 +20,7 @@ test('the cherry path turns inwards while the field paths go around the planting
 test('stepping stones wind around the water and stop short of the animal clearing', () => {
     const routes = new Set();
     for (let i = 0; i < 256; i++) {
-        const plan = planGarden(20, gardenRandom(i * 16843009), 'pond');
+        const plan = planGarden(20, i * 16843009, 'pond');
         const { pool, seed } = plan.at(-1)[0];
         const stones = steppingStones(pool, gardenRandom(seed ^ 0x4acc7e1));
         assert.ok(stones.length >= 2);

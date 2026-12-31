@@ -31,3 +31,23 @@ test('fast-forward affects the growth clock without multiplying redraws', () => 
     assert.equal(record.length, 6);
     assert.equal(record.at(-1), 1);
 });
+
+test('large clumps are measured over several frames before the first paint, even in fast-forward', () => {
+    let now = 0;
+    const counts = [0, 0, 0], painted = [];
+    const jobs = counts.map((_, i) => ({
+        elapsed: -100, duration: 200, untilPaint: 0,
+        prepare() { now += 8; return ++counts[i] === 4; },
+        render(t) {
+            assert.equal(counts[i], 4);
+            now += 8;
+            painted.push([i, t]);
+        }
+    }));
+    for (let frame = 0; frame < 15; frame++) {
+        advanceGrowth(jobs, 64, 16, 33, 6, () => now);
+        assert.equal(now, 8 * (frame + 1));
+    }
+    assert.deepEqual(painted, [[0, 1], [1, 1], [2, 1]]);
+    assert.equal(jobs.length, 0);
+});

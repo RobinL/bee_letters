@@ -1,3 +1,5 @@
+import { painting } from './painting.js';
+
 export const ATLAS = 'garden-birds';
 const INK = '#503d33';
 export const birds = {
@@ -22,7 +24,7 @@ export const birds = {
 // joint so that a change of pose needs no canvas updates.
 export function paintBirds(textures) {
     const size = 96;
-    const atlas = textures.createCanvas(ATLAS, size * 4, size * Object.keys(birds).length);
+    const atlas = painting(textures, ATLAS, size * 4, size * Object.keys(birds).length);
     const ctx = atlas.context;
     function shape(path, colour, stroke = INK, width = 0.8) {
         const outline = new Path2D(path);
@@ -51,7 +53,7 @@ export function paintBirds(textures) {
         const tit = name === 'greatTit' || name === 'coalTit';
         function frame(part, column) {
             const x = column * size, y = row * size;
-            atlas.add(name + part, 0, x, y, size, size);
+            atlas.texture.add(name + part, 0, x, y, size, size);
             ctx.setTransform(2, 0, 0, 2, x + size / 2, y + size / 2);
             ctx.lineCap = ctx.lineJoin = 'round';
         }

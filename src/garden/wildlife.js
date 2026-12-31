@@ -1,14 +1,16 @@
 import { seedDrift } from './seeds.js';
 import { ATLAS, paintAtlas } from './insectArt.js';
-import { border, chooseFlower, contact, distance, flight, pollinatorDeck, smooth } from './foraging.js';
+import { border, chooseFlower, contact, distance, flight, flowerAt, pollinatorDeck, pollinators, smooth } from './foraging.js';
 import { createInsect } from './insects.js';
+import { releasePainting } from './painting.js';
 
-export function createWildlife(scene, offsetX, width, height, random, reducedMotion, breeze) {
+export function createWildlife(scene, offsetX, width, height, random, reducedMotion, breeze, light) {
     const visitors = [], sites = [];
     const choose = list => list[Math.floor(random() * list.length)];
-    const nextKind = pollinatorDeck(random);
-    let nextFlight = 0, time = 0, progress = 0;
-    paintAtlas(scene.textures);
+    const species = pollinators(light);
+    const nextKind = pollinatorDeck(random, species);
+    let nextFlight = 0, time = 0, progress = 0, pollen, invitation;
+    paintAtlas(scene.textures, species);
     const seed = reducedMotion ? null : scene.add.image(0, 0, ATLAS, 'dandelion').setDepth(-2).setAlpha(0);
     const driftSeeds = seed && seedDrift(seed, offsetX, breeze, random);
 
@@ -25,7 +27,15 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
             sprite.setScale((9 + random() * 6) / sprite.height).setDepth(-2).setAlpha(0);
             return { sprite, x, y, delay: random() * 0.38, phase: random() * 6.28 };
         });
-        scene.tweens.addCounter({
+        function release() {
+            group.off('destroy', cancel);
+            for (const { sprite } of pieces) sprite.destroy();
+        }
+        function cancel() {
+            shower.stop();
+            release();
+        }
+        const shower = scene.tweens.addCounter({
             from: 0, to: 1, duration: 4800,
             onUpdate(tween) {
                 for (const { sprite, x, y, delay, phase } of pieces) {
@@ -36,8 +46,9 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
                     sprite.setVisible(group.visible).setRotation(phase + t * 5 + wave).setAlpha(0.85 * Math.sin(t * Math.PI));
                 }
             },
-            onComplete: () => pieces.forEach(({ sprite }) => sprite.destroy())
+            onComplete: release
         });
+        group.once('destroy', cancel);
     }
 
     function visit(flowers, earned, patch, group, stalks, newBranch, instant) {
@@ -53,6 +64,7 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
     }
 
     function liftOff(v, to, entering = false) {
+        v.interrupted = null;
         v.from = v.to;
         v.to = to;
         v.group.setVisible(to.anchor.group.visible);
@@ -107,11 +119,70 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
         if (place) arrive(nextKind(visitors), place);
     }
 
+    // A tap redirects an existing flier from its exact place in the air.
+    // Keep the foreground and any temporary ending independent, so changing
+    // chapters never removes a visitor on the way to a border flower.
+    function tap(x, y) {
+        if (reducedMotion || x < offsetX || x > offsetX + width) return false;
+        const target = flowerAt(sites, x, y, 59);
+        if (!target) return false;
+        const end = contact(target.anchor);
+        let closest, best = Infinity;
+        for (const v of visitors) {
+            if (!v.point || !v.group.visible || v.kind === 'ladybird' || v.kind === 'dragonfly') continue;
+            if (v.to.side === 'finale') continue;
+            const cost = distance(v.point, end) + (v.leaving ? 220 : 0);
+            if (cost < best) {
+                best = cost;
+                closest = v;
+            }
+        }
+        if (!closest) {
+            // A sole visitor on the central tree stays with that ending.
+            // Allow a new arrival on the border, but never duplicate one
+            // that has just been invited and is waiting for its first pose.
+            const fliers = visitors.filter(v => species.includes(v.kind));
+            if (fliers.length >= Math.min(4, species.length) || fliers.some(v => v.to.side !== 'finale')) return false;
+            arrive(nextKind(visitors), target);
+        } else {
+            const v = closest;
+            const from = v.point;
+            liftOff(v, target);
+            v.interrupted = from;
+            v.direction = Math.sign(end.x - from.x) || v.previous;
+            v.duration = 630 + Math.min(1280, distance(from, end) * 2.1);
+            v.leaving = null;
+            v.group.setAlpha(1);
+            nextFlight = time + v.duration;
+        }
+        invitation = { target, at: time };
+        pollen ??= scene.add.graphics().setDepth(-0.95);
+        return true;
+    }
+
+    function scatterPollen() {
+        pollen.clear();
+        const t = Math.min(1, (time - invitation.at) / 1050);
+        if (t === 1 || !invitation.target.anchor.group.visible) {
+            invitation = null;
+            return;
+        }
+        const { x, y } = contact(invitation.target.anchor);
+        for (let i = 0; i < 9; i++) {
+            const a = i * Math.PI * 2 / 9 + 0.58 * t;
+            const r = 10 + (1 - (1 - t) ** 3) * (18 + i % 4 * 6);
+            const px = x + r * Math.cos(a), py = y + r * Math.sin(a) - t * 32;
+            pollen.fillStyle(0xc07719, 1 - t).fillCircle(px, py, 3.7 * (1 - t * 0.5));
+            pollen.fillStyle(i % 2 ? 0xffe65a : 0xfffddb, 1 - t).fillCircle(px, py, 2.7 * (1 - t * 0.5));
+        }
+    }
+
     function update(delta) {
         if (reducedMotion) return;
         driftSeeds();
         const dt = Math.min(delta, 80);
         time += dt;
+        if (invitation) scatterPollen();
         if (sites.length && time >= nextFlight) {
             nextFlight = time + 250;
             // Give a resting insect a turn before bringing another one in.
@@ -133,7 +204,8 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
             v.elapsed += dt;
             const target = contact(v.to.anchor);
             const t = Math.min(1, v.elapsed / v.duration);
-            const start = v.entering ? { x: target.x - v.direction * 83, y: target.y - 17 } : contact(v.from.anchor);
+            const start = v.interrupted ?? (v.entering
+                ? { x: target.x - v.direction * 83, y: target.y - 17 } : contact(v.from.anchor));
             const point = flight(v.kind, start, target, t, v.phase, v.to.side);
             let facing = v.direction;
             if (v.direction !== v.previous && t < 0.2) facing *= 2 * smooth(t / 0.2) - 1;
@@ -154,17 +226,20 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
             // Keep the flight below the volume control and above the toys.
             const ceiling = Math.max(36, Math.min(102, 102 + (point.x - offsetX - width + 342) * 0.8));
             point.y = Math.max(ceiling, point.y);
+            v.point = point;
             v.pose(point, point.air, time / 1000 + v.phase, facing);
         }
     }
 
     function destroy() {
+        pollen?.destroy();
         for (const v of visitors) v.group.destroy();
         seed?.destroy();
-        scene.textures.remove(ATLAS);
+        releasePainting(scene.textures, ATLAS);
         visitors.length = sites.length = 0;
     }
     function showVisitors() {
+        if (invitation) scatterPollen();
         for (const v of visitors) v.group.setVisible(v.to.anchor.group.visible);
     }
     // Flights stay on the same side of the garden for their entire journey.
@@ -178,5 +253,5 @@ export function createWildlife(scene, offsetX, width, height, random, reducedMot
             if (inCentre(sites[i])) sites.splice(i, 1);
         }
     }
-    return { visit, update, destroy, showVisitors, leaveEnding };
+    return { visit, update, tap, destroy, showVisitors, leaveEnding };
 }

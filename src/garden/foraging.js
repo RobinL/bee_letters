@@ -26,6 +26,22 @@ export function border(x, y, width, height, bed) {
 
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
+// Hit-test the actual moving heads and accept a finger a little outside
+// a petal. Leave the pond and the other large paintings to their own taps.
+export function flowerAt(sites, x, y, radius) {
+    let best;
+    for (const site of sites) {
+        if (site.side === 'bank' || site.side === 'finale' || !site.anchor.group.visible) continue;
+        const p = contact(site.anchor);
+        const d = Math.hypot(p.x - x, p.y - y);
+        if (d < radius) {
+            radius = d;
+            best = site;
+        }
+    }
+    return best;
+}
+
 export function chooseFlower(sites, visitors, random, from = null, pond = false) {
     let best, high = -Infinity;
     for (const p of sites) {
@@ -44,8 +60,21 @@ export function chooseFlower(sites, visitors, random, from = null, pond = false)
     return best;
 }
 
-export function pollinatorDeck(random) {
-    const species = ['bumblebee', 'hoverfly', 'hawkmoth', 'peacock', 'bee', 'butterfly'];
+const day = ['bumblebee', 'hoverfly', 'hawkmoth', 'peacock', 'bee', 'butterfly'];
+const night = ['gardenTiger', 'silverY', 'elephantMoth', 'hawkmoth'];
+
+export function pollinators(light) {
+    if (light === 'dusk') return night;
+    if (light === 'gold') return [...day, 'elephantMoth', 'swallowtail'];
+    if (light === 'day' || light === 'sea') return [...day, 'swallowtail'];
+    if (light === 'mist' || light === 'shade') return [...day, 'marbledWhite'];
+    return day;
+}
+
+export const pairedWings = kind =>
+    ['butterfly', 'peacock', 'marbledWhite', 'swallowtail', 'gardenTiger', 'silverY'].includes(kind);
+
+export function pollinatorDeck(random, species = day) {
     let remaining = [], last;
     return active => {
         const available = kind => !active.some(v => v.kind === kind);
@@ -63,7 +92,7 @@ export const smooth = t => t * t * (3 - 2 * t);
 // Ease off the first flower, bank into the flight, then brake above the
 // destination before coming down to feed. A hoverfly stops mid-dart.
 export function flight(kind, start, end, t, phase, side) {
-    const flutter = kind === 'butterfly' || kind === 'peacock';
+    const flutter = pairedWings(kind);
     const dart = kind === 'hoverfly' || kind === 'dragonfly';
     const u = dart ? (t < 0.48 ? 0.6 * smooth(t / 0.48) : 0.6 + 0.4 * smooth(Math.max(0, (t - 0.61) / 0.39)))
         : smooth(Math.min(1, Math.max(0, (t - 0.05) / 0.87)));

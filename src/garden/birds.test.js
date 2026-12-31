@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { birdVisits, flightPath } from './birds.js';
+import { bathPath, birdVisits, flightPath } from './birds.js';
 import { gardenRandom } from './planting.js';
 
 test('all thirteen British garden birds take turns with no repeats between cycles', () => {
@@ -24,6 +24,17 @@ test('both flight paths land on the feeder and avoid the controls and lawn', () 
             const { x, y } = flightPath(side * i / 100);
             assert.ok(x > 40 && x + 40 < 1036);
             assert.ok(y + 40 < 150);
+        }
+    }
+});
+
+test('birds land on the rim facing the water and stay within their side bed', () => {
+    for (const direction of [1, -1]) {
+        assert.deepEqual(bathPath(0, direction), { x: -24 * direction, y: -89 });
+        for (let i = -100; i <= 100; i++) {
+            const { x, y } = bathPath(i / 100, direction);
+            assert.ok(x * direction >= -64 && x * direction < 39);
+            assert.ok(y <= -88);
         }
     }
 });

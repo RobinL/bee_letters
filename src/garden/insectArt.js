@@ -1,4 +1,6 @@
 import { paintSeeds, seedFrames } from './seeds.js';
+import { painting } from './painting.js';
+import { elephantMoth, gardenTiger, marbledWhite, silverY, swallowtail } from './wingPatterns.js';
 
 export const ATLAS = 'garden-wildlife';
 const INK = '#453c33';
@@ -130,17 +132,18 @@ function peacock({ frame, pen, spot, wash }) {
 
 // Paint the parts once at double resolution. Each wing pivots around the
 // centre of its frame, so a flutter only needs to move two small images.
-export function paintAtlas(textures) {
+export function paintAtlas(textures, species) {
     const size = 128;
-    const insects = [bumblebee, hoverfly, hawkmoth, peacock];
+    const painters = { bumblebee, hoverfly, hawkmoth, peacock, elephantMoth, gardenTiger, marbledWhite, silverY, swallowtail };
+    const insects = species.map(kind => painters[kind]).filter(Boolean);
     const columns = Math.ceil((7 + WINGS.length + seedFrames + 2 * insects.length) / 2);
-    const atlas = textures.createCanvas(ATLAS, size * columns, size * 2);
+    const atlas = painting(textures, ATLAS, size * columns, size * 2);
     const ctx = atlas.context;
     let slot = 0;
     function frame(name) {
         const x = size * (slot % columns), y = size * Math.floor(slot / columns);
         slot++;
-        atlas.add(name, 0, x, y, size, size);
+        atlas.texture.add(name, 0, x, y, size, size);
         ctx.setTransform(2, 0, 0, 2, x + size / 2, y + size / 2);
         ctx.lineCap = ctx.lineJoin = 'round';
     }

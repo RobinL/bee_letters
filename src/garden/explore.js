@@ -16,7 +16,8 @@ export function closeView(aspect, x, y) {
 }
 
 export const prompts = {
-    blossom: 'Tap the blossom to shake down petals',
+    borders: 'Tap a flower or the cat by the shed',
+    blossom: 'Tap the blossoms or hatch the eggs in the nest',
     orchard: 'Tap the fruit to fill the basket',
     pond: 'Tap the pond to call a fish',
     windmill: 'Tap the sails to make a breeze'
@@ -79,7 +80,9 @@ export function explore(scene, button, restore, active = () => true, changed = (
         held = null;
         if (tap && active() && !scene.paused) {
             const { x, y } = camera.getWorldPoint(pointer.x, pointer.y);
-            scene.garden.ending?.tap?.(x, y);
+            const garden = scene.garden;
+            if (!garden.cat?.tap(x, y) && !garden.ending?.tap?.(x, y)) garden.wildlife.tap(x, y);
+            garden.air?.tap?.(x, y);
         }
     });
     input.on('pointerupoutside', () => { held = null; });

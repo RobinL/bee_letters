@@ -4,6 +4,7 @@ import { pictureTray, roundMemory } from '../roundMemory.js';
 import { fitCamera, surface, watchSize } from '../display.js';
 import { SIDEBAR, playLayout } from '../playLayout.js';
 import Garden from '../garden/Garden.js';
+import { gardenDeck } from '../garden/places.js';
 import { GARDEN_HEIGHT, GARDEN_WIDTH, endingDeck, gardenRandom } from '../garden/planting.js';
 import { arrangePetals, BLOOM_STYLES, chooseOpeningBlooms, createBloom, paintBloomPetals, startBloom } from '../flowerBloom.js';
 import { copyBloom } from '../garden/plants.js';
@@ -75,9 +76,10 @@ export default class Game extends Phaser.Scene {
         this.sidebarWidth = SIDEBAR;
         // An abandoned round keeps its place in the rotation.
         this.nextEnding ??= endingDeck(Math.random, saved?.ending);
+        this.nextGarden ??= gardenDeck(Math.random, saved?.seed);
         this.ending ??= saved?.ending ?? this.nextEnding();
         this.round = saved ?? {
-            letters: this.activeLetters, seed: Math.floor(Math.random() * 2 ** 32),
+            letters: this.activeLetters, seed: this.nextGarden(),
             ending: this.ending, opening: chooseOpeningBlooms().map(s => s.name), matches: []
         };
         this.tray = pictureTray(this.round);

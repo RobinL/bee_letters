@@ -17,7 +17,7 @@ for (let i = 0; i < groups.length; i++) {
 
 // Spread the seeds across the full 32-bit range so the first draw varies too.
 const seeds = Array.from({ length: 64 }, (_, i) => Math.round(i * 0xffffffff / 63));
-const plan = (total, seed) => planGarden(total, gardenRandom(seed));
+const plan = (total, seed) => planGarden(total, seed);
 
 test('the first answer echoes the matched flower and every answer earns a main feature', () => {
     // Also exercise longer rounds where extra flowers fill the later answers.
@@ -41,6 +41,7 @@ test('later answers open real buds on established stems, at most one plant per a
     const art = () => ({ width: 32, height: 32 });
     const bloom = { petals: [], centre: art(), disk: 0.25 };
     const repeated = new Set();
+    const secondCrop = new Set();
     for (const seed of seeds) {
         for (const total of [1, 2, 3, 12, 25, 64]) {
             const answers = plan(total, seed);
@@ -54,6 +55,11 @@ test('later answers open real buds on established stems, at most one plant per a
                         assert.ok(answer > previous && answer <= total && !returns.has(answer));
                         returns.add(answer);
                         previous = answer;
+                    }
+                    if (p.kind === 'tree') {
+                        secondCrop.add(p.species);
+                        assert.equal(p.again.length, 1);
+                        continue;
                     }
                     if (p.kind === 'creeper') continue;
                     const brush = makeBrush(gardenRandom(p.seed), art, 0, bloom);
@@ -71,7 +77,8 @@ test('later answers open real buds on established stems, at most one plant per a
             if (total >= 12) assert.ok(returns.size >= 4);
         }
     }
-    assert.deepEqual(repeated, new Set(['cornflower', 'dogRose']));
+    assert.deepEqual(repeated, new Set(['cornflower', 'dogRose', 'passionflower', 'tigerLily']));
+    assert.deepEqual(secondCrop, new Set(['apple', 'pear', 'magnolia', 'rowan', 'cherry']));
 });
 
 test('other rounds do not change a seeded layout or its individual patch seeds', () => {
@@ -115,7 +122,7 @@ test('fence bays and guest clearings accommodate the mature plants', () => {
             assert.ok(a.x + a.width / 2 < b.x - b.width / 2);
         }
         const guest = patches.find(p => p.kind === 'visitor');
-        for (const p of patches.filter(p => p.kind === 'hive' || p.kind === 'toadstool')) {
+        for (const p of patches.filter(p => p.kind === 'ornament')) {
             assert.ok(Math.hypot(guest.x - p.x, guest.y - p.y) > 90);
         }
     }
@@ -124,7 +131,7 @@ test('fence bays and guest clearings accommodate the mature plants', () => {
 test('the four pond layouts fit their banks and arch supports stay on land', () => {
     const designs = new Set();
     for (const seed of seeds) {
-        const answers = planGarden(24, gardenRandom(seed), 'pond');
+        const answers = planGarden(24, seed, 'pond');
         const last = answers.at(-1);
         const guest = answers.flat().find(p => p.kind === 'visitor');
         const { x, y, size, design } = last[0].pool;
@@ -157,7 +164,7 @@ test('switching the finale preserves the entire border and only the pond gets a 
     for (const seed of seeds) {
         let borders;
         for (const ending of ENDINGS) {
-            const answers = planGarden(30, gardenRandom(seed), ending);
+            const answers = planGarden(30, seed, ending);
             const last = answers.at(-1)[0];
             assert.equal(last.ending, ending);
             assert.equal(!!last.pool, ending === 'pond');
@@ -193,8 +200,8 @@ test('all tree, vine and flower families appear across different seeds', () => {
         new Set(['honey', 'wisteria', 'rose', 'grape', 'clematis', 'sweetPea']));
     assert.deepEqual(species(['flowers']), new Set(['sunflower', 'poppy', 'tulip', 'iris', 'bluebell', 'daisy',
         'foxglove', 'rose', 'allium', 'echo', 'lupin', 'delphinium', 'queenAnne', 'bleedingHeart',
-        'cosmos', 'dahlia', 'coneflower', 'columbine', 'fuchsia', 'hollyhock', 'fritillary',
-        'cornflower', 'dogRose']));
+        'cosmos', 'dahlia', 'coneflower', 'columbine', 'fuchsia', 'hollyhock', 'fritillary', 'daffodil', 'pansy', 'hydrangea', 'redHotPoker',
+        'cornflower', 'dogRose', 'passionflower', 'tigerLily']));
 });
 
 test('vines get the fence first and train along their own stretch of boards', () => {

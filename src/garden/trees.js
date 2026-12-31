@@ -149,7 +149,7 @@ function bark(ctx, branches, cherry, t) {
     }
 }
 
-function orchard({ random, range, art, species, branch, wood }) {
+function orchard({ random, range, art, species, branch, wood, flowers, later }) {
     const cherry = species === 'cherry';
     const pear = species === 'pear';
     const willow = species === 'willow';
@@ -233,6 +233,31 @@ function orchard({ random, range, art, species, branch, wood }) {
     const leader = branch(fork, lean + range(-14, 14), -187, willow ? 4 : 2.8, range(-9, 9));
     crown(leader[8], 72, true);
 
+    // The position belongs to a real branch tip in either wave of growth.
+    // Paint the second crop on its own layer, with the same hinge as the tree.
+    const first = [], second = [];
+    for (const [i, bud] of harvest.entries()) {
+        const late = later && i % 3 === 1;
+        (late ? second : first).push(bud);
+        if (cherry && i % 4 === 0) {
+            (late ? later.flowers : flowers).push(bud);
+        }
+    }
+    function drawBuds(ctx, t, buds, delayed = false) {
+        for (const bud of buds) {
+            const start = delayed ? (bud.start - 0.53) * 1.29 : bud.start;
+            const size = bud.scale * phase(t, start, delayed ? 0.39 : 0.14);
+            if (!size) continue;
+            ctx.save();
+            ctx.translate(bud.x, bud.y);
+            ctx.scale(size, size);
+            ctx.rotate(bud.angle);
+            ctx.drawImage(budImage, -10, -12, 20, 20);
+            ctx.restore();
+        }
+    }
+    if (later) later.paint = (ctx, t) => drawBuds(ctx, t, second, true);
+
     return (ctx, t) => {
         function paintLeaves(layer) {
             for (const { image, x, y, w, h, start, flip, hanging } of layer) {
@@ -249,16 +274,7 @@ function orchard({ random, range, art, species, branch, wood }) {
         paintLeaves(behind);
         bark(ctx, wood, cherry, t);
         paintLeaves(above);
-        for (const bud of harvest) {
-            const size = bud.scale * phase(t, bud.start, 0.14);
-            if (!size) continue;
-            ctx.save();
-            ctx.translate(bud.x, bud.y);
-            ctx.scale(size, size);
-            ctx.rotate(bud.angle);
-            ctx.drawImage(budImage, -10, -12, 20, 20);
-            ctx.restore();
-        }
+        drawBuds(ctx, t, first);
     };
 }
 
@@ -318,13 +334,16 @@ function magnoliaPetal(cup, shade) {
     });
 }
 
-function floweringTree({ random, range, art, branch, wood, species }) {
+function floweringTree({ random, range, art, branch, wood, species, flowers: sites, later }) {
     const rowan = species === 'rowan';
     const colours = rowan ? { berries: berryCluster(range) } : {
         petal: magnoliaPetal(art('head-tulip'), '#ad2350'),
         ivory: magnoliaPetal(art('head-tulip'), '#e78297')
     };
-    const { stamp, paint } = makeBrush(random, key => colours[key] ?? art(key), 0);
+    const source = key => colours[key] ?? art(key);
+    const { stamp, paint } = makeBrush(random, source, 0);
+    const flush = later && makeBrush(random, source, 0);
+    if (flush) later.paint = flush.paint;
     const terminals = [];
     const lean = range(-11, 11);
     const trunk = branch({ x: 0, y: 0, start: 0 }, lean, rowan ? -88 : -53, rowan ? 6 : 8, range(-8, 8), 0.4);
@@ -362,16 +381,22 @@ function floweringTree({ random, range, art, branch, wood, species }) {
         if (flowers.some(p => Math.hypot(x - p.x, y - p.y) < 18)) continue;
         flowers.push(point);
     }
-    for (const p of flowers) {
-        const point = { ...p, at: Math.min(0.81, 0.43 + p.at * 0.56 + random() * 0.08) };
+    for (const [i, p] of flowers.entries()) {
+        const late = flush && i % 3 === 1;
+        const openBud = late ? flush.stamp : stamp;
+        const point = { ...p, at: Math.min(0.81, (late ? 0.07 : 0.43) + p.at * 0.56 + random() * 0.08) };
         const angle = range(-0.48, 0.48);
         if (rowan) {
-            stamp('berries', point, range(16, 28), { anchorY: 0, angle });
+            openBud('berries', point, range(16, 28), { anchorY: 0, angle });
         } else {
             const size = range(17, 26);
             const open = range(0.4, 1.24);
+            (late ? later.flowers : sites).push({
+                x: point.x + size * Math.sin(angle) * 0.53,
+                y: point.y - size * Math.cos(angle) * 0.53
+            });
             for (const k of [0, -1, 1, -0.41, 0.41]) {
-                stamp(Math.abs(k) === 1 ? 'ivory' : 'petal', point, k ? size * 0.83 : size,
+                openBud(Math.abs(k) === 1 ? 'ivory' : 'petal', point, k ? size * 0.83 : size,
                     { width: size * 0.47, angle: angle + k * open, unfold: k * open });
             }
         }
@@ -415,7 +440,7 @@ function cypress({ random, range, art, branch, wood }) {
     };
 }
 
-export function makeTree(random, art, height, species) {
+export function makeTree(random, art, height, species, repeat = false) {
     const range = (a, b) => a + (b - a) * random();
     const wood = [];
     // Sample a crooked, tapering bough. A side shoot can sprout from any sample.
@@ -439,19 +464,28 @@ export function makeTree(random, art, height, species) {
         return samples;
     }
 
-    const plan = { branch, range, random, art, wood, species };
+    const flowers = [];
+    const later = repeat ? { flowers: [] } : null;
+    const plan = { branch, range, random, art, wood, species, flowers, later };
     const paint = species === 'cypress' ? cypress(plan)
         : species === 'magnolia' || species === 'rowan' ? floweringTree(plan)
             : orchard(plan);
-    return (ctx, t) => {
+    const scale = height / 220;
+    const fit = draw => (ctx, t) => {
         if (t <= 0) return;
         ctx.save();
         ctx.beginPath();
         ctx.rect(-134, -height, 268, height);
         ctx.clip();
-        ctx.scale(height / 220, height / 220);
+        ctx.scale(scale, scale);
         ctx.lineJoin = 'round';
-        paint(ctx, t);
+        draw(ctx, t);
         ctx.restore();
+    };
+    const sites = buds => buds.map(({ x, y }) => ({ x: x * scale, y: y * scale, stem: 0 }));
+    return {
+        paint: fit(paint),
+        flowers: sites(flowers),
+        later: later && { paint: fit(later.paint), flowers: sites(later.flowers) }
     };
 }

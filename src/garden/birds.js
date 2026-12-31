@@ -1,4 +1,5 @@
 import { ATLAS, birds, paintBirds } from './birdArt.js';
+import { releasePainting } from './painting.js';
 
 // The ridge of the little feeder is painted into cottage.webp. Keep the
 // feet fixed here, even as the bird leans over to pick up a seed.
@@ -28,6 +29,16 @@ export function flightPath(side) {
     return { x, y };
 }
 
+// A diving approach over the side bed. Both takeoff and landing ease
+// into the lip of the bowl, following the very slight movement of its bed.
+export function bathPath(flight, direction) {
+    const u = Math.abs(flight);
+    const arc = Math.sin(Math.PI * u);
+    const dx = flight < 0 ? -39 : 62;
+    return { x: direction * (-24 + dx * arc * arc),
+        y: -89 - 670 * u * u - 11 * Math.sin(4 * Math.PI * u) * (1 - u) ** 5 };
+}
+
 export function createBirds(scene, offsetX, random, reducedMotion) {
     const next = birdVisits(random);
     paintBirds(scene.textures);
@@ -50,6 +61,14 @@ export function createBirds(scene, offsetX, random, reducedMotion) {
         }
     }
     const bird = scene.add.container(0, 0, [legs, torso]).setDepth(-1.5).setVisible(false);
+    let bath, drinking = false, ripples;
+    function openBath(group) {
+        bath = group;
+        if (!reducedMotion) {
+            ripples = scene.add.graphics().setVisible(false);
+            group.add(ripples);
+        }
+    }
     let time = reducedMotion ? 0 : -2 - random() * 1.5;
     let stay, direction, scale, arrive, depart, pecks;
     let longBill, longTail, tailAngle;
@@ -66,9 +85,10 @@ export function createBirds(scene, offsetX, random, reducedMotion) {
         longBill = name === 'nuthatch' || name === 'greatSpottedWoodpecker';
         longTail = name === 'longTailedTit';
         tailAngle = longTail ? 0.14 : name === 'greatSpottedWoodpecker' ? -0.59 : -0.33;
-        direction = random() < 0.5 ? 1 : -1;
-        arrive = direction === 1 ? 1.72 : 1.22;
-        depart = direction === 1 ? 1.04 : 1.54;
+        drinking = !!ripples && bath.visible && !drinking;
+        direction = drinking ? (bath.x - offsetX < 672 ? 1 : -1) : random() < 0.5 ? 1 : -1;
+        arrive = drinking ? 1.86 : direction === 1 ? 1.72 : 1.22;
+        depart = drinking ? 1.47 : direction === 1 ? 1.04 : 1.54;
         stay = 8 + random() * 5;
         pecks = [1.2 + random(), 3.6 + random(), stay - 2];
         bird.setVisible(true);
@@ -82,7 +102,8 @@ export function createBirds(scene, offsetX, random, reducedMotion) {
         if (!bird.visible) begin();
         if (reducedMotion) time = arrive;
         const perched = time - arrive;
-        if (perched >= stay + depart) {
+        if (perched >= stay + depart || drinking && !bath.visible) {
+            ripples?.setVisible(false);
             bird.setVisible(false);
             time = -5 - random() * 5;
             return;
@@ -90,32 +111,41 @@ export function createBirds(scene, offsetX, random, reducedMotion) {
         // Brake and fold both wings just before landing. Smaller birds
         // have quicker wingbeats, with a brief glide on the approach.
         const flight = perched < 0 ? perched / arrive : Math.max(0, (perched - stay) / depart);
-        const { x, y } = flightPath(direction * flight);
+        const { x, y } = drinking ? bathPath(flight, direction) : flightPath(direction * flight);
         const open = Math.min(1, 7 * Math.abs(flight));
         const size = scale * (1 - 0.28 * Math.abs(flight));
         const beat = time * 33 / scale;
         const stroke = 1 - 0.84 * Math.max(0, 1 - ((flight + 0.64) / 0.19) ** 2) ** 2;
         // Long bills can reach the same seeds from further back on the tray.
-        bird.setPosition(offsetX + x - (longBill ? 9 * direction : 0), y).setScale(size * direction, size);
+        const originX = drinking ? bath.x : offsetX, originY = drinking ? bath.y : 0;
+        bird.setPosition(originX + x - (longBill ? 9 * direction : 0), originY + y)
+            .setScale(size * direction, size);
         legs.setVisible(open < 0.6);
         farWing.setVisible(open > 0).setRotation(0.65 + 1.23 * stroke * Math.sin(beat - 0.15)).setScale(0.64 * open);
         wing.setRotation(-0.32 + open * (0.54 + 1.15 * stroke * Math.sin(beat))).setScale(0.5 + 0.2 * open);
-        let dip = 0;
+        let dip = 0, swallow = 0;
+        if (drinking) ripples.clear().setVisible(false);
         for (const at of pecks) {
-            const p = (perched - at) / 0.55;
+            const p = (perched - at) / (drinking ? 0.85 : 0.55);
             if (p > 0 && p < 1) dip = Math.sin(p * Math.PI) ** 2;
+            if (drinking && p > 0.48 && p < 1.68) {
+                const u = (p - 0.48) / 1.2;
+                ripples.setVisible(true).lineStyle(1.35, 0xfffbd1, 1 - u)
+                    .strokeEllipse(-4 * direction, -87, 4 + 51 * u, 1 + 9 * u);
+                if (p > 0.83) swallow = Math.sin(Math.PI * (p - 0.83) / 0.85) ** 2;
+            }
         }
         const look = Math.max(0, Math.sin(2.4 * perched / scale)) ** 6 * (1 - dip);
         torso.y = -14 + (longTail ? 5 : 2) * dip;
         torso.rotation = (longBill ? 0.59 : 0.74) * dip + open * (0.4 - 0.52 * flight + 0.18 * Math.sin(2 * Math.PI * flight));
-        head.rotation = (longBill ? 0.29 : 0.42) * dip - 0.18 * look + 0.16 * open;
+        head.rotation = (longBill ? 0.29 : 0.42) * dip - 0.18 * look + 0.16 * open - 0.64 * swallow;
         tail.rotation = tailAngle + (longTail ? 0.21 : 0.13) * look - (longTail ? 0.58 : 0.23) * dip;
     }
 
     function destroy() {
         tray.destroy();
         bird.destroy();
-        scene.textures.remove(ATLAS);
+        releasePainting(scene.textures, ATLAS);
     }
-    return { update, destroy };
+    return { update, destroy, openBath };
 }

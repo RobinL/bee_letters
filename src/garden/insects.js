@@ -1,3 +1,4 @@
+import { pairedWings } from './foraging.js';
 import { ATLAS, WINGS } from './insectArt.js';
 
 // Offsets on the double-resolution paintings, measured from the thorax.
@@ -9,6 +10,11 @@ const profiles = {
     hawkmoth:  { pivot: [6, -8], mouth: [38, 10], reach: 48, rate: 69, size: 0.46 },
     butterfly: { pivot: [0, 0], mouth: [0, -15], reach: 12, rate: 24, size: 0.42 },
     peacock:   { pivot: [0, 0], mouth: [0, -16], reach: 14, rate: 21, size: 0.44 },
+    swallowtail: { pivot: [0, 0], mouth: [0, -16], reach: 15, rate: 18, size: 0.47 },
+    marbledWhite: { pivot: [0, 0], mouth: [0, -16], reach: 11, rate: 27, size: 0.37 },
+    elephantMoth: { pivot: [6, -8], mouth: [38, 9], reach: 45, rate: 62, size: 0.48 },
+    gardenTiger: { pivot: [0, 0], mouth: [0, -16], reach: 7, rate: 35, size: 0.45 },
+    silverY: { pivot: [0, 0], mouth: [0, -16], reach: 16, rate: 41, size: 0.38 },
     dragonfly: { pivot: [0, 0], rate: 48, size: 0.42 },
     ladybird:  { size: 0.36 }
 };
@@ -28,7 +34,9 @@ export function createInsect(scene, kind, side, random) {
         } };
     }
 
-    const butterfly = kind === 'butterfly' || kind === 'peacock';
+    const butterfly = pairedWings(kind);
+    const moth = kind === 'silverY' || kind === 'gardenTiger';
+    const hover = kind === 'hawkmoth' || kind === 'elephantMoth';
     const overhead = butterfly || kind === 'dragonfly';
     const wing = kind === 'butterfly' ? 'wing' + Math.floor(random() * WINGS.length) : kind + '-wing';
     const back = image(wing).setPosition(...pivot);
@@ -54,21 +62,22 @@ export function createInsect(scene, kind, side, random) {
         if (butterfly) {
             // Deep powered strokes give way to glides, then slow basking.
             const beat = 0.60 + 0.4 * Math.sin(3.1 * time);
-            const resting = 0.72 + 0.27 * Math.cos(2.7 * time);
+            // The nocturnal moths hold their wings like a tent while resting.
+            const resting = moth ? 0.51 + 0.08 * probe : 0.72 + 0.27 * Math.cos(2.7 * time);
             const spread = 1 - beat * (0.46 + 0.39 * wave);
             back.scaleX = front.scaleX = resting + (spread - resting) * air;
-            front.rotation = 0.09 * wave * air;
+            front.rotation = 0.09 * wave * air + (moth ? 0.45 * (1 - air) : 0);
             back.rotation = -front.rotation;
             group.rotation = 0.15 * probe + 1.21 * facing * air;
         } else {
             // The moth feeds on the wing. Flies brake and hover before
             // alighting, whereas the bees fold their wings on touchdown.
-            const effort = kind === 'hawkmoth' ? 1 : air;
+            const effort = hover ? 1 : air;
             back.rotation = -0.35 + effort * (1.04 + 0.48 * wave);
             front.rotation = -0.66 + effort * (0.88 + 0.74 * wave) + 0.04 * probe;
             front.scaleY = 1 - effort * 0.29 * (1 - Math.abs(wave));
             group.scaleX = facing * scale;
-            group.rotation = facing * ((kind === 'hawkmoth' ? -0.11 : 0.27) - 0.34 * air + 0.085 * probe);
+            group.rotation = facing * ((hover ? -0.11 : 0.27) - 0.34 * air + 0.085 * probe);
         }
 
         const length = reach * (1 - air) * (0.93 + 0.07 * probe);

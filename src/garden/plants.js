@@ -5,6 +5,7 @@ import { growCreeper } from './creepers.js';
 import { grove, meadow } from './meadow.js';
 import { gardenRandom } from './planting.js';
 import { makeTree } from './trees.js';
+import { addOrnament } from './scenery/ornaments.js';
 import { makeWeb } from './web.js';
 import { dandelion, fern } from './groundCover.js';
 
@@ -23,14 +24,27 @@ export function copyBloom(textures, { style, upcoming }) {
 
 // Plants inside the pots and a window box.
 // The attachment points are the painted rims in cottage.webp.
-function plantShed(brush, species) {
-    const { head, leaf, range } = brush;
+function plantShed(brush, { species, light }) {
+    const { head, leaf, range, shoot, pick } = brush;
     flowerGroup(brush, species, 31, 51, -36, -24);
     flowerGroup(brush, 'echo', 41, 62, 78, -26);
+    const flowers = {
+        day: ['rose', 'daisy'], sea: ['bluebell', 'daisy'], mist: ['poppy', 'rose'],
+        shade: ['rose', 'bluebell'], gold: ['iris', 'daisy'], dusk: ['daisy', 'bluebell']
+    }[light];
+    // Trails of ivy spill over the wooden sill, leaving the pots visible.
+    for (const side of [-1, 1]) {
+        const x = -81 + side * 14;
+        const vine = shoot({ x, y: -74 }, { x: x + side * 14, y: -66 },
+            { x: x + side * 6, y: range(-60, -42) }, 1.5, 0.57);
+        for (let i = 1; i <= 6; i++) {
+            leaf('heart', vine(i / 6), range(7, 12), (i % 2 ? -1 : 1) * 2.1);
+        }
+    }
     for (let i = 0; i < 8; i++) {
         const x = -101 + i * 6;
         leaf('sprig', { x, y: -73, at: i * 0.04 }, range(13, 25), range(-0.7, 0.7));
-        head(i % 3 ? 'rose' : 'daisy', { x, y: range(-92, -82), at: 0.39 + i * 0.043 }, range(7, 13));
+        head(pick(flowers), { x, y: range(-92, -82), at: 0.39 + i * 0.043 }, range(7, 13));
     }
 }
 
@@ -112,7 +126,7 @@ export function makePatch(patch, art, bloom, animated) {
     const random = gardenRandom(patch.seed);
     const brush = makeBrush(random, art, patch.tint, bloom);
     const { stamp, range } = brush;
-    let tree, web;
+    let tree, crop, web;
     let stems = [];
     const grounded = kind !== 'bough' && kind !== 'pots' && kind !== 'grove';
     if (kind === 'creeper') {
@@ -122,7 +136,7 @@ export function makePatch(patch, art, bloom, animated) {
         growBough(brush, patch);
         if (animated) stems = brush.takeStems();
     } else if (kind === 'pots') {
-        plantShed(brush, species);
+        plantShed(brush, patch);
     } else if (kind === 'understory') {
         undergrowth(brush, patch);
         if (animated && patch.detail) stems = brush.takeStems();
@@ -133,6 +147,8 @@ export function makePatch(patch, art, bloom, animated) {
         meadow(brush, width, height);
     } else if (kind === 'grove') {
         grove(brush, patch);
+    } else if (kind === 'ornament') {
+        addOrnament(brush, patch);
     } else if (kind === 'visitor') {
         const facesRight = species !== 'squirrel';
         const side = x < 672 ? 1 : -1;
@@ -140,7 +156,12 @@ export function makePatch(patch, art, bloom, animated) {
         stamp(species, { x: 0, y: 3, at: 0.25 }, height, { flip: (side === 1) !== facesRight });
         stamp('grass', { x: -side * 21, y: 10, at: 0.55 }, 30);
     } else {
-        if (kind === 'tree') tree = makeTree(random, art, height, species);
+        if (kind === 'tree') {
+            const crown = makeTree(random, art, height, species, !!patch.again);
+            brush.flowers.push(...crown.flowers);
+            crop = crown.later;
+            tree = crown.paint;
+        }
         if (kind === 'climber') growClimber(brush, patch);
         if (kind === 'arch') growArch(brush, patch);
         if (kind === 'flowers') flowerGroup(brush, species, width, height);
@@ -158,9 +179,6 @@ export function makePatch(patch, art, bloom, animated) {
         // Small companion plants share the ground layer, not the stem
         // pivots of the taller flowers that insects can visit.
         brush.flowers.length = mainFlowers;
-        if (kind === 'hive' || kind === 'toadstool') {
-            stamp(kind, { x: 0, y: 3, at: 0.24 }, kind === 'hive' ? 88 : 69, { duration: 0.61 });
-        }
     }
     if (insect) {
         stamp(insect, { x: range(-36, 36), y: -range(34, 54), at: 0.78 }, range(19, 25),
@@ -170,6 +188,7 @@ export function makePatch(patch, art, bloom, animated) {
         stems,
         flowers: brush.flowers,
         buds: (patch.again ?? []).map((answer, i) => {
+            if (crop) return { answer, stem: 0, ...crop };
             const { grow, stem } = brush.buds[i];
             const next = makeBrush(gardenRandom(patch.seed ^ (answer * 0x45d9f3b)), art, patch.tint, bloom);
             grow(next);
