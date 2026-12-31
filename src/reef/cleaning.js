@@ -51,4 +51,3 @@ export function cleaningStation(plan, homes) {
     };
     return visit;
 }
-

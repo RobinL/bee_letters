@@ -40,4 +40,3 @@ export function colonyAt(items, x, y, mask) {
     }
     return winner;
 }
-
