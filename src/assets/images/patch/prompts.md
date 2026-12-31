@@ -105,3 +105,7 @@ Use case: illustration-story. The first image is only the colour palette and wat
 ## Summer fruit and winter squash
 
 Transparent watercolour sheet in the style of the allotment. Separate cutouts of a single ripe cherry without its stalk, a serrated cherry leaf and a white cherry blossom, one translucent redcurrant without a stem, a lobed currant leaf and one small greenish flower, a white turnip with purple shoulders and a tapering tail, a turnip leaf and a whole tan butternut squash. Pencil edges and visible paper grain. Stalks, strings, pairs and leaf arrangements are drawn in the game.
+
+## Potting shed and boathouse
+
+Two edits of the original allotment. Preserve the warm picture-book watercolour, coloured pencil contours, bare soil and clear lawn. Keep every bed and the building footprint in place. For the inland garden paint a pale blue potting shed with roses, a tiled roof, terracotta pots, a low brick wall, fields and a windmill. For the coastal garden paint a blue boat shed with a striped gable, an old lifebuoy, oars, a weathered fence and a distant lighthouse overlooking chalk cliffs and sailing boats.

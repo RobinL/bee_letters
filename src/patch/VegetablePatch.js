@@ -26,7 +26,7 @@ export default class VegetablePatch extends Landscape {
         if (!this.reducedMotion) {
             this.visitors = createVisitors(scene, offsetX, gardenRandom(this.seed ^ 0x729c1741));
         }
-        scene.add.image(offsetX, 0, 'patch-allotment').setOrigin(0).setDepth(-7);
+        scene.add.image(offsetX, 0, 'patch-' + this.plan.setting).setOrigin(0).setDepth(-7);
         const bed = this.canvas(1344, 768, 0, 0, -6);
         finishBeds(bed.ctx, this.plan.plots, this.art, this.seed);
         bed.ctx.translate(0, 668);

@@ -162,13 +162,16 @@ function beds(seed) {
 // possible plantings before growing any stems or loading art. Prefer a
 // crop the child hasn't yet seen to another variety of a familiar one.
 // Only the chosen seed is needed to reproduce this round after a reload.
+const settings = ['allotment', 'potting-shed', 'boathouse'];
+const settingFor = seed => settings[Math.floor(seed / plantings.length) % settings.length];
+
 export function patchDeck(random, savedSeed) {
     const recent = [];
     let available = [...plantings];
     function remember(seed, garden) {
         const { plots, palette } = garden;
         available = available.filter(p => p !== palette);
-        recent.unshift({ palette, species: new Set(plots.map(p => p.species)),
+        recent.unshift({ palette, setting: settingFor(seed), species: new Set(plots.map(p => p.species)),
             varieties: new Set(plots.map(p => p.cultivar)) });
         if (recent.length > 3) recent.pop();
         return seed;
@@ -179,10 +182,15 @@ export function patchDeck(random, savedSeed) {
         const options = available.filter(p => p !== recent[0]?.palette);
         const palette = options[Math.floor(random() * options.length)];
         const index = plantings.indexOf(palette);
+        // Reserve the next view before comparing crops. Four planting
+        // plans and three locations give twelve combinations per cycle.
+        const views = settings.filter(key => !recent.slice(0, 2).some(r => r.setting === key));
+        const view = settings.indexOf(views[Math.floor(random() * views.length)]);
+        const cycle = plantings.length * settings.length;
         let best;
         const trials = recent.length ? 20 : 1;
         for (let i = 0; i < trials; i++) {
-            const seed = Math.floor(random() * (2 ** 32 / plantings.length)) * plantings.length + index;
+            const seed = Math.floor(random() * Math.floor(2 ** 32 / cycle)) * cycle + view * plantings.length + index;
             const garden = beds(seed);
             let score = 0;
             for (const key of new Set(garden.plots.map(p => p.species))) {
@@ -224,5 +232,5 @@ export function planPatch(total, seed) {
     borders(add, palette, rows, choices(seed ^ 0xc340b238));
     const slots = pictures(choices(seed ^ 0x39636deb));
     const answers = schedule(plots, total, choices(seed ^ 0xb018b42c));
-    return { plots, rows, planting: palette.name, answers, slots };
+    return { plots, rows, planting: palette.name, setting: settingFor(seed), answers, slots };
 }

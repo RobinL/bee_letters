@@ -52,7 +52,7 @@ function landscape(patch, { plot }, ground) {
     const paper = document.createElement('canvas');
     paper.width = paper.height = 280;
     const ctx = paper.getContext('2d');
-    const art = patch.art('allotment');
+    const art = patch.art(patch.plan.setting);
     const lip = 140 + ground;
     ctx.drawImage(art, 0, 0, 390, 144, 0, 0, 280, lip - 16);
     ctx.drawImage(art, 420, 284, 280, 160, 0, lip - 16, 280, 160);

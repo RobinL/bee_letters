@@ -24,12 +24,15 @@ test('replays cycle through every planting and favour unfamiliar crops, includin
     for (const seed of seeds.slice(0, 12)) {
         const deal = patchDeck(gardenRandom(seed), seed);
         let previous;
+        const views = [];
         for (let cycle = 0; cycle < 2; cycle++) {
             const types = new Set(), plantings = new Set();
             for (let i = 0; i < 4; i++) {
                 const id = !cycle && !i ? seed : deal();
                 assert.equal(id, id >>> 0);
-                const { plots, planting } = planPatch(9, id);
+                const { plots, planting, setting } = planPatch(9, id);
+                assert.ok(!views.slice(-2).includes(setting));
+                views.push(setting);
                 assert.notEqual(planting, previous);
                 previous = planting;
                 plantings.add(planting);
