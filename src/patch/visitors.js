@@ -42,7 +42,10 @@ export function createVisitors(scene, offsetX, random) {
             && visitors.every(other => !other.to || distance(p, other.to) > 85)
             && (!v.to || (sameBed(p, v.to) && distance(p, v.to) < 340)));
         if (!options.length) return false;
-        const to = choose(options);
+        // Give the short flowering window of the crops a chance even
+        // when the surrounding chives are carrying hundreds of florets.
+        const crop = v.kind === 'bee' ? options.filter(p => p.edible) : [];
+        const to = choose(crop.length && random() < 0.8 ? crop : options);
         const side = Math.sign(to.x - GARDEN_WIDTH / 2) || 1;
         // First approach from just above the crop. Later flights
         // follow the live endpoints so the insect rides the leaf in a breeze.

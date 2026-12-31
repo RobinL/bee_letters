@@ -86,10 +86,13 @@ export default class Game extends Phaser.Scene {
             this.nextEnding ??= endingDeck(Math.random, saved?.ending);
             this.nextGarden ??= gardenDeck(Math.random, saved?.seed);
             this.ending ??= saved?.ending ?? this.nextEnding();
+        } else if (map === 'patch') {
+            this.nextPatch ??= Landscape.seedDeck(Math.random, saved?.seed);
         }
+        const deck = map === 'garden' ? this.nextGarden : map === 'patch' ? this.nextPatch : null;
         this.round = saved ?? {
             letters: this.activeLetters, map, background, quick, previous: quick ? this.previousWords : undefined,
-            seed: map === 'garden' ? this.nextGarden() : Math.floor(Math.random() * 4294967296),
+            seed: deck ? deck() : Math.floor(Math.random() * 4294967296),
             ending: map === 'garden' ? this.ending : undefined,
             opening: chooseOpeningBlooms().map(s => s.name), matches: []
         };
@@ -219,7 +222,7 @@ export default class Game extends Phaser.Scene {
         picture.hidden = !this.gameComplete || this.waitingForEnding;
         if (!layout) return;
         const centre = SIDEBAR + GARDEN_WIDTH / 2;
-        const middle = GARDEN_HEIGHT + (layout.garlandY - GARDEN_HEIGHT) * 0.45;
+        const middle = garden.awardY ?? GARDEN_HEIGHT + (layout.garlandY - GARDEN_HEIGHT) * 0.45;
         const label = this.gameComplete ? action :
             this.selected ? instruction : 'Tap or drag a picture';
         this.award.setVisible(layout.portrait && this.gameComplete).setPosition(centre, middle - 30);

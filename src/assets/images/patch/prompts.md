@@ -1,6 +1,6 @@
 # Watercolours for the vegetable patch
 
-The built-in image generator used [the original garden](../background/garden.webp) as the painting reference. The scene uses the background and panel at canvas resolution, and the six transparent sheets as individual WebP cutouts. The menu thumbnail comes from the finished game.
+The built-in image generator used [the original garden](../background/garden.webp) as the painting reference. The scene uses the background and panel at canvas resolution. Individual WebP cutouts from the transparent sheets supply leaves, flowers, fruit and props. The menu thumbnail shows a partially picked allotment from the finished game (seed 4291).
 
 ## allotment
 
@@ -48,4 +48,56 @@ Use case: illustration-story. Image 1 is a painting STYLE guide to match. Make a
 
 ```text
 Use case: illustration-story. Image 1 is ONLY a painting style reference for new transparent game assets. Make a square sprite sheet exactly THREE columns by THREE rows. Each of the nine objects is separate in its own same size square on a truly transparent background. Each object alone, upright, centered, at most 80 percent its cell, generous gutters. NO shadows, no gridlines, words, outlines of stickers, soil or scenery. Beautiful, authentically botanical single plant parts to assemble into vegetables for a children's picture book. Match the reference garden's luminous textured dry watercolour, subtle hatching, softly dappled light and rich colour, fine slightly uneven dark sepia and coloured pencil edges. Highly legible silhouettes, meticulous detail, cheerful colours. Top row left to right: one beautiful wide terracotta plant pot filled to the brim with dark earth and no plants, straight on with visible soil and subtly chalky rim. One blue glazed ceramic plant pot with simple ivory daisy pattern filled to the top with soil NO PLANTS. One big rounded terracotta planter full of dark soil with a carved line round the rim, NO PLANTS. Middle row: small well-used hand trowel with wood handle, broad flat metal blade pointing down, single terracotta pot with flowering lavender stalks, a small rustic red wooden wheelbarrow facing to the left with a single black wheel and an EMPTY tray. Bottom row: Charming single small off-white paper packet of seeds with a painting of radishes on its front, zero writing or letters. A single small straw gardening hat in 3/4 view with salmon-pink ribbon. Small spotted garden snail looking left. Absolutely no text.
+```
+
+## Fruit and kitchen garden
+
+Use the garden painting above as the sole reference. Start each transparent sheet with this prompt, followed by the corresponding row descriptions. Trim and export each cell separately at up to 192 pixels on its longest side.
+
+```text
+Use case: illustration-story. Image 1 is ONLY a painting style reference for new transparent game assets. Make a square sprite sheet exactly THREE columns by THREE rows. Each of the nine objects is separate in its own same size square on a truly transparent background. Each object alone, upright, centered, at most 80 percent its cell, generous gutters. NO shadows, no gridlines, words, outlines of stickers, soil or scenery. Beautiful, authentically botanical single plant parts to assemble into fruits and vegetables for a children's picture book. Match the reference garden's luminous textured dry watercolour, subtle hatching, softly dappled light and rich colour, fine slightly uneven dark sepia and coloured pencil edges. Highly legible silhouettes, meticulous detail, cheerful colours.
+```
+
+### berries
+
+```text
+Top row, left to right, three single hanging ripe fruits with the very short stalks at the very TOP centre: one sweet heart-shaped bright red strawberry with tiny golden pips and a green cap, one rosy crimson raspberry composed of many round tiny drupelets with small green calyx, one single round bloomy deep indigo blueberry with the little dark crown visible towards bottom. Middle row, each ONE single upright leaflet with short stalk at BOTTOM: one bright fresh strawberry leaflet broad oval with deeply scalloped toothed edge, one pointed sawtoothed mid-green lightly wrinkled raspberry leaflet, one single smooth edged oval blue-green blueberry leaf. Bottom row: one open white strawberry blossom with five wide petals and rich yellow disc of tiny stamens viewed face on, one raspberry flower with five thinner white petals and lots of little wiry anthers round a green central dome, one single white blush urn-shaped hanging blueberry blossom viewed from side with the green calyx on TOP and a tiny flared lip opening downwards. Nine separate items.
+```
+
+### orchard
+
+```text
+Top row, left to right, three single ripe fruits with a short brown stalk at TOP centre, no leaves: one round apple flushed crimson with yellow streaks and a rosy cheek, one yellow green pear with a gentle warm blush on one side and a russet fleck or two, one oval dark damson-purple plum, a dusky bloom and a faint vertical seam. Middle row: a single upright oval matte green apple leaf with softly serrated edges, a single upright glossy green teardrop pear leaf, a single upright softly serrated plum leaf, all leaf stalks at BOTTOM centre and points at TOP. Bottom row, three separate open flowers seen face on: one exquisitely rosy pink and white apple blossom with five petals, one white pear blossom with five petals and dark pink-purple pollen anthers, one pure white plum blossom with five rounded petals and dainty golden stamens. Nine separate items.
+```
+
+### kitchen
+
+```text
+Top row, left to right: one golden onion BULB alone, papery amber skin a very short brownish twisted neck on TOP no foliage or roots. One whole upright leek with a plump creamy white clean stalk at BOTTOM and long splayed blue-green flat strap leaves at top. One head of broccoli, intricate dense dark green florets in rounded clusters, a very short thick pale green stalk at BOTTOM. Middle row: one round creamy white cauliflower curd, very minimal small green leaf at base only. One upright bunch of rainbow Swiss chard with tall crinkled green leaves and thick bright red and yellow and pink ribs merging at base. One individual upright green chard leaf with bright red stalk at BOTTOM and vivid red midrib. Bottom row: single upright long slightly lobed dusty blue-green broccoli leaf with a central thick pale vein, stem at BOTTOM. One single upright broad pale blue-green cauliflower wrapper leaf cupped inwards slightly to the left, wavy with a white midrib, short stalk at BOTTOM. One long ivory parsnip root alone with broad shoulder, the narrow root tapering DOWN, only a stub at top and no leaves. Nine separate items.
+```
+
+### squash
+
+```text
+Top row, left to right: a single slender and slightly curving dark green bumpy cucumber with small stalk at TOP end and tiny remains of wilted blossom at BOTTOM hanging vertically, a single glossy yellow courgette (zucchini) with faint cream speckling on its sunny yellow skin, plump and slightly club-shaped with short ridged green stalk at TOP and tip at BOTTOM, one round ripe watermelon with beautiful wavy stripes of dark green and lime green on its skin and a tiny curved stem above. Middle row, three INDIVIDUAL green leaves each in upright view with the short stem at BOTTOM, tip upwards: one roughly triangular pointed five-lobed cucumber leaf, one large deeply cut five-pointed serrated courgette leaf with lovely silver markings, one very deeply lobed pale grey-green almost oak-shaped dissected watermelon leaf. Bottom row: one open simple star-shaped golden yellow cucumber flower with five pointed petals viewed face on, one large open slightly crinkled deep orange courgette trumpet flower in 3/4 view with the bottom base of the flower at BOTTOM, one open five-petal pale lemon yellow watermelon flower viewed face on. Nine separate items.
+```
+
+### Sweetcorn and cultivars
+
+```text
+Top row: one recognisable upright ripe SWEETCORN ear, golden yellow kernels in beautiful regular rows, half shucked with a little light green husk curled down on either side at its base, cob still largely visible, stem at BOTTOM. One upright unpeeled young ear of corn, tapering green CLOSED husk with cluster of fine pink blonde silks emerging on TOP, stem at BOTTOM. One single long green sweetcorn blade leaf attached at BOTTOM, arching a little, wavy edge, pale midrib, slender point at TOP. Middle row: one single upright parsnip LEAF, pinnate with 3 opposite pairs of toothed broad green leaflets and a terminal leaflet, short stalk on BOTTOM. One upright long PURPLE heirloom carrot ROOT, very dark purple at broad shoulder, purple stripes with orange showing through lower down towards tip, tapering to a point at BOTTOM no leaves. One single deep ruby red onion BULB with papery copper red skin, short brownish twisted neck on TOP no foliage, no roots. Bottom row: one single fresh dark forest-green speckled courgette (zucchini) with a short ridged stalk at TOP and tip at BOTTOM vertical, one plump elongated bright red Roma plum tomato, with a fresh small green star-shaped calyx and stalk at TOP, and one single long slightly tapered orange sweet bell pepper hanging perfectly upright with a green stalk at TOP. Nine separate items.
+```
+
+### Potatoes, grapes and planting
+
+```text
+Top row: one beautiful plump light golden oval potato, lying horizontally so it is wider than tall, warm tan skin with a little freckling and a few dimples for eyes, no sprouts. One rosy pink-red skinned oval potato with a few eyes, horizontal the same way. A single open star-shaped potato flower seen from the front, five joined pale purple and white petals with pointed tips, conspicuous cone of bright yellow anthers at the centre. Middle row: ONE single oval potato leafLET, dark fresh green with wavy entire margin and a slightly pointed tip at top, short stem at BOTTOM. One SINGLE upright green grapevine LEAF, palmate with 5 lobes and veins exquisitely drawn, serrated edge, stem at BOTTOM. One detailed hanging conical bunch of ripe deep purple seedless table grapes with a beautiful dusty bloom, about 16 individual grapes overlapping, a small bare greenish brown stalk at TOP CENTRE, NO LEAVES. Bottom row: one hanging conical bunch of pale yellow-green ripe table grapes with a hint of warm amber blush on one side, about 15 grapes overlapping, small bare greenish brown stalk at TOP CENTRE, NO LEAVES. A small blank wood plant marker for a vegetable patch, a pale honey-coloured near square plaque with clipped corners on one short slim wooden pointed stake, perfectly straight facing forwards, no lettering or picture on its face. One little strawberry PLUG plant, a tiny rounded plug of rich brown potting compost with the tiniest roots and a small short three leaflet green sprout growing from it, no fruit. Nine separate items.
+```
+
+### Harvest envelope
+
+Use the garden and [radish packet](packet.webp) as the two references.
+
+```text
+Use case: illustration-story. The first image is only the colour palette and watercolour style reference. Second image is a reference for the seed packet in this charming English kitchen garden game. Make ONE single new BLANK old-fashioned seed packet for this garden on a TRANSPARENT background, centred in frame. The entire packet is in view from directly in front, perfectly upright, sides vertical. Proportions of packet 4 wide by 5 tall. It is a flat, gently aged, pale creamy warm ivory paper envelope. The top flap is folded on the back, the top and bottom edges are sealed with very delicate serrated crimped seams. Faintly irregular hand-drawn double-line border in soft moss green and ochre thin pencil just inside the edges. Tiny botanical sprigs of painted leaves and a couple of tiny golden blossoms run along just the upper corners of this border. A few delicate little speckles in the paper grain. Keep the whole middle and lower area perfectly blank ivory paper. The packet is for us to paint our own fruit picture and name on top. Absolutely NO words, letters, numbers, fruit, drawings, dividers, banners, badges or symbols inside the border. No other objects or scenery, no watermark, no shadows. Match the reference garden's luminous textured dry watercolour, subtle hatching, uneven coloured pencil edges. Make it as lovely as possible, with a very simple clear silhouette, isolated against an actually transparent background.
 ```

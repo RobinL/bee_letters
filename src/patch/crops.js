@@ -2,41 +2,21 @@ import { border } from './borders.js';
 import { makeBrush } from '../garden/botany.js';
 import { gardenRandom } from '../garden/planting.js';
 import { climber } from './climbers.js';
-import { roots, greens } from './layout.js';
-import { bush, pumpkin } from './fruit.js';
-
-// A radicle first, then the fine lateral roots. In the front bed we can
-// see below ground, including before the storage root starts thickening.
-function underground({ range, custom }, length) {
-    const laterals = [];
-    for (let i = 0; i < 13; i++) {
-        const side = i % 2 ? 1 : -1;
-        const depth = range(0.15, 0.86);
-        laterals.push({ depth, dx: side * range(6, 18), dy: range(5, 16), at: depth * 0.33 + range(0.04, 0.27) });
-    }
-    custom((ctx, t) => {
-        ctx.strokeStyle = '#f9e4b39c';
-        ctx.lineWidth = 1.7;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.quadraticCurveTo(-2, 12 * Math.min(t * 8, 1), 0, Math.min(1, t * 2.7) * (length + 4));
-        ctx.stroke();
-        ctx.lineWidth = 0.85;
-        for (const { depth, dx, dy, at } of laterals) {
-            if (t <= at) continue;
-            const p = Math.min((t - at) * 4, 1);
-            const y = depth * length;
-            ctx.beginPath();
-            ctx.moveTo(0, y);
-            ctx.bezierCurveTo(dx * 0.45 * p, y + 3, dx * p * 0.42, y + dy * p, dx * p, y + dy * p);
-            ctx.stroke();
-        }
-    });
-}
+import { roots, greens } from './rows.js';
+import { bush } from './fruit.js';
+import { berries, berryKinds } from './berries.js';
+import { orchard, orchardKinds } from './orchard.js';
+import { kitchen, kitchenKinds } from './kitchen.js';
+import { sweetcorn } from './sweetcorn.js';
+import { cucurbit } from './cucurbits.js';
+import { grapevine } from './grapes.js';
+import { potatoes } from './potatoes.js';
+import { herb } from './herbs.js';
+import { rootSystem } from './roots.js';
 
 function seedLeaves({ custom, range }, species, art) {
-    const narrow = ['carrot', 'beet', 'tomato', 'pepper'].includes(species);
-    const length = species === 'pumpkin' ? 38 : narrow ? 21 : 17;
+    const narrow = ['carrot', 'parsnip', 'beet', 'tomato', 'pepper'].includes(species);
+    const length = ['pumpkin', 'courgette', 'watermelon'].includes(species) ? 38 : narrow ? 21 : 17;
     const angle = range(-0.16, 0.16);
     const pair = art('cotyledons');
     custom((ctx, t) => {
@@ -57,26 +37,34 @@ function seedLeaves({ custom, range }, species, art) {
             ctx.translate(0, -13);
             for (let side = 0; side < 2; side++) {
                 ctx.scale(-1, 1);
-                const leaf = narrow ? 'M0 0 Q5 -10 22 -12 Q13 -2 0 0'
-                    : 'M0 0 C-1 -11 7 -20 12 -12 C21 -14 21 2 0 0';
-                const shape = new Path2D(leaf);
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                if (narrow) {
+                    ctx.quadraticCurveTo(5, -10, 22, -12);
+                    ctx.quadraticCurveTo(13, -2, 0, 0);
+                } else {
+                    ctx.bezierCurveTo(-1, -11, 7, -20, 12, -12);
+                    ctx.bezierCurveTo(21, -14, 21, 2, 0, 0);
+                }
                 ctx.fillStyle = side ? '#92af41' : '#b6c94f';
-                ctx.fill(shape);
+                ctx.fill();
                 ctx.strokeStyle = '#57712d';
                 ctx.lineWidth = 0.95;
-                ctx.stroke(shape);
+                ctx.stroke();
             }
         }
         ctx.restore();
     });
 }
 
-function taproot({ species, height }, brush, art) {
+function taproot(plot, brush, art) {
+    const { species, cultivar = species, height, width } = plot;
     const carrot = species === 'carrot';
-    const length = carrot ? brush.range(72, 81) : brush.range(59, 73);
+    const long = carrot || species === 'parsnip';
+    const root = art(cultivar);
+    const length = Math.min(brush.range(long ? 72 : 59, long ? 81 : 73), width * 0.91 * root.height / root.width);
     const lean = brush.range(-0.065, 0.065);
-    underground(brush, length);
-    const root = art(species);
+    brush.custom(rootSystem(plot, length + 4, lean));
     brush.custom((ctx, t) => {
         if (t < 0.27) return;
         // Length is established before the shoulder fills out.
@@ -88,7 +76,7 @@ function taproot({ species, height }, brush, art) {
         ctx.drawImage(root, -w / 2, -2, w, h);
         ctx.restore();
     });
-    const angles = carrot ? [-0.54, 0.52, 0.02, -0.26, 0.33] : [-0.9, 0.88, -0.06, -0.5, 0.38];
+    const angles = long ? [-0.54, 0.52, 0.02, -0.26, 0.33] : [-0.9, 0.88, -0.06, -0.5, 0.38];
     angles.forEach((a, i) => {
         const angle = a + brush.range(-0.1, 0.1);
         const h = height * (1 - Math.abs(angle) * 0.39) * brush.range(0.84, 1);
@@ -97,30 +85,47 @@ function taproot({ species, height }, brush, art) {
             angle, unfold: angle * 0.9, folded: true, duration: 0.34 });
     });
     return {
-        harvest: { key: species, x: 0, y: length * 0.5 - 2, height: length, angle: lean },
+        harvest: { key: cultivar, leaf: species + '-leaf',
+            x: -Math.sin(lean) * (length * 0.5 - 2), y: Math.cos(lean) * (length * 0.5 - 2),
+            height: length, angle: lean },
         paint(ctx, t, picked) {
             if (!picked) brush.paint(ctx, t);
         }
     };
 }
 
-function rosette({ species, height }, brush, art) {
+function rosette({ species, height, width }, brush, art) {
     const loose = species === 'lettuce';
-    const { stamp, range } = brush;
-    const length = height * (loose ? 0.64 : 0.71);
+    const { stamp, range, pick } = brush;
     const head = art(species);
+    const length = Math.min(height * (loose ? 0.64 : 0.71), width * 0.96 * head.height / head.width);
     const angle = range(-0.2, 0.2);
-    for (let i = 0; i < 9; i++) {
-        const tilt = (i % 2 ? -1 : 1) * (1.47 - i * 0.17) + range(-0.12, 0.12);
-        const h = height * range(0.53, 0.76);
-        stamp(species + '-leaf', { x: 0, y: 0, at: 0.14 + i * 0.053 }, h,
+    const side = pick([-1, 1]);
+    const count = pick([8, 9, 10]);
+    // The first four wrapper leaves stay on the stalk. The upper whorl
+    // cups the developing heart, and comes away when the head is cut.
+    for (let i = 0; i < count; i++) {
+        if (i === 4) brush.pivot({ x: 0, y: 0 }, length);
+        const rank = i / (count - 1);
+        const tilt = (i % 2 ? -side : side) * (1.34 - rank * 1.25) + range(-0.12, 0.12);
+        const h = Math.min(height * range(0.53, 0.76), width * (0.58 + rank * 0.36));
+        stamp(species + '-leaf', { x: 0, y: -4 * rank, at: 0.14 + rank * 0.43 }, h,
             { angle: tilt, unfold: tilt * 0.84, width: h * 0.74, duration: 0.31, folded: true });
     }
+    const [heart] = brush.takeStems();
     return {
         harvest: { x: 0, y: 4 - length / 2, key: species, angle, height: length },
         paint(ctx, t, picked) {
             brush.paint(ctx, t);
-            if (t <= 0.48 || picked) return;
+            if (picked) {
+                ctx.fillStyle = species === 'purple' ? '#eed1df' : '#f6f3c3';
+                ctx.beginPath();
+                ctx.ellipse(0, -3, width * 0.098, 3.6, angle, 0, 2 * Math.PI);
+                ctx.fill();
+                return;
+            }
+            heart.paint(ctx, t);
+            if (t <= 0.48) return;
             const size = (t - 0.48) / 0.52;
             const h = length * size ** 0.74;
             const w = h * head.width / head.height;
@@ -169,10 +174,20 @@ export function makeCrop(plot, art) {
     if (species === 'pea' || species === 'bean') return climber(plot, art);
     const brush = makeBrush(gardenRandom(plot.seed), art, 0);
     if (plot.border) return border(plot, brush);
+    if (species === 'dill' || species === 'basil') return herb(plot, brush);
     if (plot.companion) return companion(plot, brush);
-    seedLeaves(brush, species, art);
+    if (orchardKinds.includes(species)) return orchard(plot, brush, art);
+    if (berryKinds.includes(species)) return berries(plot, brush, art);
+    if (kitchenKinds.includes(species)) return kitchen(plot, brush, art);
+    if (species === 'sweetcorn') return sweetcorn(plot, brush, art);
+    if (species === 'grape') return grapevine(plot, brush, art);
+    if (species === 'potato') return potatoes(plot, brush, art);
+    if (species !== 'cucumber') seedLeaves(brush, species, art);
     if (roots.includes(species)) return taproot(plot, brush, art);
-    if (greens.includes(species)) return rosette(plot, brush, art);
-    if (species === 'pumpkin') return pumpkin(plot, brush, art);
+    if (greens.includes(species)) {
+        brush.custom(rootSystem(plot));
+        return rosette(plot, brush, art);
+    }
+    if (['pumpkin', 'cucumber', 'watermelon', 'courgette'].includes(species)) return cucurbit(plot, brush, art);
     return bush(plot, brush, art);
 }

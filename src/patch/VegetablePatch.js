@@ -2,20 +2,26 @@ import Landscape from '../Landscape.js';
 import { painting } from '../garden/painting.js';
 import { copyBloom } from '../garden/plants.js';
 import { gardenRandom } from '../garden/planting.js';
-import { finishBeds, paintSoil, shade } from './bed.js';
-import { planPatch, roots } from './layout.js';
+import { dugHole, finishBeds, paintSoil, rowMarker, shade } from './bed.js';
+import { patchDeck, planPatch, roots } from './layout.js';
+import { alliums } from './kitchen.js';
 import { soilLife } from './soilLife.js';
 import { makeCrop } from './crops.js';
 import { sow, water } from './planting.js';
 import { createVisitors } from './visitors.js';
 import { createHarvest } from './harvest.js';
+import { patchArt } from './watercolours.js';
+import { liftPoint, pickingPoints, pickingTarget } from './picking.js';
+import { createPackets } from './packets.js';
 
 export default class VegetablePatch extends Landscape {
+    static seedDeck = patchDeck;
+
     constructor(scene, offsetX, total, options) {
         super(scene, offsetX, options);
         this.plan = planPatch(total, this.seed);
         this.plants = new Map();
-        this.art = name => scene.textures.get(name.startsWith('bloom-') ? name : 'patch-' + name).getSourceImage();
+        this.art = patchArt(scene.textures);
         if (!this.reducedMotion) {
             this.visitors = createVisitors(scene, offsetX, gardenRandom(this.seed ^ 0x729c1741));
         }
@@ -25,13 +31,24 @@ export default class VegetablePatch extends Landscape {
         bed.ctx.translate(0, 668);
         paintSoil(bed.ctx, this.seed);
         bed.texture.refresh();
-        for (const plot of this.plan.plots) this.addPlant(plot);
+        const labels = new Map();
+        for (const row of this.plan.rows) {
+            const layer = this.canvas(92, 100, row.x - 46, 575, -5.75);
+            rowMarker(layer.ctx, row, this.art, this.seed ^ Math.round(row.x * 1031));
+            layer.texture.refresh();
+            labels.set(row, layer.image);
+        }
+        for (const plot of this.plan.plots) this.addPlant(plot, labels.get(plot.row));
         this.updateSoil = soilLife(this);
     }
 
     picture(slot) {
         const { x, y } = this.plan.slots[slot];
         return { x: this.offsetX + x, y };
+    }
+
+    resize(layout) {
+        this.packets?.resize(layout);
     }
 
     canvas(w, h, x, y, depth) {
@@ -43,33 +60,38 @@ export default class VegetablePatch extends Landscape {
         return { image, texture, ctx: texture.context };
     }
 
-    addPlant(plot) {
+    addPlant(plot, label) {
         const { x, y, width, height, species, companion } = plot;
         const crop = makeCrop(plot, this.art);
-        const root = roots.includes(species);
-        const climb = species === 'pea' || species === 'bean';
+        const uprooted = roots.includes(species) || alliums.includes(species);
+        // Every crop in the front row now has an underground portion.
+        // Keep their roots in the earth as the pot plants catch the wind.
+        const root = !!plot.row;
+        const points = pickingPoints(crop, this.art);
         const half = Math.ceil(width * 0.73 + 30);
         const top = Math.ceil(height * (plot.border ? 2 : 1.27) + 20);
         const bottom = root ? 97 : 56;
-        const { image, texture, ctx } = this.canvas(half * 2, top + bottom, x, y, -5 + y / 768);
+        const { image, texture, ctx } = this.canvas(half * 2, top + bottom, x, y, -5 + (plot.depthY ?? y) / 768);
         image.setDisplayOrigin(half * this.paintScale, top * this.paintScale);
         ctx.translate(half, top);
-        const render = (t, picked = false) => {
+        const render = (t, picked) => {
+            if (label?.alpha) label.setAlpha(Math.min(label.alpha, Math.max(0, (0.63 - t) * 4)));
             ctx.clearRect(-half, -top, 2 * half, top + bottom);
             ctx.save();
             ctx.imageSmoothingQuality = t === 1 ? 'high' : 'low';
-            shade(ctx, Math.max(climb ? 116 : 0, width * Math.sqrt(t) * 0.84));
+            shade(ctx, Math.max(plot.support ? 116 : 0, width * Math.sqrt(t) * 0.84));
+            if (picked && uprooted) dugHole(ctx, plot, points[0]);
             crop.paint(ctx, t, picked);
             ctx.restore();
             texture.refresh();
         };
-        if (climb) render(0);
-        const plant = { plot, crop, image, render, t: 0, goal: 0, picked: false,
-            leaf: { x, y: y - height * 0.55 }, flowers: crop.flowers?.map(() => ({})) ?? [] };
+        if (plot.support) render(0);
+        const plant = { plot, crop, image, render, t: 0, goal: 0, points,
+            leaf: { x, y: y - height * 0.55 }, flowers: crop.flowers?.map(() => ({ edible: !companion })) ?? [] };
         this.plants.set(plot, plant);
         // The root, pot and rigid poles stay put. The other canopies respond
         // to the garden's local wind and the movement of a passing finger.
-        if (this.breeze && !root && !climb) {
+        if (this.breeze && !root && !plot.support) {
             this.breeze.hinge(image, { ...plot, kind: companion ? 'flowers' : 'understory', detail: 'fern' });
         }
     }
@@ -100,7 +122,7 @@ export default class VegetablePatch extends Landscape {
         const { plot, sow: planting } = steps[0];
         if (!instant) {
             const x = this.offsetX + plot.x;
-            if (planting) sow(this.scene, flower, x, plot.y, plot.species);
+            if (planting && !plot.woody) sow(this.scene, flower, x, plot.y, plot);
             else water(this.scene, x, plot.y, plot.x < 672);
         }
         steps.forEach(({ plot, t, sow }, i) => {
@@ -116,7 +138,7 @@ export default class VegetablePatch extends Landscape {
                     plant.job = { render: age => {
                         plant.t = age === 1 ? plant.goal :
                             plant.from + (plant.goal - plant.from) * age * age * (3 - 2 * age);
-                        if (plant.picked && plant.t === 1) this.pick(plant);
+                        if (plant.pending && plant.t === 1) this.lift(plant);
                         else plant.render(plant.t);
                         if (age === 1) plant.job = null;
                     } };
@@ -133,10 +155,13 @@ export default class VegetablePatch extends Landscape {
 
     beginHarvest(instant) {
         this.harvest = createHarvest(this.scene, this.offsetX, this.seed, instant);
+        this.packets = createPackets(this);
+        this.remaining = 0;
+        for (const plant of this.plants.values()) this.remaining += plant.points.length;
         this.ending = { tap: (x, y) => this.pickAt(x, y) };
         // Show one example without requiring a child to read the prompt.
         const show = () => {
-            const example = [...this.plants.values()].find(p => p.plot.species === 'carrot' && !p.picked);
+            const example = [...this.plants.values()].find(p => roots.includes(p.plot.species) && !p.picked);
             if (example) this.pick(example);
         };
         if (instant) show();
@@ -152,54 +177,63 @@ export default class VegetablePatch extends Landscape {
 
     pickAt(worldX, y) {
         const x = worldX - this.offsetX;
+        if (this.packets.tap(x, y)) return true;
         if (x < 0 || x > 1344 || y < 0 || y > 768) return false;
-        if (Math.abs(x - 672) <= 130 && y > 302 && y < 516) {
+        const basket = Math.abs(x - 672) <= 130 && y > 302 && y < 516;
+        if (basket && !this.remaining) {
+            // On phones the packets sit in the empty picture tray, outside
+            // the magnified view. Keep close-up picking until review starts.
+            this.scene.explorer?.reset();
+            this.packets.show();
+            return true;
+        }
+        if (basket) {
             this.gather();
             return true;
         }
-        // Young hands often tap the leaves above a carrot, or a different
-        // fruit on the same stem. Accept the whole plant as a picking target.
-        let nearest, best = Infinity;
-        for (const plant of this.plants.values()) {
-            const { plot, crop, picked } = plant;
-            const fruit = crop.harvest;
-            if (picked || !fruit) continue;
-            const dx = x - plot.x, dy = y - plot.y;
-            const distance = Math.min(
-                Math.hypot(dx - fruit.x, dy - fruit.y),
-                Math.hypot(dx, Math.max(0, dy, -plot.height - dy))
-            );
-            if (distance < Math.max(36, plot.width * 0.46) && distance < best) {
-                best = distance;
-                nearest = plant;
-            }
+        const target = pickingTarget(this.plants.values(), x, y);
+        if (!target) {
+            this.packets.hide();
+            return false;
         }
-        if (nearest) {
-            this.example = null;
-            this.pick(nearest);
-            return true;
-        }
-        return false;
+        this.example = null;
+        this.pick(target.plant, target.fruit);
+        this.packets.show(target.fruit);
+        return true;
     }
 
     // One tap on the basket sweeps up the rest, even on a small phone.
     gather() {
         if (this.gathering) return;
         this.gathering = true;
+        this.packets.hide();
         this.example = null;
-        const remaining = [...this.plants.values()].filter(p => p.crop.harvest && !p.picked);
+        const remaining = [...this.plants.values()].filter(p => p.points.length && p.picked?.size !== p.points.length);
         remaining.sort((a, b) => a.plot.y - b.plot.y || a.plot.x - b.plot.x);
         if (this.reducedMotion) remaining.forEach(plant => this.pick(plant));
         else this.queue = { remaining, elapsed: 0 };
     }
 
-    pick(plant) {
-        const { plot, crop, render } = plant;
-        const fruit = crop.harvest;
-        plant.picked = true;
-        if (plant.t < 1) return; // Lift it as soon as the last growth finishes.
-        render(1, true);
-        this.harvest.pick({ ...fruit, x: plot.x + fruit.x, y: plot.y + fruit.y });
+    // Reserve taps during the final growth spurt. A whole truss can be
+    // gathered together with one repaint, even if one fruit is in flight.
+    pick(plant, fruit) {
+        for (const { item } of plant.points) {
+            if ((fruit && item !== fruit) || plant.picked?.has(item)) continue;
+            (plant.picked ??= new Set()).add(item);
+            (plant.pending ??= []).push(item);
+        }
+        if (plant.pending && plant.t === 1) this.lift(plant);
+    }
+
+    lift(plant) {
+        plant.render(1, plant.picked);
+        for (const fruit of plant.pending) this.harvest.pick(liftPoint(plant, fruit), plant.plot, !this.gathering);
+        this.remaining -= plant.pending.length;
+        plant.pending = null;
+        if (!this.remaining) {
+            this.hint = 'Tap the basket to see what grew';
+            this.scene.showHint();
+        }
     }
 
     update(delta, growthDelta = Math.min(125, delta)) {
@@ -210,14 +244,14 @@ export default class VegetablePatch extends Landscape {
             this.queue.elapsed += Math.min(80, delta);
             while (this.queue.elapsed >= 0 && this.queue.remaining.length) {
                 const next = this.queue.remaining.shift();
-                if (!next.picked) this.pick(next);
+                this.pick(next);
                 this.queue.elapsed -= 135;
             }
             if (!this.queue.remaining.length) this.queue = null;
         }
         const flowers = [], foliage = [];
         for (const p of this.plants.values()) {
-            if (p.t < 0.4 || p.picked) continue;
+            if (p.t < 0.4 || p.picked?.size === p.points.length) continue;
             const { plot, image, leaf, crop } = p;
             leaf.x = plot.x + plot.height * 0.55 * image.rotation;
             foliage.push(leaf);
@@ -234,10 +268,11 @@ export default class VegetablePatch extends Landscape {
     }
 
     destroy() {
-        this.ending = this.example = this.queue = this.replay = null;
+        this.ending = this.example = this.queue = this.replay = this.packets = null;
         this.harvest?.destroy();
         this.visitors?.destroy();
         this.plants.clear();
+        this.art = null;
         super.destroy();
         this.textures.length = 0;
     }

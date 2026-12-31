@@ -9,7 +9,7 @@ export const maps = {
         panel: 'reef-panel', load: () => import('./reef/Reef.js')
     },
     patch: {
-        name: 'Veg patch', title: 'You grew a veg patch!', hint: 'Tap the vegetables to pick them',
+        name: 'Veg patch', title: 'You grew a veg patch!', hint: 'Tap fruit, veg or the basket',
         panel: 'patch-panel', load: () => import('./patch/VegetablePatch.js')
     },
     jungle: {

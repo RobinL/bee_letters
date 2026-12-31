@@ -1,5 +1,6 @@
 import { makeBrush } from '../garden/botany.js';
 import { gardenRandom } from '../garden/planting.js';
+import { roomToSet } from './fruit.js';
 
 const progress = (t, start, duration) => Math.max(0, Math.min(1, (t - start) / duration));
 
@@ -13,31 +14,46 @@ function line(ctx, from, to, colour, width) {
 }
 
 // The same pole coordinates locate the joints, twine and climbing stems.
-// Converging bean poles meet just below the tips. Peas get a string net.
-function frame({ range }, bean, width, height) {
+// Runners get a wigwam or a row of poles on a ridge. Peas and cucumbers
+// can find purchase on either a square or diamond net.
+export function frame({ range }, bean, width, height) {
     const lean = width * range(-0.04, 0.04);
+    const ridge = bean && range(0, 1) < 0.48;
     const spread = width * (bean ? range(0.23, 0.26) : range(0.2, 0.226));
     const poles = [-1, 0, 1].map(side => {
         const foot = side * spread;
-        const tip = bean ? lean - foot * 0.086 : lean + foot * range(0.78, 0.96);
+        const tip = bean && !ridge ? lean - foot * 0.086 : lean + foot * range(0.78, 0.96);
         const length = bean ? height : height * range(0.94, 1);
         return u => ({ x: foot + u * (tip - foot), y: -length * u });
     });
     const strings = [];
     if (!bean) {
-        for (let row = 1; row <= 5; row++) {
-            const u = row * 0.18;
+        const square = range(0, 1) < 0.48;
+        const rows = Math.round(height / range(27, 39));
+        const step = 0.91 / rows;
+        for (let row = 1; row <= rows; row++) {
+            const u = row * step;
             for (let i = 0; i < 2; i++) {
                 const a = poles[i](u);
                 const b = poles[i + 1](u);
-                strings.push([a, b, '#937447', 1.5], [a, poles[i + 1](u - 0.18), '#aa865c', 1],
-                    [poles[i](u - 0.18), b, '#aa865c', 1]);
+                const c = poles[i](u - step), d = poles[i + 1](u - step);
+                strings.push([a, b, '#937447', 1.5]);
+                if (square) {
+                    const mid = (p, q) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
+                    strings.push([mid(c, d), mid(a, b), '#886636', 1.4]);
+                } else {
+                    strings.push([a, d, '#aa865c', 1], [c, b, '#aa865c', 1]);
+                }
             }
         }
     }
     function grip(x, y) {
         let nearest;
         for (const [a, b] of strings) {
+            if (Math.abs(a.x - b.x) < 4) {
+                if (Math.abs(x - b.x) < 2 && y >= b.y && y <= a.y) return 0;
+                continue;
+            }
             if (x < a.x || x > b.x) continue;
             const dy = a.y + (x - a.x) / (b.x - a.x) * (b.y - a.y) - y;
             if (Math.abs(dy) < Math.abs(nearest ?? 11)) nearest = dy;
@@ -62,8 +78,17 @@ function frame({ range }, bean, width, height) {
             }
             ctx.restore();
         }
-        if (bean) {
-            const { x, y } = poles[1](0.92);
+        if (!bean) return;
+        if (ridge) {
+            const y = -height * 0.92;
+            const left = poles[0](0.92).x - 15;
+            const right = poles[2](0.92).x + 15;
+            for (const [dy, w, colour] of [[0, 7, '#805437'], [0, 5, '#d1a259'], [-1, 1, '#f7e59c']]) {
+                line(ctx, { x: left, y: y + dy }, { x: right, y: y + dy }, colour, w);
+            }
+        }
+        for (const pole of ridge ? poles : [poles[1]]) {
+            const { x, y } = pole(0.92);
             for (const d of [-3, 0, 3]) {
                 line(ctx, { x: x - 6, y: y + d + 1 }, { x: x + 6, y: y + d - 1 }, '#805437', 3.5);
                 line(ctx, { x: x - 6, y: y + d }, { x: x + 6, y: y + d - 2 }, '#d5b27e', 1.4);
@@ -76,8 +101,8 @@ function frame({ range }, bean, width, height) {
 }
 
 // Each pea leaf ends in a fork. Tips that find the net curl around it.
-function tendril({ custom, range }, tip, side, size, grip) {
-    for (const branch of [-1, 1]) {
+export function tendril({ custom, range }, tip, side, size, grip, fork = true) {
+    for (const branch of fork ? [-1, 1] : [1]) {
         const radius = size * range(0.17, 0.25);
         const reach = size * (branch < 0 ? 0.54 : 0.95);
         const dy = branch === 1 ? grip(tip.x + side * reach, tip.y) : undefined;
@@ -180,10 +205,11 @@ function fruit({ brush, art, species, flowers, pods }, tip, side, size, podLengt
     const angle = range(-0.27, 0.02);
     const stem = bean ? 0.39 : 0.24;
     const offset = (0.5 - stem) * pod.width / pod.height;
+    const x = tip.x + side * podLength * (Math.cos(angle) * offset - Math.sin(angle) * 0.46);
+    const y = tip.y + podLength * (Math.sin(angle) * offset + Math.cos(angle) * 0.46);
+    if (!roomToSet(pods, x, y, 12)) return;
     pods.push({
-        x: tip.x + side * podLength * (Math.cos(angle) * offset - Math.sin(angle) * 0.46),
-        y: tip.y + podLength * (Math.sin(angle) * offset + Math.cos(angle) * 0.46),
-        key, height: podLength, angle, side,
+        x, y, key, height: podLength, angle: side * angle, flipX: side < 0,
         paint(ctx, t) {
             if (t <= close) return;
             const length = progress(t, close, 0.123);
@@ -206,8 +232,10 @@ function spray(crop, { node, side, at, late, middle }) {
     const bean = species === 'bean';
     const count = bean ? pick([3, 4, 4, 5]) : pick([1, 2, 2]);
     const setting = late ? 0 : bean ? pick([1, 1, 2]) : count;
+    // Paired peas splay out beyond the tip of their stalk. Leave space
+    // between those outside pods and the next tree's fan of leaves.
     const reach = Math.min((middle ? range(4, 11) : range(18, 26)) * scale,
-        width * 0.45 - Math.abs(node.x) - 31 * scale);
+        width * (bean ? 0.45 : 0.407) - Math.abs(node.x) - 31 * scale);
     const rise = Math.min((bean ? range(30, 39) : range(14, 24)) * scale,
         height + node.y - 22 * scale);
     const stalk = shoot({ ...node, at }, { x: node.x + side * reach, y: node.y - 5 },
@@ -224,7 +252,7 @@ function spray(crop, { node, side, at, late, middle }) {
     }
 }
 
-export function climber({ species, seed, width, height }, art) {
+export function climber({ species, seed, width, height, pickSide = 0 }, art) {
     const bean = species === 'bean';
     const random = gardenRandom(seed);
     const back = makeBrush(random, art, 0);
@@ -255,28 +283,30 @@ export function climber({ species, seed, width, height }, art) {
             // Leave room above the youngest node for its stalk and leaflets.
             const size = Math.min(mature, (height + node.y) * 0.6);
             leaves(front, bean, node, side, size, j === 0, support.grip);
-            if (j === 2 || j === 4 || j === count - 1) {
+            if (j === 3 || j === 5 || j === count - 1) {
                 const late = j === count - 1;
-                const at = (late ? 0.72 : j === 2 ? 0.478 : 0.568) + range(0, 0.026);
-                trusses.push({ node, side: i - 1 || (j === 4 ? -side : side), at, late, middle: i === 1 });
+                const at = (late ? 0.72 : j === 3 ? 0.478 : 0.568) + range(0, 0.026);
+                trusses.push({ node, side: i - 1 || (j === 5 ? -side : side), at, late, middle: i === 1 });
             }
         }
     });
     const crop = { brush: front, art, species, scale, height, width, flowers, pods };
     for (const truss of trusses) spray(crop, truss);
-    // Choose a pod above the border flowers that faces the same way as
-    // the picking sprite. Its stem lies off-centre in the painted cutout.
-    const selected = pods.filter(p => p.side === 1).sort((a, b) => a.y - b.y)[0];
-    const { x, y, key, angle } = selected;
+    // Favour a high pod on the open side. Record the reflection as well
+    // as the angle so pods on either side lift off exactly where they grew.
+    const rank = pod => pod.y - pickSide * pod.x * 0.6;
+    const picks = [...pods].sort((a, b) => rank(a) - rank(b));
+    const selected = picks[0];
     return {
-        flowers,
-        harvest: { x, y, key, angle, height: selected.height },
-        paint(ctx, t, picked = false) {
+        flowers, harvest: selected, picks,
+        paint(ctx, t, picked) {
             back.paint(ctx, t);
             support.paint(ctx);
             front.paint(ctx, t);
-            for (const pod of pods) if (pod !== selected) pod.paint(ctx, t);
-            if (!picked) selected.paint(ctx, t);
+            for (const pod of pods) {
+                if (pod !== selected && !picked?.has(pod)) pod.paint(ctx, t);
+            }
+            if (!picked?.has(selected)) selected.paint(ctx, t);
         }
     };
 }

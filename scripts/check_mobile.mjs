@@ -5,6 +5,8 @@ import { chromium, devices } from 'playwright';
 import { preview } from 'vite';
 import { pictureTray } from '../src/roundMemory.js';
 import { playLayout } from '../src/playLayout.js';
+import { closeView } from '../src/garden/explore.js';
+import { packetLayout } from '../src/patch/packets.js';
 
 const round = {
     letters: ['s', 'a', 't'], seed: 2028684706, ending: 'orchard',
@@ -17,6 +19,66 @@ function nextMatch() {
     tray.deal(slot);
 }
 while (tray.slots.size > 2) nextMatch();
+
+async function resume(page, state) {
+    if (state) await page.evaluate(saved => {
+        sessionStorage.setItem('bee-letters/round-v1:' + location.pathname, JSON.stringify(saved));
+    }, state);
+    await page.reload();
+    await page.locator('#start.resume').tap();
+    await page.waitForSelector('#play-bar:not([hidden])');
+    await page.waitForSelector('#loading-status', { state: 'hidden' });
+    const layout = playLayout(await page.locator('#board').boundingBox());
+    const canvas = await page.locator('#board canvas').boundingBox();
+    const tap = ({ x, y }) => page.touchscreen.tap(
+        canvas.x + (x - layout.left) / layout.width * canvas.width,
+        canvas.y + y / layout.height * canvas.height);
+    return { layout, canvas, tap };
+}
+
+async function checkPatch(page) {
+    const saved = { ...round, map: 'patch', quick: true, seed: 3, matches: [] };
+    const patch = pictureTray(saved);
+    while (patch.slots.size > 1) {
+        const { slot, key, targets } = patch.slots.values().next().value;
+        saved.matches.push({ slot, key, letter: targets[0], style: 'daisy' });
+        patch.deal(slot);
+    }
+    const { layout, canvas, tap } = await resume(page, saved);
+    const last = patch.slots.values().next().value;
+    await tap(layout.picture(last.slot));
+    await tap(layout.flower(saved.letters.indexOf(last.targets[0])));
+    await page.waitForSelector('#picture:visible');
+    assert.equal(await page.locator('#count').textContent(), '9 / 9');
+
+    // Gather the rest, then ask the basket for a packet while looking
+    // closely. The phone should return to the tray to show the harvest.
+    const basket = { x: layout.left + 672, y: 408 };
+    await tap(basket);
+    await page.waitForFunction(() => document.querySelector('#tip').textContent.includes('what grew'));
+    await page.locator('#look').tap();
+    const view = closeView(canvas.width / canvas.height, 619, 325);
+    await page.touchscreen.tap(
+        canvas.x + canvas.width * (0.5 + (672 - view.x) / view.width),
+        canvas.y + canvas.height * (0.5 + (408 - view.y) / view.height));
+    await page.waitForSelector('#look[aria-pressed="false"]');
+
+    // With motion reduced only the packets in this part of the tray
+    // change on tap. Compare the two actual paintings, without a fixture.
+    const { cards } = packetLayout(layout, 1);
+    assert.equal(cards.length, 3);
+    const centre = cards[0];
+    const packet = () => page.screenshot({ clip: {
+        x: canvas.x + canvas.width * 0.42,
+        y: canvas.y + canvas.height * (centre.y - 82) / layout.height,
+        width: canvas.width * 0.16, height: canvas.height * 164 / layout.height
+    } });
+    const first = await packet();
+    await tap({ x: layout.left + centre.x, y: centre.y });
+    assert.ok(!first.equals(await packet()), 'tapping the packet shows another crop');
+    await page.locator('#back').tap();
+    await page.waitForSelector('#menu:visible');
+}
 
 async function check(page, url) {
     const errors = [];
@@ -47,20 +109,10 @@ async function check(page, url) {
     }
     await page.locator('#clear').tap();
     assert.equal(await page.locator('#start').isDisabled(), true);
-    await page.evaluate(state => {
-        sessionStorage.setItem('bee-letters/round-v1:' + location.pathname, JSON.stringify(state));
-    }, round);
+    await checkPatch(page);
 
-    async function match() {
-        await page.reload();
-        await page.locator('#start.resume').tap();
-        await page.waitForSelector('#play-bar:not([hidden])');
-        const { width, height } = await page.locator('#board').boundingBox();
-        const layout = playLayout({ width, height });
-        const canvas = await page.locator('#board canvas').boundingBox();
-        const tap = ({ x, y }) => page.touchscreen.tap(
-            canvas.x + (x - layout.left) / layout.width * canvas.width,
-            canvas.y + y / layout.height * canvas.height);
+    async function match(state) {
+        const { layout, tap } = await resume(page, state);
         const item = tray.slots.values().next().value;
         await tap(layout.portrait ? layout.picture(item.slot) : item.lawn);
         await tap(layout.flower(round.letters.indexOf(item.targets[0])));
@@ -69,7 +121,7 @@ async function check(page, url) {
             round.matches.length + ' / ' + tray.total);
     }
 
-    await match();
+    await match(round);
     await page.setViewportSize({ width: 667, height: 320 });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await match();
@@ -125,7 +177,7 @@ try {
     });
     page.setDefaultTimeout(45000);
     await check(page, server.resolvedUrls.local[0]);
-    console.log('Phone checks passed for four places, touch, reload, rotation, postcard, replay, pause and garden variants.');
+    console.log('Phone checks passed for four places, harvest, packets, touch, reload, rotation, postcard, replay, pause and garden variants.');
 } finally {
     await browser?.close();
     await server.close();

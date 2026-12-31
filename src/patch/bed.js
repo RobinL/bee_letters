@@ -22,12 +22,79 @@ export function paintSoil(ctx, seed) {
     wash.addColorStop(1, '#3a1d1cba');
     ctx.fillStyle = wash;
     ctx.fillRect(0, 0, 1344, 100);
+    // Successive thin layers of sand and loam follow gentle changes in
+    // the ground. Break up each exposed edge with a few rounded stones.
+    for (const [depth, colour] of [[35, '#f1ad5221'], [66, '#351e191b'], [82, '#d2905721']]) {
+        const phase = random() * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 100);
+        for (let x = 0; x <= 1344; x += 6) {
+            const y = depth + 6 * Math.sin(x / 97 + phase) + 2.4 * Math.sin(x / 24) + random() * 3;
+            ctx.lineTo(x, y);
+        }
+        ctx.lineTo(1344, 100);
+        ctx.fillStyle = colour;
+        ctx.fill();
+    }
+    for (let i = 0; i < 57; i++) {
+        const x = random() * 1344, y = 14 + random() * 81;
+        const w = 2 + random() * 4.5;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(random() - 0.5);
+        ctx.fillStyle = i % 3 ? '#5f3e3094' : '#ae7d57a0';
+        ctx.strokeStyle = '#3b221b86';
+        ctx.lineWidth = 0.88;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, w, w * 0.52, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(-w * 0.22, -w * 0.24, w * 0.52, w * 0.11, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff0aa6c';
+        ctx.fill();
+        ctx.restore();
+    }
     for (let i = 0; i < 1150; i++) {
         const x = random() * 1344, y = random() * 100;
         const r = 0.6 + 4.2 * random() ** 5;
         ctx.fillStyle = i % 3 === 0 ? '#fac89359' : '#371e1c4d';
         ctx.beginPath();
         ctx.ellipse(x, y, r, r * 0.68, random() - 0.5, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.restore();
+}
+
+// Lifting a storage root disturbs a small pocket of earth. Keep the
+// lip and the loose crumbs in the plant's own layer, even at rest.
+export function dugHole(ctx, plot, point) {
+    const random = gardenRandom(plot.seed ^ 0xf7f5de3);
+    const { width, item } = point;
+    const r = Math.min(plot.width * 0.38, width * 0.5);
+    const depth = Math.max(8, item.height / 2 + item.y - 2);
+    ctx.save();
+    ctx.rotate(item.angle);
+    ctx.lineWidth = 1.85;
+    ctx.fillStyle = '#351e1a71';
+    ctx.strokeStyle = '#ebac684d';
+    ctx.beginPath();
+    ctx.moveTo(-r, 3);
+    ctx.bezierCurveTo(-r * 0.86, depth * 0.61, -r * 0.37, depth, 0, depth);
+    ctx.bezierCurveTo(r * 0.5, depth, r * 0.81, depth * 0.57, r, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(0, 3, r, 4, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#43251cbd';
+    ctx.fill();
+    for (let i = 0; i < 11; i++) {
+        const x = (i % 2 ? 1 : -1) * (r + random() * 9);
+        const y = -2 + 12 * random();
+        const radius = 1.1 + 2.4 * random();
+        ctx.beginPath();
+        ctx.ellipse(x, y, radius, radius * 0.75, random(), 0, Math.PI * 2);
+        ctx.fillStyle = i % 3 ? '#65412e' : '#a66b43';
         ctx.fill();
     }
     ctx.restore();
@@ -42,6 +109,28 @@ export function shade(ctx, width, y = 0) {
     shadow.addColorStop(1, '#39221200');
     ctx.fillStyle = shadow;
     ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+}
+
+// Pictorial labels sit behind the crowns until there is enough growth
+// to recognise the crop. Each has a separate small layer, so the picture
+// can fade away with its row without repainting the soil or nearby rows.
+export function rowMarker(ctx, row, art, seed) {
+    const random = gardenRandom(seed);
+    const peg = art('marker');
+    const sample = art(row.cultivar);
+    const width = 47 + 4 * random();
+    const h = width * peg.height / peg.width;
+    const scale = Math.min(width * 0.73 / sample.width, h * 0.337 / sample.height);
+    const w = scale * sample.width, size = scale * sample.height;
+    ctx.save();
+    ctx.translate(46, 89 + random() * 4);
+    shade(ctx, 48, -3);
+    ctx.rotate((random() - 0.5) * 0.38);
+    ctx.drawImage(peg, -width / 2, -h, width, h);
+    ctx.translate(0, -h * 0.791);
+    ctx.rotate((random() - 0.5) * 0.62);
+    ctx.drawImage(sample, -w / 2, -size / 2, w, size);
     ctx.restore();
 }
 
@@ -67,6 +156,7 @@ export function finishBeds(ctx, plots, art, seed) {
     place('lavender', 865, 253, 46);
     if (random() < 0.5) place('barrow', 543, 257, 129);
     else place('hat', 555, 247, 74, -0.13);
-    place('packet', 112, 578, 41, 0.17);
-    place('trowel', 1261, 578, 28, -0.73);
+    const side = random() < 0.5 ? 1 : -1;
+    place('packet', 672 - side * 560, 576, 43, side * 0.17);
+    place('trowel', 672 + side * 535, 580, 29, -side * 0.73);
 }
