@@ -2,7 +2,7 @@ import Landscape from '../Landscape.js';
 import { painting } from '../garden/painting.js';
 import { copyBloom } from '../garden/plants.js';
 import { gardenRandom } from '../garden/planting.js';
-import { finishBeds, paintSoil, rowMarker, shade } from './bed.js';
+import { dugHole, finishBeds, paintSoil, rowMarker, shade } from './bed.js';
 import { patchDeck, planPatch, roots } from './layout.js';
 import { alliums } from './kitchen.js';
 import { soilLife } from './soilLife.js';
@@ -63,7 +63,9 @@ export default class VegetablePatch extends Landscape {
     addPlant(plot, label) {
         const { x, y, width, height, species, companion } = plot;
         const crop = makeCrop(plot, this.art);
-        const root = roots.includes(species) || alliums.includes(species) || species === 'potato';
+        const uprooted = roots.includes(species) || alliums.includes(species);
+        const root = uprooted || species === 'potato';
+        const points = pickingPoints(crop, this.art);
         const half = Math.ceil(width * 0.73 + 30);
         const top = Math.ceil(height * (plot.border ? 2 : 1.27) + 20);
         const bottom = root ? 97 : 56;
@@ -76,13 +78,14 @@ export default class VegetablePatch extends Landscape {
             ctx.save();
             ctx.imageSmoothingQuality = t === 1 ? 'high' : 'low';
             shade(ctx, Math.max(plot.support ? 116 : 0, width * Math.sqrt(t) * 0.84));
+            if (picked && uprooted) dugHole(ctx, plot, points[0]);
             crop.paint(ctx, t, picked);
             ctx.restore();
             texture.refresh();
         };
         if (plot.support) render(0);
-        const plant = { plot, crop, image, render, t: 0, goal: 0, points: pickingPoints(crop, this.art),
-            leaf: { x, y: y - height * 0.55 }, flowers: crop.flowers?.map(() => ({})) ?? [] };
+        const plant = { plot, crop, image, render, t: 0, goal: 0, points,
+            leaf: { x, y: y - height * 0.55 }, flowers: crop.flowers?.map(() => ({ edible: !companion })) ?? [] };
         this.plants.set(plot, plant);
         // The root, pot and rigid poles stay put. The other canopies respond
         // to the garden's local wind and the movement of a passing finger.
@@ -176,6 +179,9 @@ export default class VegetablePatch extends Landscape {
         if (x < 0 || x > 1344 || y < 0 || y > 768) return false;
         const basket = Math.abs(x - 672) <= 130 && y > 302 && y < 516;
         if (basket && !this.remaining) {
+            // On phones the packets sit in the empty picture tray, outside
+            // the magnified view. Keep close-up picking until review starts.
+            this.scene.explorer?.reset();
             this.packets.show();
             return true;
         }

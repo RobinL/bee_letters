@@ -114,7 +114,8 @@ export function createHarvest(scene, offsetX, seed, reducedMotion) {
         const { from, to, crop } = item;
         // Finish the horizontal motion early so roots pulled from the
         // front bed clear the wicker edge before dropping into the trug.
-        const f = ease(clamp(t / 0.88));
+        const rise = item.dug ? 0.16 : 0;
+        const f = ease(clamp((t - rise) / (0.88 - rise)));
         const arc = Math.sin(Math.PI * t);
         const x = (from.x - CENTRE) * (1 - f) + to.x * f + item.spread * arc;
         const lift = Math.min(150, Math.max(0, from.y - 44));
@@ -151,7 +152,8 @@ export function createHarvest(scene, offsetX, seed, reducedMotion) {
         }
         crop.add(fruit);
         air.add(crop);
-        const item = { from, to, crop, age: 0, roll: (packing() - 0.5) * 1.2,
+        const dug = from.y > plot.y || key === 'leek';
+        const item = { from, to, crop, dug, age: 0, roll: (packing() - 0.5) * 1.2,
             spread: single ? 0 : (packing() - 0.5) * 81,
             zoom: single ? Math.max(15, 90 - (from.height + to.height) * 0.5) : 0,
             duration: (single ? 0.87 : 0.59 + packing() * 0.28) + Math.hypot(from.x - CENTRE, from.y - to.y) / 1800 };

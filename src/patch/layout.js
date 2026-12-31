@@ -124,8 +124,12 @@ function borders(add, palette, rows, { choose, range }) {
         drift(x(44), 568, 124, 52, 'nasturtium');
         drift(x(84), 660, 144, 45, choose(palette.herbs));
     }
-    for (const { x, width, count } of rows) {
-        add(flower(), x - width * count * 0.45, 646, 83, range(72, 124), { companion: true });
+    const dill = choose(rows.filter(row => ['broccoli', 'cauliflower', 'cabbage', 'purple', 'lettuce', 'chard'].includes(row.species)));
+    const basil = choose(rows.filter(row => row !== dill));
+    for (const row of rows) {
+        const { x, width, count } = row;
+        const herb = row === dill ? 'dill' : row === basil ? 'basil' : flower();
+        add(herb, x - width * count * 0.45, 646, 83, range(herb === 'dill' ? 104 : 83, 119), { companion: true });
         drift(x, 651, width * count + 18, range(36, 61), choose(palette.herbs));
     }
 }

@@ -13,31 +13,46 @@ function line(ctx, from, to, colour, width) {
 }
 
 // The same pole coordinates locate the joints, twine and climbing stems.
-// Converging bean poles meet just below the tips. Peas get a string net.
+// Runners get a wigwam or a row of poles on a ridge. Peas and cucumbers
+// can find purchase on either a square or diamond net.
 export function frame({ range }, bean, width, height) {
     const lean = width * range(-0.04, 0.04);
+    const ridge = bean && range(0, 1) < 0.48;
     const spread = width * (bean ? range(0.23, 0.26) : range(0.2, 0.226));
     const poles = [-1, 0, 1].map(side => {
         const foot = side * spread;
-        const tip = bean ? lean - foot * 0.086 : lean + foot * range(0.78, 0.96);
+        const tip = bean && !ridge ? lean - foot * 0.086 : lean + foot * range(0.78, 0.96);
         const length = bean ? height : height * range(0.94, 1);
         return u => ({ x: foot + u * (tip - foot), y: -length * u });
     });
     const strings = [];
     if (!bean) {
-        for (let row = 1; row <= 5; row++) {
-            const u = row * 0.18;
+        const square = range(0, 1) < 0.48;
+        const rows = Math.round(height / range(27, 39));
+        const step = 0.91 / rows;
+        for (let row = 1; row <= rows; row++) {
+            const u = row * step;
             for (let i = 0; i < 2; i++) {
                 const a = poles[i](u);
                 const b = poles[i + 1](u);
-                strings.push([a, b, '#937447', 1.5], [a, poles[i + 1](u - 0.18), '#aa865c', 1],
-                    [poles[i](u - 0.18), b, '#aa865c', 1]);
+                const c = poles[i](u - step), d = poles[i + 1](u - step);
+                strings.push([a, b, '#937447', 1.5]);
+                if (square) {
+                    const mid = (p, q) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
+                    strings.push([mid(c, d), mid(a, b), '#886636', 1.4]);
+                } else {
+                    strings.push([a, d, '#aa865c', 1], [c, b, '#aa865c', 1]);
+                }
             }
         }
     }
     function grip(x, y) {
         let nearest;
         for (const [a, b] of strings) {
+            if (Math.abs(a.x - b.x) < 4) {
+                if (Math.abs(x - b.x) < 2 && y >= b.y && y <= a.y) return 0;
+                continue;
+            }
             if (x < a.x || x > b.x) continue;
             const dy = a.y + (x - a.x) / (b.x - a.x) * (b.y - a.y) - y;
             if (Math.abs(dy) < Math.abs(nearest ?? 11)) nearest = dy;
@@ -62,8 +77,17 @@ export function frame({ range }, bean, width, height) {
             }
             ctx.restore();
         }
-        if (bean) {
-            const { x, y } = poles[1](0.92);
+        if (!bean) return;
+        if (ridge) {
+            const y = -height * 0.92;
+            const left = poles[0](0.92).x - 15;
+            const right = poles[2](0.92).x + 15;
+            for (const [dy, w, colour] of [[0, 7, '#805437'], [0, 5, '#d1a259'], [-1, 1, '#f7e59c']]) {
+                line(ctx, { x: left, y: y + dy }, { x: right, y: y + dy }, colour, w);
+            }
+        }
+        for (const pole of ridge ? poles : [poles[1]]) {
+            const { x, y } = pole(0.92);
             for (const d of [-3, 0, 3]) {
                 line(ctx, { x: x - 6, y: y + d + 1 }, { x: x + 6, y: y + d - 1 }, '#805437', 3.5);
                 line(ctx, { x: x - 6, y: y + d }, { x: x + 6, y: y + d - 2 }, '#d5b27e', 1.4);
@@ -255,10 +279,10 @@ export function climber({ species, seed, width, height, pickSide = 0 }, art) {
             // Leave room above the youngest node for its stalk and leaflets.
             const size = Math.min(mature, (height + node.y) * 0.6);
             leaves(front, bean, node, side, size, j === 0, support.grip);
-            if (j === 2 || j === 4 || j === count - 1) {
+            if (j === 3 || j === 5 || j === count - 1) {
                 const late = j === count - 1;
-                const at = (late ? 0.72 : j === 2 ? 0.478 : 0.568) + range(0, 0.026);
-                trusses.push({ node, side: i - 1 || (j === 4 ? -side : side), at, late, middle: i === 1 });
+                const at = (late ? 0.72 : j === 3 ? 0.478 : 0.568) + range(0, 0.026);
+                trusses.push({ node, side: i - 1 || (j === 5 ? -side : side), at, late, middle: i === 1 });
             }
         }
     });

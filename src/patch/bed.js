@@ -22,12 +22,79 @@ export function paintSoil(ctx, seed) {
     wash.addColorStop(1, '#3a1d1cba');
     ctx.fillStyle = wash;
     ctx.fillRect(0, 0, 1344, 100);
+    // Successive thin layers of sand and loam follow gentle changes in
+    // the ground. Break up each exposed edge with a few rounded stones.
+    for (const [depth, colour] of [[35, '#f1ad5221'], [66, '#351e191b'], [82, '#d2905721']]) {
+        const phase = random() * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 100);
+        for (let x = 0; x <= 1344; x += 6) {
+            const y = depth + 6 * Math.sin(x / 97 + phase) + 2.4 * Math.sin(x / 24) + random() * 3;
+            ctx.lineTo(x, y);
+        }
+        ctx.lineTo(1344, 100);
+        ctx.fillStyle = colour;
+        ctx.fill();
+    }
+    for (let i = 0; i < 57; i++) {
+        const x = random() * 1344, y = 14 + random() * 81;
+        const w = 2 + random() * 4.5;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(random() - 0.5);
+        ctx.fillStyle = i % 3 ? '#5f3e3094' : '#ae7d57a0';
+        ctx.strokeStyle = '#3b221b86';
+        ctx.lineWidth = 0.88;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, w, w * 0.52, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(-w * 0.22, -w * 0.24, w * 0.52, w * 0.11, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff0aa6c';
+        ctx.fill();
+        ctx.restore();
+    }
     for (let i = 0; i < 1150; i++) {
         const x = random() * 1344, y = random() * 100;
         const r = 0.6 + 4.2 * random() ** 5;
         ctx.fillStyle = i % 3 === 0 ? '#fac89359' : '#371e1c4d';
         ctx.beginPath();
         ctx.ellipse(x, y, r, r * 0.68, random() - 0.5, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.restore();
+}
+
+// Lifting a storage root disturbs a small pocket of earth. Keep the
+// lip and the loose crumbs in the plant's own layer, even at rest.
+export function dugHole(ctx, plot, point) {
+    const random = gardenRandom(plot.seed ^ 0xf7f5de3);
+    const { width, item } = point;
+    const r = Math.min(plot.width * 0.38, width * 0.5);
+    const depth = Math.max(8, item.height / 2 + item.y - 2);
+    ctx.save();
+    ctx.rotate(item.angle);
+    ctx.lineWidth = 1.85;
+    ctx.fillStyle = '#351e1a71';
+    ctx.strokeStyle = '#ebac684d';
+    ctx.beginPath();
+    ctx.moveTo(-r, 3);
+    ctx.bezierCurveTo(-r * 0.86, depth * 0.61, -r * 0.37, depth, 0, depth);
+    ctx.bezierCurveTo(r * 0.5, depth, r * 0.81, depth * 0.57, r, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(0, 3, r, 4, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#43251cbd';
+    ctx.fill();
+    for (let i = 0; i < 11; i++) {
+        const x = (i % 2 ? 1 : -1) * (r + random() * 9);
+        const y = -2 + 12 * random();
+        const radius = 1.1 + 2.4 * random();
+        ctx.beginPath();
+        ctx.ellipse(x, y, radius, radius * 0.75, random(), 0, Math.PI * 2);
+        ctx.fillStyle = i % 3 ? '#65412e' : '#a66b43';
         ctx.fill();
     }
     ctx.restore();

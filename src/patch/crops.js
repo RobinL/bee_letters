@@ -11,6 +11,7 @@ import { sweetcorn } from './sweetcorn.js';
 import { cucurbit } from './cucurbits.js';
 import { grapevine } from './grapes.js';
 import { potatoes } from './potatoes.js';
+import { herb } from './herbs.js';
 
 // A radicle first, then the fine lateral roots. In the front bed we can
 // see below ground, including before the storage root starts thickening.
@@ -185,6 +186,7 @@ export function makeCrop(plot, art) {
     if (species === 'pea' || species === 'bean') return climber(plot, art);
     const brush = makeBrush(gardenRandom(plot.seed), art, 0);
     if (plot.border) return border(plot, brush);
+    if (species === 'dill' || species === 'basil') return herb(plot, brush);
     if (plot.companion) return companion(plot, brush);
     if (orchardKinds.includes(species)) return orchard(plot, brush, art);
     if (berryKinds.includes(species)) return berries(plot, brush, art);
