@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { swimmer } from './fish.js';
+import { makeRig, swimmer } from './fish.js';
 import { grid } from './grid.js';
 
 test('a mirrored skin shares its bending edge and clips only cells entirely beyond the camera', () => {
@@ -33,6 +33,8 @@ function fish(still = false) {
             width: 88, height: 46, visible: true,
             willRender() { return this.visible && this.alpha > 0; },
             setDepth(d) { this.depth = d; return this; },
+            texture: { key: 'painting-wrasse' },
+            setTexture(key) { this.texture.key = key; return this; },
             setVisible(v) { this.visible = v; return this; },
             setAlpha(a) { this.alpha = a; return this; },
             setScale(x, y) { this.scaleX = x; this.scaleY = y; return this; },
@@ -44,7 +46,7 @@ function fish(still = false) {
         images.push(sprite);
         return sprite;
     }
-    const rig = { species: 'wrasse', width: 86, height: 44, still };
+    const rig = { species: 'wrasse', width: 86, height: 44, still, turnX: 1, turnY: 1, key: 'reef-rig-wrasse' };
     const bounds = {};
     const pose = swimmer({ add: { image } }, rig, 240, -3, bounds);
     function seen(left) {
@@ -76,5 +78,54 @@ test('both blended turning poses are culled, including the transition back to a 
         assert.equal(seen(1020), 2);
         pose(800, 120, 48, turn, 0, 1, 0);
         assert.equal(seen(1020), 0);
+    }
+});
+
+test('turn preparation can pause, then publish eight padded views in one compact texture', t => {
+    const previous = globalThis.document;
+    t.after(() => {
+        if (previous) globalThis.document = previous;
+        else delete globalThis.document;
+    });
+    const frames = [], copies = [];
+    const data = (width, height) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) });
+    const pen = {
+        drawImage() {}, createImageData: data,
+        getImageData(x, y, w, h) {
+            const image = data(w, h);
+            image.data.fill(255);
+            return image;
+        },
+        putImageData(src, dx, dy, x, y, w, h) {
+            copies.push([x + dx, y + dy, w, h]);
+            const middle = src.width * Math.floor(y + h / 2);
+            assert.equal(src.data[4 * (middle + x) + 3], 0);
+            assert.equal(src.data[4 * (middle + x + w - 1) + 3], 0);
+            assert.equal(src.data[4 * (middle + x + w / 2) + 3], 255);
+        }
+    };
+    globalThis.document = { createElement: () => ({ getContext: () => pen }) };
+    const textures = {
+        get: () => ({ getSourceImage: () => ({ width: 400, height: 200 }) }),
+        addImage(key, sheet) {
+            assert.equal(copies.length, 8);
+            assert.ok(sheet.width * sheet.height < 88 * 45 * 8 * 1.1);
+            return { add(name, i, ...bounds) { frames.push(bounds); } };
+        }
+    };
+    const scene = { sys: { game: { renderer: {} } }, textures };
+    assert.equal(makeRig(scene, 'wrasse', true).prepare, undefined);
+    const rig = makeRig(scene, 'wrasse');
+    rig.prepare(-1);
+    assert.equal(rig.key, undefined);
+    assert.equal(frames.length, 0);
+    rig.prepare();
+    assert.equal(rig.prepare, null);
+    assert.equal(rig.key, 'reef-rig-wrasse');
+    assert.deepEqual(frames, copies);
+    assert.ok(rig.turnX < 0.8 && rig.turnY < 0.8);
+    for (let i = 0; i < 8; i += 2) {
+        assert.equal(frames[i][0], 0);
+        assert.equal(frames[i + 1][0], frames[i][2]);
     }
 });

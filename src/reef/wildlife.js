@@ -240,6 +240,12 @@ export function createWildlife(scene, offsetX, seed, reducedMotion, plan, invert
         const wake = shoals.update(delta, pointer, guest);
         for (const swim of residents) swim(dt, wake, pointer);
         drawBackground();
+        // Share one preparation slot across the whole reef.
+        for (const rig of rigs.values()) {
+            if (!rig.prepare) continue;
+            rig.prepare(performance.now() + 1);
+            break;
+        }
     }
 
     function present(drift) {

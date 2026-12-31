@@ -140,8 +140,9 @@ function cull(image, skin) {
 function sample(out, index, source, x, y) {
     const { width, data } = source;
     if (x < 0 || x >= width - 1) return;
-    const t = x - Math.floor(x);
-    const left = 4 * (Math.floor(x) + y * width);
+    const pixel = Math.floor(x);
+    const t = x - pixel;
+    const left = 4 * (pixel + y * width);
     for (let k = 0; k < 4; k++) {
         out[index + k] = data[left + k] * (1 - t) + data[left + k + 4] * t;
     }
@@ -157,9 +158,9 @@ function turns(species, source, frame) {
     const views = Array.from({ length: turnFrames }, (_, i) => {
         const cos = headingAt(i);
         const sin = Math.sqrt(1 - cos * cos);
-        return { write: frame('turn' + i), cos, sin, curve: 0.31 * sin ** 4 };
+        return { tile: frame('turn' + i), cos, sin, curve: 0.31 * sin ** 4 };
     });
-    for (let y = 0; y < height; y++) {
+    return function row(y) {
         const painted = x => data[(y * width + x) * 4 + 3] >= 96;
         let x = 0;
         const v = 2 * y / height - 1;
@@ -175,18 +176,23 @@ function turns(species, source, frame) {
                 if (b - a < 1) return;
                 const size = b - a;
                 const centre = (a + b - 1) * 0.5;
-                for (const { write, cos, sin, curve } of views) {
-                    const diameter = Math.hypot(size * cos, thick * sin) * (far ? 1 - cos * 0.82 : 1);
+                for (const { tile, cos, sin, curve } of views) {
+                    const across = size * cos, side = thick * sin;
+                    const diameter = Math.sqrt(across * across + side * side) * (far ? 1 - cos * 0.82 : 1);
+                    if (!diameter) continue;
                     const shift = far ? width * 0.32 : centre - width / 2;
                     const middle = width / 2 + shift * cos + flank * (1 - cos) * width;
-                    for (let j = Math.ceil(middle - diameter / 2); j <= middle + diameter / 2; j++) {
-                        if (j < 0 || j >= width) continue;
+                    const start = Math.max(0, Math.ceil(middle - diameter / 2));
+                    const end = Math.min(width - 1, Math.floor(middle + diameter / 2));
+                    if (start > end) continue;
+                    tile.trim = Math.min(tile.trim, start, width - 1 - end);
+                    for (let j = start; j <= end; j++) {
                         const u = 2 * (j - middle) / diameter;
                         const cheek = Math.sqrt(Math.max(0, 1 - u * u));
-                        const phi = (cos * size * u + thick * sin * cheek) / diameter;
+                        const phi = (across * u + side * cheek) / diameter;
                         const curved = phi - (1 - phi * phi) * curve;
                         const projected = flat * (far ? -u : u) + (1 - flat) * curved;
-                        write(j, y, centre + Math.max(0, size - 2.8) * projected / 2, y);
+                        tile.write(j, y, centre + Math.max(0, size - 2.8) * projected / 2, y);
                     }
                 }
             }
@@ -194,26 +200,107 @@ function turns(species, source, frame) {
             // Keep the shell rigid. The near flipper sweeps left as its
             // counterpart emerges beyond the other side of the head.
             const thick = depth * width * clamp(length / (width * 0.59));
-            if (turtle && y > height * 0.57 && length < width * 0.35) {
-                const centre = (left + x) / (2 * width);
-                if (centre > 0.36 && centre < 0.77) {
+            if (turtle && y > height * 0.56) {
+                // At finer resolutions little streaks of pigment bridge
+                // the shell and each limb. Split at the shoulder and hip.
+                if (left < width * 0.34 && (x > width * 0.2 || v > 0.24)) {
+                    section(left, Math.min(x, width * 0.345), 0, -0.29, 1);
+                }
+                if (left < width * 0.77 && x > width * 0.36) {
                     const spread = 0.136 + v * 0.16;
-                    section(left, x, length * 0.95, -spread, 1);
-                    section(left, x, length * 0.92, spread, 1, true);
-                } else if (centre < 0.36) {
-                    section(left, x, 0, -0.29, 1);
+                    const joint = y < height * 0.64 ? Math.max(left, width * 0.51) : left;
+                    const tip = Math.min(x, width * 0.74);
+                    section(joint, tip, (tip - joint) * 0.95, -spread, 1);
+                    section(joint, tip, (tip - joint) * 0.92, spread, 1, true);
                 }
             } else if (turtle && x > width * 0.74 && v < -0.16) {
                 const neck = width * 0.738;
                 section(left, neck, thick, 0, 1);
                 section(Math.max(left, neck - 3), x, (x - neck) * 1.04);
-            } else if (species === 'manta' && v < 0.09) {
-                const wing = clamp((0.09 - v) / 0.29);
+            } else if (species === 'manta' && v < 0.073) {
+                // Join the wings before bending the body under them.
+                const wing = clamp((0.073 - v) / 0.111);
                 const pos = (left + x) / (2 * width) - 0.5;
                 section(left, x, thick * (1 - wing) + length * wing, pos * wing, wing);
+            } else if (species === 'manta') {
+                // Preserve the mouth between the two rolled cephalic fins.
+                const jaw = clamp((v - 0.16) / 0.18);
+                const chin = Math.min(x, width * (1 - 0.20 * jaw));
+                if (left < width * 0.7) {
+                    const span = clamp((chin - left) / (width * 0.71));
+                    section(left, chin, depth * width * span, 0, 0.21 * jaw);
+                }
+                if (x > width * 0.89 && v > 0.17) {
+                    const lobe = Math.max(left, width * 0.895);
+                    section(lobe, x, x - lobe, 0.247, 1);
+                    section(lobe, x, x - lobe, -0.247, 1, true);
+                }
             } else section(left, x, thick, 0, turtle ? 1 : 0);
         }
-    }
+    };
+}
+
+// Work in short bands while the new arrivals swim in profile. A turn
+// that begins earlier can finish its species' atlas immediately. Only
+// the completed, tightly packed painting ever reaches the GPU.
+function prepareTurns(scene, rig, source) {
+    const { species, width, height } = rig;
+    const large = visitors.has(species);
+    const pixels = large ? (scene.displayDensity > 1.1 ? 224 : 198) : residents.has(species) ? 164 : 118;
+    const lines = Math.round(source.height * pixels / source.width);
+    const brush = document.createElement('canvas');
+    brush.width = pixels;
+    brush.height = lines;
+    const pen = brush.getContext('2d', { willReadFrequently: true });
+    pen.imageSmoothingQuality = 'high';
+    pen.drawImage(source, 0, 0, pixels, lines);
+    const painting = pen.getImageData(0, 0, pixels, lines);
+    const w = pixels + 2, h = lines + 2;
+    const atlas = pen.createImageData(w, h * turnFrames);
+    const tiles = [];
+    const paint = turns(species, painting, name => {
+        const top = tiles.length * h;
+        const base = 1 + (top + 1) * w;
+        const tile = { name, top, trim: Math.floor(pixels / 2), write(x, y, u, v) {
+            sample(atlas.data, 4 * (base + y * w + x), painting, u, v);
+        } };
+        tiles.push(tile);
+        return tile;
+    });
+    let row = 0;
+    return function prepare(deadline) {
+        do {
+            const stop = Math.min(lines, row + 4);
+            while (row < stop) paint(row++);
+            if (row === lines) break;
+        } while (!deadline || performance.now() < deadline);
+        if (row < lines) return false;
+        // Pair the broadest view with the narrowest, trimming equal
+        // margins on both sides to preserve the centre of rotation.
+        const rows = turnFrames / 2;
+        const frames = [];
+        let span = 0;
+        for (let i = 0; i < rows; i++) {
+            let left = 0;
+            for (const tile of [tiles[i], tiles[turnFrames - 1 - i]]) {
+                const size = w - 2 * tile.trim;
+                frames.push({ tile, left, top: i * h, size });
+                left += size;
+            }
+            span = Math.max(span, left);
+        }
+        brush.width = span;
+        brush.height = h * rows;
+        for (const { tile, left, top, size } of frames) {
+            pen.putImageData(atlas, left - tile.trim, top - tile.top, tile.trim, tile.top, size, h);
+        }
+        rig.key = 'reef-rig-' + species;
+        rig.turnX = width / pixels;
+        rig.turnY = height / lines;
+        const texture = scene.textures.addImage(rig.key, brush);
+        for (const { tile, left, top, size } of frames) texture.add(tile.name, 0, left, top, size, h);
+        return true;
+    };
 }
 
 export function makeRig(scene, species, still = false) {
@@ -226,49 +313,29 @@ export function makeRig(scene, species, still = false) {
     // Give the entire school one small, area-filtered image. Zoom rebinds
     // the original texture without changing geometry or allocating canvases.
     const rig = { species, width, height, still, mesh, details: [] };
-    if (still && (!mesh || large)) return rig;
-    const small = document.createElement('canvas');
-    small.width = width;
-    small.height = height;
-    const brush = small.getContext('2d', { willReadFrequently: true });
-    brush.imageSmoothingQuality = 'high';
-    brush.drawImage(source, 0, 0, width, height);
     if (mesh && !large) {
+        const small = document.createElement('canvas');
+        small.width = width;
+        small.height = height;
+        const brush = small.getContext('2d', { willReadFrequently: true });
+        brush.imageSmoothingQuality = 'high';
+        brush.drawImage(source, 0, 0, width, height);
         rig.thumbnail = 'reef-small-' + species;
         scene.textures.addImage(rig.thumbnail, small);
     }
-    if (still) return rig;
-
-    // Build the whole sprite sheet in CPU memory first. Registering the
-    // texture only after drawing avoids a blank upload and GPU readback
-    // on the frame a new animal arrives.
-    const painting = brush.getImageData(0, 0, width, height);
-    const w = width + 2, h = height + 2;
-    const key = 'reef-rig-' + species;
-    const frames = [];
-    const sheet = document.createElement('canvas');
-    sheet.width = w * 4;
-    sheet.height = h * turnFrames / 4;
-    const ctx = sheet.getContext('2d');
-    const atlas = ctx.createImageData(sheet.width, sheet.height);
-    function frame(name) {
-        const left = frames.length % 4 * w;
-        const top = Math.floor(frames.length / 4) * h;
-        frames.push({ name, left, top });
-        const base = left + 1 + (top + 1) * atlas.width;
-        return (x, y, u, v) => sample(atlas.data, 4 * (base + y * atlas.width + x), painting, u, v);
+    if (!still) {
+        rig.draw = mesh ? webglSkin(rig) : canvasSkin(rig, source);
+        let paint;
+        rig.prepare = deadline => {
+            paint ??= prepareTurns(scene, rig, source);
+            if (paint(deadline)) rig.prepare = null;
+        };
     }
-    turns(species, painting, frame);
-    ctx.putImageData(atlas, 0, 0);
-    const texture = scene.textures.addImage(key, sheet);
-    for (const { name, left, top } of frames) texture.add(name, 0, left, top, w, h);
-    rig.key = key;
-    rig.draw = mesh ? webglSkin(rig) : canvasSkin(rig, source);
     return rig;
 }
 
 export function swimmer(scene, rig, offset, z, bounds) {
-    const { key, species, width, height, mesh } = rig;
+    const { species, width, height, mesh } = rig;
     const image = scene.add.image(0, 0, artKey(species)).setDepth(z);
     cull(image, rig.still ? null : rig);
     if (rig.thumbnail) rig.details.push(close => {
@@ -284,8 +351,8 @@ export function swimmer(scene, rig, offset, z, bounds) {
     }
     if (mesh) image.renderWebGL = rig.draw;
     else image.renderCanvas = rig.draw;
-    const first = scene.add.image(0, 0, key, 'turn0').setDepth(z);
-    const second = scene.add.image(0, 0, key, 'turn0').setDepth(z);
+    const first = scene.add.image(0, 0, artKey(species)).setDepth(z);
+    const second = scene.add.image(0, 0, artKey(species)).setDepth(z);
     cull(first);
     cull(second);
     const breadth = bodyDepth(species);
@@ -317,8 +384,11 @@ export function swimmer(scene, rig, offset, z, bounds) {
             image.setVisible(value > 0);
             if (!value) return;
             if (image.depth !== depth) image.setDepth(depth);
-            image.setFrame(name).setPosition(offset + x, y).setRotation(angle)
-                .setScale(sx / projected, sy).setAlpha(value);
+            rig.prepare?.();
+            if (image.texture.key === rig.key) image.setFrame(name);
+            else image.setTexture(rig.key, name);
+            image.setPosition(offset + x, y).setRotation(angle)
+                .setScale(sx * rig.turnX / projected, sy * rig.turnY).setAlpha(value);
         }
         image.setVisible(!step && base > 0);
         if (image.visible) {
