@@ -235,7 +235,7 @@ function spray(crop, { node, side, at, late, middle }) {
     // Paired peas splay out beyond the tip of their stalk. Leave space
     // between those outside pods and the next tree's fan of leaves.
     const reach = Math.min((middle ? range(4, 11) : range(18, 26)) * scale,
-        width * (bean ? 0.45 : 0.407) - Math.abs(node.x) - 31 * scale);
+        Math.min(width * (bean ? 0.45 : 0.407), bean ? 94 : 77) - Math.abs(node.x) - 31 * scale);
     const rise = Math.min((bean ? range(30, 39) : range(14, 24)) * scale,
         height + node.y - 22 * scale);
     const stalk = shoot({ ...node, at }, { x: node.x + side * reach, y: node.y - 5 },

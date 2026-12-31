@@ -82,7 +82,8 @@ export function bush({ species, cultivar = species, height, width, pickSide = 0 
         const dx = sign * width * range(0.16, 0.27) * (i === 6 ? 0.55 : 1);
         // Train the lowest fruiting branches upwards so even their
         // heaviest fruit hangs clear of the companion flowers.
-        const rise = i === 1 ? 0.086 : i === 2 ? 0.042 : 0;
+        const lift = tomato && height < 120 ? 0.076 : 0;
+        const rise = i === 1 ? 0.086 + lift : i === 2 ? 0.042 + lift / 2 : 0;
         const tip = { x: node.x + dx, y: node.y - height * (range(0.11, 0.17) + rise) };
         const branch = shoot(node, { x: tip.x - dx * 0.1, y: node.y - 1 }, tip, 2.5, 0.102);
         for (let j = 0; j < 3; j++) {
