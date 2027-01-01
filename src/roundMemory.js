@@ -60,10 +60,10 @@ export function decodeRound(text) {
 
 // Scope this to the current tab and installation. Private browsing can
 // deny storage entirely. In that case a round still plays normally.
-export function roundMemory(round) {
+export function roundMemory(round, decode = decodeRound) {
     try {
         const key = 'bee-letters/round-v1:' + location.pathname;
-        if (round === undefined) return decodeRound(sessionStorage.getItem(key));
+        if (round === undefined) return decode(sessionStorage.getItem(key));
         if (round === null) sessionStorage.removeItem(key);
         else sessionStorage.setItem(key, JSON.stringify(round));
     } catch {

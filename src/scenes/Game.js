@@ -3,7 +3,6 @@ import { BEE_FLIGHT_DURATION, ORBIT_PERIOD, VOICE_DEFAULT_VOLUME } from '../conf
 import { pictureTray, roundMemory } from '../roundMemory.js';
 import { normalView, surface, watchSize } from '../display.js';
 import { SIDEBAR, playLayout } from '../playLayout.js';
-import { createVoice } from '../voice.js';
 import { maps } from '../maps.js';
 import { spreadOrbit } from '../orbit.js';
 import { gardenDeck } from '../garden/places.js';
@@ -77,11 +76,12 @@ export default class Game extends Phaser.Scene {
         controls.hidden = false;
         again.hidden = look.hidden = true;
         this.explorer = null;
-        this.sidebarWidth = SIDEBAR;
-        const { map, background, quick, Landscape } = this.registry.get('settings');
+        const { map, background, quick, Landscape, maths, voice } = this.registry.get('settings');
+        this.maths = maths;
+        this.sidebarWidth = maths ? 0 : SIDEBAR;
         this.map = map;
         this.place = maps[map];
-        this.voice = createVoice(this, VOICE_DEFAULT_VOLUME);
+        this.voice = voice?.createVoice(this, VOICE_DEFAULT_VOLUME);
         // A half-finished garden keeps its place in the four-ending rotation.
         if (map === 'garden') {
             this.nextEnding ??= endingDeck(Math.random, saved?.ending);
@@ -100,9 +100,13 @@ export default class Game extends Phaser.Scene {
             ending: map === 'garden' ? this.ending : undefined,
             opening: chooseOpeningBlooms().map(s => s.name), matches: []
         };
-        this.tray = pictureTray(this.round);
+        this.tray = maths ? { total: maths.total } : pictureTray(this.round);
+        // Reserve the keypad before measuring the visible planting area.
+        if (maths) this.questions = maths.attach(this, maths);
+        this.boardLayout = maths ? () => ({ width: GARDEN_WIDTH, height: GARDEN_HEIGHT,
+            left: SIDEBAR, portrait: false, garlandY: GARDEN_HEIGHT }) : playLayout;
         const box = { width: board.clientWidth, height: board.clientHeight };
-        const { width, height } = playLayout(box);
+        const { width, height } = this.boardLayout(box);
         const size = surface(width, height, box);
         this.displayDensity = size.density;
         this.detail = detailCache(this);
@@ -113,21 +117,25 @@ export default class Game extends Phaser.Scene {
             seed: this.round.seed, ending: this.round.ending, background, paintScale: size.paintScale,
             frontTarget: this.round.frontTarget
         });
-        prepareHalos(this.textures);
-        this.paper = this.add.image(0, 0, 'flower_bg').setOrigin(0).setDepth(-1);
-        this.seam = this.add.rectangle(0, 0, 4, 4, 0x92763c, 0.67).setDepth(-0.9).setOrigin(0);
-        this.halo = this.add.image(0, 0, 'outline').setVisible(false).setDepth(-0.7);
-        this.createFlowers();
-        this.createCaption();
+        if (maths) {
+            this.flowers = [];
+        } else {
+            prepareHalos(this.textures);
+            this.paper = this.add.image(0, 0, 'flower_bg').setOrigin(0).setDepth(-1);
+            this.seam = this.add.rectangle(0, 0, 4, 4, 0x92763c, 0.67).setDepth(-0.9).setOrigin(0);
+            this.halo = this.add.image(0, 0, 'outline').setVisible(false).setDepth(-0.7);
+            this.createFlowers();
+            this.createCaption();
+        }
         this.garland = garland(this, this.tray.total, this.garden.seed, this.garden.paintScale);
         if (saved) this.restorePlants();
         else roundMemory(null);
-        this.resetInput = attachPictureInput(this);
+        this.resetInput = maths ? () => {} : attachPictureInput(this);
         this.explorer = explore(this, look,
             () => this.resizeBoard({ width: board.clientWidth, height: board.clientHeight }),
             () => this.gameComplete && !this.leaving);
         watchSize(this, board, bounds => this.resizeBoard(bounds));
-        for (const picture of this.tray.slots.values()) this.spawnItem(picture);
+        if (!maths) for (const picture of this.tray.slots.values()) this.spawnItem(picture);
         this.setupControls();
         attachPostcard(this, picture);
         this.showHint();
@@ -137,12 +145,12 @@ export default class Game extends Phaser.Scene {
 
     resizeBoard(box) {
         this.resetInput();
-        const layout = playLayout(box);
+        const layout = this.boardLayout(box);
         const { width, height, left, portrait, diameter } = layout;
         const size = surface(width, height, box);
         const sharper = this.displayDensity > 1.1;
         normalView(this, size, width, height, left);
-        if (sharper !== (this.displayDensity > 1.1)) {
+        if (!this.maths && sharper !== (this.displayDensity > 1.1)) {
             const resolution = this.displayDensity > 1.1 ? 2 : 1;
             // Phaser's Canvas renderer reads the texture source. setResolution
             // alone only updates the text style used by the WebGL renderer.
@@ -157,6 +165,7 @@ export default class Game extends Phaser.Scene {
         this.explorer.resize();
         this.layout = { ...layout, fit: size.fit };
         this.garden.resize?.(this.layout);
+        if (this.maths) return this.showHint();
         this.paper.setTexture(!portrait && this.place.panel ? this.place.panel : 'flower_bg');
         if (portrait) {
             this.paper.setPosition(left, GARDEN_HEIGHT).setDisplaySize(width, height - GARDEN_HEIGHT);
@@ -189,7 +198,7 @@ export default class Game extends Phaser.Scene {
         this.round.matches.forEach((match, i) => {
             const style = styleByName(match.style);
             const upcoming = arrangePetals(style, petalRandom(this.round.seed, i));
-            const bloom = this.garden.souvenir?.(this.activeLetters.indexOf(match.letter))
+            const bloom = this.garden.souvenir?.(this.maths ? i % 3 : this.activeLetters.indexOf(match.letter))
                 ?? copyBloom(this.textures, { style, upcoming });
             if (this.garden.restoreMatch) this.garden.restoreMatch(bloom, match);
             else this.garden.growBorder(bloom);
@@ -242,6 +251,7 @@ export default class Game extends Phaser.Scene {
         const instruction = this.map === 'reef' ? 'Tap the matching shell' : 'Tap the matching flower';
         const zoom = this.explorer?.zoomed;
         const message = zoom ? 'Drag to explore · Done to return' :
+            this.maths && !this.gameComplete ? 'Solve each problem to grow your ' + this.place.name.toLowerCase() :
             this.keyboardPlaying && !this.gameComplete ? '← → pictures · ↑ ↓ sounds · Enter to match' :
             this.gameComplete ? action :
             this.selected ? instruction :
@@ -260,6 +270,7 @@ export default class Game extends Phaser.Scene {
             if (platform.group.active) platform.group.setVisible(!zoom);
         }
         picture.hidden = !this.gameComplete || this.waitingForEnding;
+        if (this.maths) return this.questions.display(zoom, action);
         if (!layout) return;
         const centre = SIDEBAR + GARDEN_WIDTH / 2;
         const middle = garden.awardY ?? GARDEN_HEIGHT + (layout.garlandY - GARDEN_HEIGHT) * 0.45;
@@ -384,15 +395,35 @@ export default class Game extends Phaser.Scene {
         const next = this.tray.deal(item.slot);
         if (next) this.spawnItem(next);
         roundMemory(this.items.length ? this.round : null);
-        if (!this.items.length) {
-            this.gameComplete = true;
-            this.waitingForEnding = !!this.garden.growing.length;
-            this.finishedWith = this.round.ending;
-            if (this.map === 'garden') this.ending = null;
-            if (this.round.quick) this.previousWords = this.round.matches.map(m => m.key.slice(m.key.indexOf('_') + 1));
-            this.showCompletionMessage();
-        }
+        if (!this.items.length) this.completeRound();
         this.showHint();
+    }
+
+    solveProblem() {
+        // Send the same petal or pearl from the equation to the next
+        // planting site. No phonics sprites or sound packs are needed.
+        const { matches, seed } = this.round;
+        const i = matches.length;
+        const random = petalRandom(seed, i);
+        const style = BLOOM_STYLES[Math.floor(random() * BLOOM_STYLES.length)];
+        const reward = { x: SIDEBAR + GARDEN_WIDTH / 2, y: GARDEN_HEIGHT / 2, radius: 0,
+            bloom: { style, upcoming: arrangePetals(style, petalRandom(seed, i)) } };
+        const match = { slot: i % 5, style: style.name };
+        const bloom = this.garden.grow(reward, match);
+        this.garland.append(this.garden.souvenir?.(i % 3) ?? bloom);
+        matches.push(match);
+        if (matches.length === this.tray.total) this.completeRound();
+        roundMemory(this.gameComplete ? null : this.round);
+        this.showHint();
+    }
+
+    completeRound() {
+        this.gameComplete = true;
+        this.waitingForEnding = !!this.garden.growing.length;
+        this.finishedWith = this.round.ending;
+        if (this.map === 'garden') this.ending = null;
+        if (this.round.quick) this.previousWords = this.round.matches.map(m => m.key.slice(m.key.indexOf('_') + 1));
+        this.showCompletionMessage();
     }
 
     onWrongMatch(sprite, flower, item) {
@@ -472,7 +503,8 @@ export default class Game extends Phaser.Scene {
     cleanupScene() {
         controls.hidden = true;
         document.getElementById('back').onclick = again.onclick = leave.onclose = null;
-        this.voice.stop();
+        if (this.maths) this.questions.destroy();
+        else this.voice.stop();
         this.voice = null;
         this.garden.destroy();
         this.activeOrbiters = [];

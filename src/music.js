@@ -39,7 +39,7 @@ function playMusic() {
 
 export function startMusic() {
     if (!song.src) {
-        song.src = 'assets/music/music.mp3';
+        song.src = document.body.classList.contains('maths') ? '../assets/music/music.mp3' : 'assets/music/music.mp3';
         // On iOS, HTMLMediaElement.volume can be read-only. A gain node
         // still lets us keep the narration louder than the accompaniment.
         if (window.AudioContext && song.volume !== MUSIC_DEFAULT_VOLUME) {

@@ -20,6 +20,12 @@ Drag a picture onto a matching flower or shell. You can also tap a picture and t
 - After the last match, save a postcard or press **Play again** to grow a new landscape.
 - On a phone, play upright with a picture tray or turn sideways to find pictures within the scene. The game follows the device’s reduced motion setting when a round starts.
 
+## Bee Maths
+
+Open [Bee Maths](https://robinl.github.io/bee_letters/maths/) or use `/bee_letters/maths/` in Vite. Pick a place, a difficulty from Reception to Year 6 and 9, 18 or 27 questions. Type an answer and press Enter, or use the touch keypad and **Check answer**. A correct answer grows the landscape. A miss lets you try the same question again. Reloading the tab offers **Continue** with your next question and progress intact.
+
+Questions come from `maths-game-problem-generator`. This game selects questions with non-negative numeric answers, including decimals. Run `npm run build` followed by `node scripts/check_maths.mjs` to exercise the built game with Playwright.
+
 ## Explore between matches
 
 Tap the magnifier to see what just grew. Pinch on the screen or trackpad, or scroll the wheel over a particular spot to zoom there. Drag to explore and use the minus and plus buttons to change the scale. **Done** restores the picture tray and score. The same controls work after the final match and in the Garden tour.

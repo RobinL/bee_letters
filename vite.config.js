@@ -82,6 +82,7 @@ export default defineConfig(({ mode, command }) => {
             rollupOptions: {
                 input: {
                     main: path.resolve(__dirname, 'index.html'),
+                    maths: path.resolve(__dirname, 'maths/index.html'),
                     demo: path.resolve(__dirname, 'demo/index.html'),
                     catalogue: path.resolve(__dirname, 'catalogue/index.html')
                 }
@@ -89,6 +90,16 @@ export default defineConfig(({ mode, command }) => {
         },
         plugins: [
             letterManifestPlugin(),
+            {
+                name: 'shared-game-controls',
+                transformIndexHtml: {
+                    order: 'pre',
+                    handler(html) {
+                        return html.replace(/<!-- (places|controls) -->/g, (_, name) =>
+                            fs.readFileSync(path.resolve(__dirname, 'src', name + '.html'), 'utf8'));
+                    }
+                }
+            },
             // Older installations serve their cached picker for /?play=…
             // until the next worker activates. Give shared links a fresh
             // entry document with the same hashed game assets.

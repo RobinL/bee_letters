@@ -115,7 +115,7 @@ export function createFireflies(scene, offsetX, seed, reducedMotion, lastFlower)
     const ink = scene.add.graphics().setPosition(offsetX, 0).setDepth(3);
     const shadow = scene.add.image(offsetX + 672, 381, KEY, 4).setDepth(-2.1).setVisible(false);
     let used = 0, time = 0;
-    let formation, automatic = !reducedMotion;
+    let formation, automatic = !reducedMotion && !!lastFlower.letter;
     const trail = [];
 
     function flash(frame, x, y, width, alpha, height = width, angle = 0) {
@@ -286,6 +286,7 @@ export function createFireflies(scene, offsetX, seed, reducedMotion, lastFlower)
     return {
         update, write, clear, trace, brush, destroy,
         get hint() {
+            if (!lastFlower.letter) return 'Tap the sky or brush the clearing';
             const ready = formation && formation.release == null && time <= formation.until;
             return ready && formation.done == null ? 'Trace the lights' : 'Tap a flower or the vine';
         }

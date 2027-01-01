@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import Game from './scenes/Game.js';
 import { installPictures } from './assets/packs.js';
-import { warmVoices } from './voice.js';
 
 // Boot once during sound selection. Keep the render loop asleep on
 // the menu and reuse the same renderer and audio context across rounds.
@@ -51,7 +50,7 @@ export function preparePlayer() {
                 });
                 game.scene.start('Game');
                 game.loop.wake();
-                warmVoices(game.scene.getScene('Game'), letters);
+                settings.voice?.warmVoices(game.scene.getScene('Game'), letters);
             }
         };
     }).catch(error => {

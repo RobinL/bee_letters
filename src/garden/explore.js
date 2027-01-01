@@ -103,7 +103,7 @@ export function explore(scene, button, restore, active = () => true, changed = (
         if (scene.leaving || !scene.garden) return;
         // The centre is kept clear for matching. Frame the latest
         // reward during play and a discovery once the tray is empty.
-        const target = scene.items?.length ? scene.garden.lookAt : scene.garden.ending?.closeUp?.();
+        const target = (scene.items?.length || (scene.maths && !scene.gameComplete)) ? scene.garden.lookAt : scene.garden.ending?.closeUp?.();
         scene.garden.guide?.close();
         const mill = scene.chapter === 'windmill' || scene.finishedWith === 'windmill';
         if (Number.isFinite(target?.x) && Number.isFinite(target.y)) focus(target.x, target.y);

@@ -1,0 +1,177 @@
+.maths .picker {
+    display: flex;
+    justify-content: center;
+    gap: clamp(12px, 4dvh, 40px);
+    width: min(100%, 920px);
+}
+.maths header { position: absolute; top: 0; flex-direction: row; }
+.maths #places { width: 100%; }
+.maths #places img { height: clamp(70px, min(17dvh, 15vw), 142px); }
+.settings {
+    display: flex;
+    gap: clamp(10px, 2vw, 28px);
+    justify-content: center;
+    flex-wrap: wrap;
+    font-size: clamp(15px, 2.4dvh, 21px);
+}
+.settings label { display: grid; gap: .35em; text-align: center; }
+.settings select {
+    font: inherit;
+    color: var(--dark);
+    border-radius: 14px;
+    border: 1px solid #a9a77d;
+    padding: .45em .8em;
+    background: #fffdf3;
+    min-width: 7em;
+    min-height: 44px;
+    cursor: pointer;
+}
+.maths #start { min-width: 10em; justify-content: center; }
+@media (orientation: portrait) and (max-width: 620px) {
+    .maths .picker { gap: 2.2dvh; padding-top: 6dvh; }
+    .maths #menu { padding-bottom: 9dvh; }
+    .maths #places { grid-template-columns: repeat(2, 1fr); gap: 10px; width: min(93%, 49dvh); }
+    .maths #places img { height: 11.2dvh; }
+    .maths #places button { font-size: clamp(14px, 2.1dvh, 20px); }
+    .settings { gap: 6px; font-size: clamp(13px, 3.7vw, 17px); }
+    .settings select { min-width: 5em; padding: .2em; }
+}
+@media (orientation: landscape) and (max-height: 590px) {
+    .maths .picker { gap: 2.8dvh; padding-top: 10dvh; }
+    .maths #places { width: min(96%, 174dvh); }
+    .maths #places img { height: 17dvh; }
+    .maths #pick-title { padding: 0; font-size: 6dvh; }
+    .settings label { display: flex; align-items: center; font-size: clamp(12px, 2vw, 17px); }
+    .settings select { min-width: 4em; min-height: 36px; padding: .2em; }
+}
+#stage {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    position: relative;
+}
+#play-bar[hidden] ~ #stage { position: absolute; inset: 0; visibility: hidden; z-index: -2; }
+/* The prompt and Phaser canvas always share one grid cell. Only the
+   keypad moves between the bottom and the right side on rotation. */
+#sum { display: contents; }
+#stage #board, .equation { grid-area: 1 / 1; }
+.equation {
+    place-self: center;
+    max-width: 94%;
+    z-index: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .36em;
+    background: #fffbedf5;
+    color: #344d29;
+    border-radius: .66em;
+    border: 2px solid #bea66b;
+    padding: .38em .5em;
+    font-size: clamp(26px, min(5vw, 8dvh), 72px);
+    box-shadow: 0 5px 0 #76532640, 0 9px 24px #41390c30;
+    text-align: center;
+}
+.wide .equation { font-size: clamp(21px, min(4vw, 6dvh), 54px); }
+.long .equation { flex-wrap: wrap; max-width: 14em; }
+.long #question { flex-basis: 100%; }
+#answer {
+    cursor: text;
+    width: 2.35em;
+    min-width: 0;
+    height: 1.52em;
+    background: white;
+    border: 2px solid #b39752;
+    border-radius: .32em;
+    text-align: center;
+    color: #483419;
+    user-select: text;
+    -webkit-user-select: text;
+}
+.wide #answer { width: 5em; }
+#answer:focus { outline: 3px solid #edb73d; outline-offset: 1px; }
+.equation button {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: max(44px, 1.36em);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    color: #fffef0;
+    background: #416236;
+    box-shadow: 0 3px #28431f;
+}
+.equation svg { width: .88em; stroke-width: 3; }
+#feedback:not(:empty) {
+    position: absolute;
+    bottom: calc(100% - 5px);
+    background: #406230;
+    color: white;
+    font-size: clamp(15px, .46em, 24px);
+    line-height: 1.55;
+    border-radius: .7em .7em 0 0;
+    padding: 0 .8em .16em;
+}
+[data-state=retry] #feedback { background: #983e20; }
+[data-state=retry] #answer { outline-color: #bd5331; }
+[data-state=right] #answer { outline-color: #56883e; background: #ecffd8; }
+#keypad, #result { display: none; }
+#keypad {
+    place-self: center;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(5, minmax(0, 1fr));
+    gap: clamp(6px, 1dvh, 10px);
+    width: min(94%, 248px);
+    height: min(100%, 302px);
+}
+#keypad button {
+    background: #fffdf3;
+    color: var(--dark);
+    border: 1px solid #a5a97c;
+    border-radius: 13px;
+    box-shadow: 0 3px #a29d6d;
+    font-size: clamp(21px, 3.6dvh, 27px);
+}
+#keypad button[aria-label="Delete digit"] { background: #ffe8ab; }
+#keypad button[type=submit] {
+    grid-column: 1 / -1;
+    background: #416236;
+    color: #fffef0;
+    border-color: #325126;
+    font-size: 19px;
+    box-shadow: 0 3px #28431f;
+}
+#keypad button:active, .equation button:active { transform: translateY(2px); box-shadow: none; }
+@media (pointer: coarse), (max-width: 650px) {
+    #stage:has(#sum:not([hidden])) {
+        grid-template-rows: minmax(0, 57.14vw) clamp(230px, 38dvh, 302px);
+        align-content: center;
+        gap: clamp(14px, 3dvh, 28px);
+        padding-bottom: 14px;
+    }
+    #keypad { display: grid; grid-area: 2 / 1; }
+    .equation button { display: none; }
+    .equation { font-size: clamp(24px, min(8vw, 5dvh), 48px); padding: .25em .44em; border-radius: .52em; }
+    .wide .equation { font-size: clamp(18px, min(5vw, 4dvh), 34px); }
+    .long .equation { max-width: min(14em, 91%); row-gap: .28em; }
+    .maths #back span { display: none; }
+    .maths #play-bar:has(#again[hidden]) #tip { display: none; }
+}
+@media (orientation: landscape) and (pointer: coarse), (orientation: landscape) and (max-width: 650px) {
+    #stage:has(#sum:not([hidden])) {
+        grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(180px, 29vw, 270px);
+        gap: 4px;
+        padding: 0 6px 0 0;
+    }
+    #keypad { grid-area: 1 / 2; height: min(93%, 302px); }
+    .equation { font-size: clamp(21px, 4vw, 44px); }
+    .wide .equation { font-size: clamp(16px, 2.6vw, 32px); }
+    #keypad button { font-size: clamp(19px, 6dvh, 27px); border-radius: 10px; }
+}
+@media (orientation: portrait) {
+    #stage:has(#result:not([hidden])) { grid-template-rows: minmax(0, 1fr) auto; }
+    #result { display: block; grid-area: 2 / 1; text-align: center; padding: 0 4vw 9dvh; }
+    #result h2 { font-size: min(6vw, 34px); }
+}

@@ -64,6 +64,12 @@ function drawCard(scene, words, canvas) {
     ctx.strokeRect(42, 42, GARDEN_WIDTH + 12, GARDEN_HEIGHT + 12);
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(source, source.width - w, 0, w, h, 48, 48, GARDEN_WIDTH, GARDEN_HEIGHT);
+    if (scene.maths) {
+        ctx.fillStyle = '#39582f';
+        ctx.textAlign = 'center';
+        ctx.font = '60px Georgia, serif';
+        ctx.fillText(scene.round.total + ' questions solved · ' + scene.place.name, 720, 950);
+    }
     words.forEach((word, i) => printWord(ctx, word, scene.textures.get(word.key).getSourceImage(), 272 + 448 * i));
     scene.garland.print(ctx, 100, 1011);
 }
@@ -105,8 +111,8 @@ export function attachPostcard(scene, button) {
             save.hidden = image.hidden = false;
         };
         try {
-            const words = examples(scene.round);
-            image.alt = title + ' with ' + words.map(w => w.name).join(', ');
+            const words = scene.maths ? [] : examples(scene.round);
+            image.alt = scene.maths ? title : title + ' with ' + words.map(w => w.name).join(', ');
             drawCard(scene, words, canvas);
             canvas.toBlob(ready);
             scene.game.loop.sleep();

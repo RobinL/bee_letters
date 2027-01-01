@@ -90,7 +90,7 @@ export default class Jungle extends Landscape {
         light.render(1);
         this.sky = createSky(this, plan);
         this.flock = createFlock(this, total);
-        this.garland = createGarland(this, total);
+        this.garland = scene.maths ? null : createGarland(this, total);
         const createStory = { river: createNest, canopy: createButterflies, creek: createNursery }[background];
         this.story = createStory(scene, offsetX, this.seed, plan, this.reducedMotion);
         this.shower = createShower(scene, offsetX, this.seed, plan, this.reducedMotion, background);
@@ -117,7 +117,7 @@ export default class Jungle extends Landscape {
         this.move = p => {
             if (!scene.gameComplete || scene.leaving || scene.explorer?.zoomed) return;
             const point = scene.cameras.main.getWorldPoint(p.x, p.y);
-            this.garland.move(p, point.x, point.y);
+            this.garland?.move(p, point.x, point.y);
             if (p === this.finger?.pointer) this.followFinger(point);
         };
         scene.input.on('pointerdown', this.touch);
@@ -135,6 +135,7 @@ export default class Jungle extends Landscape {
 
     resize(layout) {
         this.finger = null;
+        if (!this.garland) return;
         this.garland.resize(layout);
         // In portrait the pictures sit on the paper. Release the platforms
         // with their reflections, then rebuild only on turning back.
@@ -203,7 +204,7 @@ export default class Jungle extends Landscape {
         if (this.fireflies) {
             const flower = scene.flowers.find(f => Math.hypot(f.x - x, f.y - y) <= f.radius * 1.2);
             if (flower) {
-                this.garland.close();
+                this.garland?.close();
                 scene.voice.speak(flower.letter);
                 scene.playLetterPulse(flower.letterText);
                 this.listen(flower);
@@ -230,7 +231,7 @@ export default class Jungle extends Landscape {
     // Scenery only receives presses on empty ground during a round. Every
     // platform and flower keeps its full hit area, even under a long tail.
     explore(x, y, pointer) {
-        if (this.fireflies && this.garland.touch(x, y, pointer)) {
+        if (this.fireflies && this.garland?.touch(x, y, pointer)) {
             this.fireflies.clear();
             return;
         }
@@ -332,7 +333,7 @@ export default class Jungle extends Landscape {
             carryPetal(this.scene, flower, this.offsetX + x, Math.max(35, Math.min(first.y, 733)));
         }
         const letter = flower?.letter ?? picture.letter;
-        this.garland.grow(this.answered, bloom, letter, picture, instant);
+        this.garland?.grow(this.answered, bloom, letter, picture, instant);
         const stagger = Math.min(230, 1950 / patches.length);
         patches.forEach((patch, i) => this.reveal(patch, bloom, 710 + i * stagger, instant));
         if (this.answered === this.plan.length) {

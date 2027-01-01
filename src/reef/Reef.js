@@ -34,7 +34,7 @@ export default class Reef {
         this.reducedMotion = reducedMotion;
         this.plan = planReef(total, seed);
         this.slots = bubbleSlots(seed);
-        this.occupied = this.slots.slice(0, total);
+        this.occupied = scene.maths ? [] : this.slots.slice(0, total);
         this.shells = new Map();
         this.specimens = [];
         this.answered = 0;
@@ -142,7 +142,7 @@ export default class Reef {
         const progress = this.answered / answers.length;
         const first = group[0];
         this.lookAt = { x: first.x, y: first.y - first.height * 0.65 };
-        target?.change(first.seed);
+        target?.change?.(first.seed);
         // The same item can move to a portrait tray and back. Always keep
         // its landscape spot clear until the last bubble in that slot pops.
         const remaining = answers.length - this.answered;
