@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f9f3dc">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Bee Maths">
+    <link rel="icon" type="image/png" href="/bee_letters/pwa-192x192.png">
+    <link rel="apple-touch-icon" href="/bee_letters/apple-touch-icon.png">
+    <title>Bee Maths</title>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-94373ZKHEE"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+        gtag('config', 'G-94373ZKHEE');
+    </script>
+  <script type="module" crossorigin src="/bee_letters/assets/maths-C0PFrgS_.js"></script>
+  <link rel="modulepreload" crossorigin href="/bee_letters/assets/modulepreload-polyfill-62G1-uAe.js">
+  <link rel="modulepreload" crossorigin href="/bee_letters/assets/preload-helper-C7ZLAL7I.js">
+  <link rel="modulepreload" crossorigin href="/bee_letters/assets/packs-BsAAzd2E.js">
+  <link rel="modulepreload" crossorigin href="/bee_letters/assets/config-FYgNntR6.js">
+  <link rel="modulepreload" crossorigin href="/bee_letters/assets/planting-D-a8PnG1.js">
+  <link rel="modulepreload" crossorigin href="/bee_letters/assets/roundMemory-BBQ6_BTQ.js">
+  <link rel="modulepreload" crossorigin href="/bee_letters/assets/launch-CAiPWDbA.js">
+  <link rel="stylesheet" crossorigin href="/bee_letters/assets/launch-CxB9zoZw.css">
+  <link rel="stylesheet" crossorigin href="/bee_letters/assets/maths-DQbITtbk.css">
+</head>
+<body class="maths">
+    <main id="game-container">
+        <section id="menu" aria-labelledby="pick-title">
+            <div class="menu-art" aria-hidden="true">
+                <div class="bed left"><i></i><i></i><i></i><i></i></div>
+                <div class="bed right"><i></i><i></i><i></i><i></i></div>
+            </div>
+            <div class="picker">
+                <header>
+                    <h1><img src="/bee_letters/assets/bee_1-W9D_i5yC.png" alt="">Bee Maths</h1>
+                    <a href="../" class="tour-link">Bee Letters
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+                    </a>
+                </header>
+                <h2 id="pick-title">Where shall we grow?</h2>
+                                <div id="places" role="group" aria-label="Choose a place to play">
+                    <button data-map="garden" aria-pressed="true"><img alt="" src="/bee_letters/assets/garden-C94rwFid.webp">Garden</button>
+                    <button data-map="reef" aria-pressed="false"><img alt="" src="/bee_letters/assets/reef-CH9inUkr.webp">Coral reef</button>
+                    <button data-map="patch" aria-pressed="false"><img alt="" src="/bee_letters/assets/patch-CIFDOxaP.webp">Veg patch</button>
+                    <button data-map="jungle" aria-pressed="false"><img alt="" src="/bee_letters/assets/jungle-80VJbhTc.webp">Jungle</button>
+                </div>
+
+                <div class="settings">
+                    <label>Difficulty<select id="year"></select></label>
+                    <label>Questions<select id="length">
+                        <option>9</option><option>18</option><option>27</option>
+                    </select></label>
+                    <label hidden>Habitat<select id="habitat">
+                        <option value="river">Amazon river</option>
+                        <option value="creek">Forest creek</option>
+                        <option value="canopy">Deep canopy</option>
+                    </select></label>
+                </div>
+                <button id="start"><span>Start game</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+                </button>
+            </div>
+        </section>
+                <div id="loading-status" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+        <div id="play-bar" hidden>
+            <button id="back" aria-label="Back to sounds">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+                <span>Sounds</span>
+            </button>
+            <div id="score" aria-live="polite" aria-atomic="true">
+                <img src="/bee_letters/assets/bee_1-W9D_i5yC.png" alt="">
+                <span id="count"></span>
+                <span id="tip"></span>
+            </div>
+            <div id="magnifier" role="group" aria-label="Zoom">
+                <button id="wider" type="button" aria-label="Zoom out" title="Zoom out (−)" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+                </button>
+                <button id="look" type="button" aria-label="Look closer" aria-pressed="false" title="Look closer" hidden>
+                    <svg class="lens" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="10" cy="10" r="7.1"/><path d="m15 15 6 6M7 10h6M10 7v6"/>
+                    </svg>
+                    <span>Done</span>
+                </button>
+                <button id="closer" type="button" aria-label="Zoom in" title="Zoom in (+)" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+                </button>
+            </div>
+            <button id="picture" type="button" aria-label="Garden postcard" title="Garden postcard" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="2.5" y="3.5" width="19" height="17" rx="2"/>
+                    <circle cx="8.5" cy="9" r="1.65"/><path d="m3 18 4.5-4.5 2.5 2.5 6-6 5.5 5.5"/>
+                </svg>
+            </button>
+            <button id="again" hidden>Play again</button>
+            <div class="sound-controls">
+                <button id="music" aria-pressed="true" aria-label="Background music">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+                        <path class="on" d="M15.5 8.5q3.5 3.5 0 7M18 5.5q6.5 6.5 0 13"/>
+                        <path class="off" d="m16 9 6 6m0-6-6 6"/>
+                    </svg>
+                </button>
+                <input id="volume" type="range" min="0" max="100" step="1" aria-label="Music volume">
+            </div>
+        </div>
+        <div id="board" tabindex="0" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter Space 1 2 3 Escape + - 0" role="application" aria-label="Match pictures to sounds"></div>
+        <dialog id="postcard" aria-labelledby="print-title">
+            <form method="dialog">
+                <h2 id="print-title">My garden</h2>
+                <a download="my-garden.png" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+                    Save picture
+                </a>
+                <button aria-label="Close postcard" autofocus>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+                </button>
+            </form>
+            <div role="status">Making your postcard…</div>
+            <img alt="" hidden>
+        </dialog>
+        <dialog id="leave" aria-labelledby="leave-title">
+            <h2 id="leave-title">Leave this garden?</h2>
+            <form method="dialog">
+                <button value="stay" autofocus>Keep playing</button>
+                <button value="leave">Pick new sounds</button>
+            </form>
+        </dialog>
+        <div id="mobile-fullscreen" class="mobile-fullscreen" hidden>
+            <div id="fullscreen-help" class="fullscreen-help" hidden>
+                <p id="fullscreen-message" role="status"></p>
+                <a id="fullscreen-open" target="_blank" rel="noopener" hidden>Open in a new tab</a>
+            </div>
+            <button id="fullscreen-toggle" type="button" aria-controls="fullscreen-help">
+                <span class="fullscreen-icon" aria-hidden="true"><svg viewBox="0 0 24 24">
+                    <path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></span>
+                <span id="fullscreen-label">Full screen</span>
+            </button>
+        </div>
+
+        <div id="stage">
+            <form id="sum" hidden autocomplete="off">
+                <div class="equation">
+                    <label for="answer" id="question"></label>
+                    <input id="answer" type="text" inputmode="none" maxlength="10" spellcheck="false" aria-describedby="feedback">
+                    <button type="submit" aria-label="Check answer">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5 11-11"/></svg>
+                    </button>
+                    <span id="feedback" role="status"></span>
+                </div>
+                <div id="keypad" role="group" aria-label="Number pad"></div>
+            </form>
+            <div id="result" hidden>
+                <h2></h2>
+                <p></p>
+            </div>
+        </div>
+    </main>
+</body>
+
+</html>
